@@ -32,6 +32,7 @@ const LIFT = dn([[.045, .2475], [-.092, .2475], [-.108, .252], [-.118, .264], [-
 const RAMP = dn([[.122, .036], [.103, .041], [.091, .049], [.0845, .064], [.083, .090]]), LOWER = [...dn([[.083, .150], [.083, .212], [.072, .234]]), ...LIFT], UPPER = [...dn([[.120, .277], [.083, .262]]), ...LIFT];
 const FEED = dn([[-.002, .4180, .070], [0, .4155, .086]]), FIRE = dn([[.112, .404], [.131, .398], [.149, .400], [.1620, .4075], [.1705, .4159], [.2005, .4517]]);
 export const CAP = 10, CONES = 2, HALF = { letter: .06, bonus: .06, pin: .038, cone: .049 };   // กรวยต่อเสา, ครึ่งความกว้างตรงที่ก้ามหนีบ
+const CLAW = [[-.111, -.045, -.051, .076, -.283, -.209], [.045, .061, -.051, .051, -.283, -.209], [-.139, .117, -.014, .105, -.236, -.193]];   // รูปทรงจริงของหัวก้ามตอนหนีบ: ขาหนีบหน้า/หลังกับโครงด้านใน ตรงกลางโล่งให้เสาลอด (เทียบ GF และความสูงลิฟต์)
 export const LIFT_V = .40, LIFT_MAX = .522 - DROP, GRIP = { pin: .032, cone: .022 };   // ลิฟต์ก้ามท่อนเดียว: หัวเลื่อนขึ้นได้สุดปลายราง 533 มม. (ยืดท่อนสองไม่ได้), GRIP = หนีบใต้กึ่งกลางของเท่าไร
 export const GATE = { t: .5, travel: .30, edge: .15 };   // แผ่นเลื่อน: เวลาดึงสุด (วิ) ระยะเลื่อน และขอบในจากกึ่งกลางช่อง (ม.)
 const TURRET_Y = .4517 - DROP, GUN = { f: 0, l: .2005 };   // หัวยิงยึดตายข้างขวาของหุ่น ยิงออกทางขวา: ตำแหน่งปากลำเทียบกลางหุ่น
@@ -635,7 +636,7 @@ export class Sim {
     const dx = k.x - it.p.x, dz = k.z - it.p.z, d = hyp(dx, dz), up = r.lift > Math.min(k.hover, r.max) - .012, v = Math.min(.4, d * 8) / (d || 1); c.vx = up ? dx * v : 0; c.vz = up ? dz * v : 0; c.w = clamp(wrap(q.h - r.h) * 6, -1, 1);
     if (up && (d < .008 || (q.t > 2.2 && d < .03))) { r.plug = null; return this.seat(r, k) } if (q.t > 3.2) { r.plug = null; this.say('info', { txt: 'หุ่นติดอยู่ รูกรวยยังไม่ตรงเสา ขยับเข้าหาเสาอีกนิดแล้วกดใหม่' }) }
   }
-  seat(r, k) { const it = r.held, p = it.p; r.held = null; it.st = 'anim'; it.rob = null; it.a = { t: 0, from: [p.x, p.y, p.z], yaw0: it.yaw, k }; it.post = k.fix; r.rel = it; r.lockZ = .35; return true }
+  seat(r, k) { const it = r.held, p = it.p; r.held = null; it.st = 'anim'; it.rob = null; it.a = { t: 0, from: [p.x, p.y, p.z], yaw0: it.yaw, k, by: r }; it.post = k.fix; r.rel = it; r.lockZ = .05; return true }
   letGo(r) {
     const it = r.held, p = it.p; if (it.kind === 'cone' && this.plugIn(r)) return true;
     const w = .055, q = it.hh; if (this.statics.some(a => p.x + w > a[0] && p.x - w < a[1] && p.y + q > a[2] + .006 && p.y - q < a[3] - .006 && p.z + w > a[4] && p.z - w < a[5])) { this.say('info', { txt: 'ปล่อยไม่ได้ ของค้ำโครงสนามอยู่' }); return false }
@@ -652,6 +653,7 @@ export class Sim {
     r.pend = 0;
     if (c && c.do === 'pick') { this.catch(r, c.it); return true }
     if (c && c.do === 'flag') { const it = this.item('flag', r.s, r.s * D.rodX, D.rodY, c.t * D.rodZ, { t: c.t, st: 'fixed', n: r.n }); r.flag = false; this.say('score', { s: r.s, txt: 'แขวนธง +50' }); return true }
+    if (c && c.k.fix) return this.seat(r, c.k);
     if (c) { const it = r.held, k = c.k; r.held = null; it.st = 'anim'; it.rob = null; it.a = { t: 0, from: [it.p.x, it.p.y, it.p.z], yaw0: it.yaw, k }; if (k.fix) it.post = k.fix; r.rel = it; r.lockZ = .35; return true }
     if (r.held) {
       const it = r.held, p = it.p, q = it.hh, w = .055;
@@ -743,8 +745,14 @@ export class Sim {
       const it = r.held, F = it.from; F[3] += DT; r.gw = HALF[it.kind]; if (!it.d) { const [u, v] = this.gl(r, F[0], F[2]); it.d = [u - REACH, v]; it.y0 = wrap(it.yaw - r.h - it.yo) }
       grip(1); it.k = Math.min(1, it.k + DT * 6); const e = 1 - it.k, [x, z] = this.gp(r, REACH + it.d[0], it.d[1] * e); it.p.set(x, F[1] * e + (r.lift + (GRIP[it.kind] || 0)) * it.k, z); it.yaw = r.h + it.yo + it.y0 * e;
     } else if (r.rel) {
-      const it = r.rel, a = it.a; if (it.st === 'anim' && a.t < (a.k.fix ? .30 : .98)) { if (!a.k.fix) r.lift = clamp(it.p.y - (GRIP[it.kind] || 0), .07, r.max) } else { grip(-1); r.lockZ = Math.max(r.lockZ, .02); if (r.close < .05) r.rel = null }
+      const it = r.rel, a = it.a; if (it.st === 'anim' && a.by) this.lower(r, it, a); else if (it.st === 'anim' && !a.k.fix && a.t < .98) r.lift = clamp(it.p.y - (GRIP[it.kind] || 0), .07, r.max); else { grip(-1); r.lockZ = Math.max(r.lockZ, .02); if (r.close < .05) r.rel = null }
     } else if (r.snap > 0) { r.snap -= DT; r.gw = .034; grip(1) } else { if (r.close <= 0) r.gw = .06; grip(-1) }
+  }
+  // เสียบกรวย: ก้ามหนีบกรวยค้างไว้ ลิฟต์ลดลงพากรวยรูดลงตามเสาจนฐานวางสุด แล้วก้ามจึงอ้าปล่อย (ถ้าก้ามติดโครงสนามก่อนถึงพื้น ปล่อยตรงนั้นให้หล่นต่อเอง)
+  lower(r, it, a) {
+    const k = a.k, g = GRIP[it.kind], q = Math.min(1, a.t += DT / .16), end = k.y - g, y = Math.max(end, r.lift - LIFT_V * DT), J = y => CLAW.reduce((m, [f0, f1, y0, y1, l0, l1]) => m + this.solid(r, [GF + f0, GF + f1, y + y0, y + y1, l0, l1]), 0), hit = J(y) > J(r.lift) + 1e-5;
+    r.close = 1; r.lockZ = .05; if (!hit && q >= 1) r.lift = y; it.p.set(a.from[0] + (k.x - a.from[0]) * q, r.lift + g, a.from[2] + (k.z - a.from[2]) * q); it.yaw = a.yaw0 + wrap(Math.round(a.yaw0 / (PI / 2)) * PI / 2 - a.yaw0) * q;
+    if (q < 1 || (!hit && r.lift > end + .0005)) return; it.a = { t: it.p.y - k.y < .004 ? 1 : .35, from: [it.p.x, it.p.y, it.p.z], yaw0: it.yaw, k }; r.want = r.lift;
   }
   // ของที่ถืออยู่จะชนโครงสร้างไหมถ้าก้ามอยู่สูง y
   heldHits(r, y) {
@@ -765,6 +773,7 @@ export class Sim {
     if (live && r.aiming > 0) { r.aiming -= DT; if (r.sol && r.lock) r.cmd.w = clamp(wrap(r.sol.hd - r.h) * 9 + (r.lead || 0), -3.2, 3.2) }   // ล็อกเป้า: หมุนทั้งตัวให้ข้างขวาตรงเป้า
     if (r.rel || (r.held && r.held.from[3] < .28)) { r.cmd.vx *= .25; r.cmd.vz *= .25; r.cmd.w *= .25 } else if (live && r.pend > 0 && r.near && r.near.eu != null) { const a = clamp(r.near.ev * 7, -.35, .35), e = clamp(-r.near.eu * 7, -.35, .35), c = Math.cos(r.h), n = Math.sin(r.h); r.cmd.vx = a * c + e * n; r.cmd.vz = -a * n + e * c; r.cmd.w *= .2 }
     if (r.plug) this.plugTick(r);
+    if (r.rel && r.rel.a.by === r) { const k = r.rel.a.k, [x, z] = this.gp(r, REACH), dx = k.x - x, dz = k.z - z, d = hyp(dx, dz) || 1, v = Math.min(.4, d * 8) / d; r.cmd.vx = dx * v; r.cmd.vz = dz * v; r.cmd.w = 0 }   // กรวยสวมเสาอยู่ในก้าม: หุ่นยืนตรงเสาจนกว่าจะปล่อย
     if (r.push > 0) { r.cmd.vx *= .15; r.cmd.vz *= .15; r.cmd.w *= .15 }   // กำลังหนีบ/วาง: เคลื่อนช้า และถอยเองถ้าชิดเกิน
     r.auto = !r.human || this.phase === 'auto'; r.lock = !r.human || this.cfg.lock;   // auto: เสายก, lock: ล็อกเป้ายิง
     const cap = r.tow ? (r.fast ? r.lv.tow : TOW) : r.fast ? r.lv.run : r.quick ? QUICK : 1.25, L = hyp(r.cmd.vx, r.cmd.vz) || 1, k = Math.min(1, cap / L); let tx = r.cmd.vx * k, tz = r.cmd.vz * k, tw = clamp(this.steer(r, live), -3.5, 3.5);
@@ -779,7 +788,7 @@ export class Sim {
     if (r.pend > 0) { r.pend -= DT; if (r.near && Math.abs(r.near.y - r.lift) < .05) this.grip(r) }
     if (r.held && !man && r.held.from[3] < .8) r.want = Math.min(r.max, r.held.from[1] + (r.held.from[3] < .28 ? 0 : .035)); else if (r.held && !r.near && r.want < r.lift && this.heldHits(r, r.lift - .01)) r.want = r.lift;   // หยิบแล้วยกพ้นที่วางก่อน และไม่ลดของลงไปทะลุโครงสร้าง
     r.lockZ = (r.lockZ || 0) - DT; if (r.lockZ <= 0) { const y = r.lift + clamp(clamp(r.want, r.held ? Math.max(.07, r.held.hh - (GRIP[r.held.kind] || 0)) : .07, r.max) - r.lift, -LIFT_V * DT, LIFT_V * DT), J = y => this.solid(r, [GF - .142, GF + .101, y - .051, y + .073, -.283, -.209]); if (y !== r.lift && J(y) <= J(r.lift) + 1e-5) r.lift = y }   // ก้ามไม่กดลงหรือดันขึ้นทะลุโครงสนาม
-    b.shapeOffsets[2].y = r.lift + .012; { const w = r.rel ? (r.gw || .06) + .006 : .077, op = w + ((r.gw || .06) - w) * r.close + .004; for (const i of [18, 19]) { b.shapeOffsets[i].x = GF + (i === 18 ? -op : op); b.shapeOffsets[i].y = r.lift; b.shapes[i].collisionFilterMask = r.held || r.rel ? 0 : G.PROP } } b.shapeOffsets[15].y = r.lift + .020; b.shapeOffsets[16].y = r.lift + .066; b.shapeOffsets[5].y = r.lift + (r.held ? GRIP[r.held.kind] || 0 : 0); b.shapes[5].collisionFilterMask = r.held && r.held.from[3] > .9 && !(r.near && r.near.do === 'place') ? G.WALL | G.STR | G.FORT | G.ROB : 0; b.aabbNeedsUpdate = true;
+    b.shapeOffsets[2].y = r.lift + .012; b.shapes[2].collisionFilterMask = r.rel && r.rel.a.by ? G.WALL | G.FORT | G.ROB : G.WALL | G.STR | G.FORT | G.ROB; { const w = r.rel ? (r.gw || .06) + .006 : .077, op = w + ((r.gw || .06) - w) * r.close + .004; for (const i of [18, 19]) { b.shapeOffsets[i].x = GF + (i === 18 ? -op : op); b.shapeOffsets[i].y = r.lift; b.shapes[i].collisionFilterMask = r.held || r.rel ? 0 : G.PROP } } b.shapeOffsets[15].y = r.lift + .020; b.shapeOffsets[16].y = r.lift + .066; b.shapeOffsets[5].y = r.lift + (r.held ? GRIP[r.held.kind] || 0 : 0); b.shapes[5].collisionFilterMask = r.held && r.held.from[3] > .9 && !(r.near && r.near.do === 'place') ? G.WALL | G.STR | G.FORT | G.ROB : 0; b.aabbNeedsUpdate = true;
     // ป้อมปืน
     r.spin = (r.spin || 0) - DT; if (r.trig > 0) { const t = r.trig - DT; r.trig = 0; if (live && !this.shoot(r)) r.trig = t }
     const h0 = r.sol ? r.sol.hd : null; r.sol = this.solve(r); r.lead = h0 == null ? 0 : clamp(wrap(r.sol.hd - h0) / DT, -1.5, 1.5);
@@ -799,7 +808,7 @@ export class Sim {
     this.w.step(DT); this.syncFort(); for (const r of this.robots) { r.b.angularVelocity.y = clamp(r.b.angularVelocity.y, -3.5, 3.5); this.carry(r) }
     for (const it of this.items) {
       if (it.st === 'free') { it.p.copy(it.b.position); if (it.b.sleepState !== 2 && (it.kind === 'letter' || it.kind === 'bonus')) { const q = it.b.quaternion, a = q.vmult(XAX), e = Math.abs(a.y) > .5 ? q.vmult(ZAX) : a; it.yaw = Math.atan2(-e.z, e.x); } if (Math.abs(it.p.x) > 2.45 || Math.abs(it.p.z) > 1.62 || it.p.y < -.2) { this.take(it); it.st = 'gone' } }
-      else if (it.st === 'anim') { const a = it.a, k = a.k; a.t += DT / (k.slide || (k.fix ? .48 : .32)); const e = clamp(a.t, 0, 1), xz = k.slide ? e : Math.min(1, e * (k.fix ? 3 : 1.6)), yy = k.slide ? Math.max(0, (e - .7) / .3) : k.fix ? Math.max(0, (e - .35) / .65) ** 2 : k.pin ? Math.max(0, (e - .35) / .65) : e; it.p.set(a.from[0] + (k.x - a.from[0]) * xz, a.from[1] + (k.y - a.from[1]) * yy, a.from[2] + (k.z - a.from[2]) * xz); it.yaw = a.yaw0 + wrap(Math.round(a.yaw0 / (PI / 2)) * PI / 2 - a.yaw0) * xz; if (e >= 1) { if (k.fix) { it.st = 'fixed'; it.post = k.fix } else { this.free(it, k.x, k.y, k.z, it.yaw); if (k.pin) it.done = 1; if (k.out) it.b.velocity.set(k.out[0], 0, k.out[1]) } } }
+      else if (it.st === 'anim' && !it.a.by) { const a = it.a, k = a.k; a.t += DT / (k.slide || (k.fix ? .48 : .32)); const e = clamp(a.t, 0, 1), xz = k.slide ? e : Math.min(1, e * (k.fix ? 3 : 1.6)), yy = k.slide ? Math.max(0, (e - .7) / .3) : k.fix ? Math.max(0, (e - .35) / .65) ** 2 : k.pin ? Math.max(0, (e - .35) / .65) : e; it.p.set(a.from[0] + (k.x - a.from[0]) * xz, a.from[1] + (k.y - a.from[1]) * yy, a.from[2] + (k.z - a.from[2]) * xz); it.yaw = a.yaw0 + wrap(Math.round(a.yaw0 / (PI / 2)) * PI / 2 - a.yaw0) * xz; if (e >= 1) { if (k.fix) { it.st = 'fixed'; it.post = k.fix } else { this.free(it, k.x, k.y, k.z, it.yaw); if (k.pin) it.done = 1; if (k.out) it.b.velocity.set(k.out[0], 0, k.out[1]) } } }
     }
     this.unsink(); this.unsinkBalls(); for (const it of this.items) if (it.kind === 'cone' && it.st === 'free' && it.b.sleepState !== 2 && Math.abs(it.p.x) > 2) this.thread(it);
     for (const b of this.balls) if (b.st === 'in' || b.st === 'live') this.net(b);
@@ -892,7 +901,7 @@ export class Sim {
   // แนบข้างซ้ายดันบล็อกเข้าหาล้อจนล้อจับและพาเข้าท้องหุ่น
   *suck(r, j) { for (let t = 0; t < 2.8; t += DT) { const f = j.st === 'free', b = j.st === 'bay' && j.rob === r; if (!f && !b) return false; if (b && this.inBay(j) && Math.abs(j.vl) < .3 && (Math.abs(j.sk) < .05 || t > 2.6)) return true; if (r.quick && b && j.bl > -.13 && Math.abs(j.sk) < .05) return true; r.tall = this.t + .4; const l = b ? j.bl : this.loc(r, j.p.x, j.p.z)[1], v = l < -.25 ? (r.quick ? .28 : .16) : 0; if (f && l < -.46) return false; this.drive(r, -Math.sin(r.h) * v, -Math.cos(r.h) * v, 0); yield } return j.st === 'bay' && this.inBay(j) }
   *away(r, dir, d = .24) { yield* this.straight(r, r.x - Math.sin(r.h) * dir * d, r.z - Math.cos(r.h) * dir * d, r.h, r.quick ? 1.2 : .8, 1) }
-  *act(r, max = 2.6) { const had = r.held, fl = r.flag; for (let t = 0; t < max; t += DT) { if (r.near && r.near.do !== 'sweep' && r.near.do !== 'eject') this.grip(r); if (r.held !== had || r.flag !== fl) { yield* this.wait(.5); return true } yield } return false }
+  *act(r, max = 2.6) { const had = r.held, fl = r.flag; for (let t = 0; t < max; t += DT) { if (r.near && r.near.do !== 'sweep' && r.near.do !== 'eject') this.grip(r); if (r.held !== had || r.flag !== fl) { yield* this.wait(.5); for (let w = 0; r.rel && w < 2; w += DT) yield; return true } yield } return false }
   // ท่าหน้าหันเข้าด้านป้อมที่บล็อกตัวนี้วางอยู่ เพื่อใช้ลูกกลิ้งปัด
   faceFort(it, q = .488) {
     const f = it.fort, c = Math.cos(f.yaw), n = Math.sin(f.yaw), [lx, , lz] = it.l, u = Math.abs(lx) > Math.abs(lz) ? [Math.sign(lx), 0] : [0, Math.sign(lz)], x = f.x + (u[0] * c + u[1] * n) * q, z = f.z + (-u[0] * n + u[1] * c) * q, wx = u[0] * c + u[1] * n, wz = -u[0] * n + u[1] * c;
