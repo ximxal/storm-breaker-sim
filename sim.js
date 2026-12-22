@@ -6,13 +6,13 @@ const G = { FLOOR: 1, WALL: 2, STR: 4, PROP: 8, BALL: 16, ROB: 32, GRIP: 64, FOR
 const PI = Math.PI, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), V = (x, y, z) => new C.Vec3(x, y, z);
 const hyp = Math.hypot, WORD = 'MAKE';
 export const PHASES = { ready: 3, auto: 30, exchange: 4, pre1: 5, manual: 100, modify: 60, pre2: 5, final: 90, settle: 2.5 };
-export const TASKS = { bonus: 'ลูกบาศก์โบนัส → จุดแลก', x: 'ยิงพลิกเครื่องหมาย X', shoot: 'เก็บบอลกลาง → ยิงป้อม', cones: 'กรวย → เสาแขวน', letters: 'ลูกบาศก์ MAKE → ช่อง' };
+export const TASKS = { bonus: 'เก็บลูกบาศก์โบนัส → จุดแลก', letters: 'เก็บลูกบาศก์ MAKE → ช่อง', balls: 'เก็บลูกบอลจากหอกลาง' };   // ช่วงอัตโนมัติ: เก็บบล็อกและบอลเท่านั้น ห้ามยิง
 export const REACH = .17, CAP = 10, LIFT_LO = .62, LIFT_HI = 1.15;
 const BODY_F = .09, TURRET_Y = .60;
 
 export class Sim {
   constructor(cfg) {
-    this.cfg = Object.assign({ side: -1, card: 1, mode: 'match', opp: 'normal', ally: true, prog: ['bonus', 'x', 'shoot'], assist: true }, cfg);
+    this.cfg = Object.assign({ side: -1, card: 1, mode: 'match', opp: 'normal', ally: true, prog: ['bonus', 'balls', 'letters'], assist: true, lock: false }, cfg);
     this.t = 0; this.ev = []; this.pen = { '-1': [], '1': [] }; this.stat = { '-1': { shot: 0, hit: 0 }, '1': { shot: 0, hit: 0 } };
     this.items = []; this.balls = []; this.robots = []; this.statics = []; this.gates = []; this.xHits = 0;
     const w = this.w = new C.World({ gravity: V(0, -9.81, 0), allowSleep: true }); w.solver.iterations = 8;
@@ -195,9 +195,9 @@ export class Sim {
   }
   muzzle(r) { const a = r.h + r.turret, x = r.x - .10 * Math.cos(r.h), z = r.z + .10 * Math.sin(r.h); return { x: x + .12 * Math.cos(a), y: TURRET_Y, z: z - .12 * Math.sin(a), a } }
   shoot(r) {
-    if (!this.running || r.cool > 0 || !r.ammo) return false; if (r.auto && Math.abs(wrap(r.sol.yaw - r.turret)) > .03) return false;
+    if (!this.running || this.phase === 'auto' || r.cool > 0 || !r.ammo) return false; if (r.lock && Math.abs(wrap(r.sol.yaw - r.turret)) > .03) return false;
     const b = this.balls.find(b => b.st === 'rob' && b.rob === r); if (!b) return false; r.ammo--; r.cool = .24; this.stat[r.s].shot++;
-    const m = this.muzzle(r), g = () => (Math.random() + Math.random() - 1), v = (r.auto ? r.sol.v : r.power) * (1 + g() * r.err), p = r.auto ? r.sol.pitch : r.pitch * PI / 180, a = m.a + g() * r.err * 1.6, c = v * Math.cos(p);
+    const m = this.muzzle(r), g = () => (Math.random() + Math.random() - 1), v = (r.lock ? r.sol.v : r.power) * (1 + g() * r.err), p = r.lock ? r.sol.pitch : r.pitch * PI / 180, a = m.a + g() * r.err * 1.6, c = v * Math.cos(p);
     this.live(b, m.x, m.y, m.z, c * Math.cos(a), v * Math.sin(p), -c * Math.sin(a), r.s); b.rob = null; this.say('shot', { r }); return true;
   }
   drive(r, vx, vz, w) { r.cmd.vx = vx; r.cmd.vz = vz; r.cmd.w = w }
@@ -205,7 +205,7 @@ export class Sim {
   robotTick(r) {
     const b = r.b, q = b.quaternion; r.h = 2 * Math.atan2(q.y, q.w); r.x = b.position.x; r.z = b.position.z; r.cool -= DT; const live = this.running && !r.off;
     if (!live) { this.drive(r, 0, 0, 0) } else if (!r.human || this.phase === 'auto') this.think(r);
-    r.auto = !r.human || this.cfg.assist;
+    r.auto = !r.human || this.phase === 'auto' || this.cfg.assist; r.lock = !r.human || this.cfg.lock;   // auto: เสายก, lock: ล็อกเป้ายิง
     const cap = r.tow ? .55 : 1.25, L = hyp(r.cmd.vx, r.cmd.vz) || 1, k = Math.min(1, cap / L), a = 8 * DT, dvx = r.cmd.vx * k - b.velocity.x, dvz = r.cmd.vz * k - b.velocity.z, dl = hyp(dvx, dvz) || 1, m = Math.min(1, a / dl);
     b.velocity.x += dvx * m; b.velocity.z += dvz * m; b.angularVelocity.y += clamp(clamp(r.cmd.w, -3.2, 3.2) * (r.tow ? .4 : 1) - b.angularVelocity.y, -.3, .3);
     // เสายก: เลือกความสูงให้เองตามสิ่งที่อยู่ตรงหน้า
@@ -215,7 +215,7 @@ export class Sim {
     r.lockZ = (r.lockZ || 0) - DT; if (r.lockZ <= 0) r.lift += clamp(clamp(r.want, r.held ? r.held.hh : .07, r.max) - r.lift, -1.1 * DT, 1.1 * DT);
     const top = Math.max(.6, r.lift + .08); b.shapeOffsets[2].y = r.lift; b.shapeOffsets[3].y = top - .25; b.aabbNeedsUpdate = true;
     // ป้อมปืน
-    r.sol = this.solve(r); const ty = r.auto ? r.sol.yaw : 0; r.turret = wrap(r.turret + clamp(wrap(ty - r.turret), -6 * DT, 6 * DT));
+    r.sol = this.solve(r); const ty = r.lock ? r.sol.yaw : 0; r.turret = wrap(r.turret + clamp(wrap(ty - r.turret), -6 * DT, 6 * DT));
     // ลูกกลิ้งเก็บบอล
     r.suck -= DT; if (live && r.intake && r.ammo < CAP && r.suck <= 0) for (const o of this.balls) { if (!(o.st === 'dock' || (o.st === 'live' && (o.t > .5 || !o.by)))) continue; const p = o.p; if (Math.abs(p.x - r.x) > .45 || Math.abs(p.z - r.z) > .45) continue; const [f, l] = this.loc(r, p.x, p.z); if (f > .05 && f < .33 && Math.abs(l) < .25 && (p.y < .125 || (Math.abs(p.y - r.lift) < .06 && !r.held))) { this.dead(o, 'rob'); o.rob = r; r.ammo++; r.suck = .11; this.say('suck', { r }); break } }
     if (r.held) { const it = r.held, [x, z] = this.pt(r, REACH); it.g = Math.min(1, (it.from[3] += DT * 6)); const e = it.g; it.p.set(it.from[0] + (x - it.from[0]) * e, it.from[1] + (r.lift - it.from[1]) * e, it.from[2] + (z - it.from[2]) * e); it.yaw = r.h }
@@ -329,8 +329,8 @@ export class Sim {
   *tPins(r) { const s = r.s; if (r.max < .95) return false; const c = this.items.filter(i => i.kind === 'pin' && i.own === s && i.p.y > .7 && this.open(i, r)).sort((a, b) => hyp(a.p.x - r.x, a.p.z - r.z) - hyp(b.p.x - r.x, b.p.z - r.z))[0]; if (!c) return false; if (Math.abs(this.fort[s].x) > 1.35) yield* this.towOut(r); if (!(yield* this.fetch(r, c))) return false; return yield* this.put(r, s * 1.995, r.t * .24, s < 0 ? PI : 0) }
   *tFlag(r) { if (!r.flag || !r.mod) return false; const s = r.s; if (Math.abs(this.fort[s].x) > 1.35) yield* this.towOut(r); const t = this.rodUsed(s, r.t) ? -r.t : r.t; if (!(yield* this.dock(r, s * 1.995, t * D.rodZ, s < 0 ? PI : 0))) return false; const g = yield* this.act(r); yield* this.back(r); return g }
   *brain(r) {
-    const T = { bonus: () => this.tBonus(r), x: () => this.tX(r), shoot: () => this.tShoot(r), cones: () => this.tCones(r), letters: () => this.tLetters(r), pins: () => this.tPins(r), flag: () => this.tFlag(r) };
-    if (this.phase === 'auto') { yield* this.wait(.3); const p = r.human ? this.cfg.prog : r.n ? ['bonus', 'shoot', 'shoot'] : ['bonus', 'x', 'shoot']; for (const k of p) if (T[k]) yield* T[k](); yield* this.straight(r, r.x - r.s * -.1, r.z, r.h, .4, .5); return }
+    const T = { bonus: () => this.tBonus(r), x: () => this.tX(r), shoot: () => this.tShoot(r), balls: () => this.tBalls(r, CAP), cones: () => this.tCones(r), letters: () => this.tLetters(r), pins: () => this.tPins(r), flag: () => this.tFlag(r) };
+    if (this.phase === 'auto') { yield* this.wait(.3); const p = r.human ? this.cfg.prog : r.n ? ['bonus', 'balls', 'letters'] : ['bonus', 'letters', 'balls']; for (const k of p) if (TASKS[k]) yield* T[k](); yield* this.straight(r, r.x - r.s * -.1, r.z, r.h, .4, .5); return }
     const plan = this.phase === 'final' ? (r.n ? ['flag', 'pins', 'pins', 'x', 'cones', 'shoot'] : ['flag', 'x', 'pins', 'letters', 'shoot', 'x']) : r.n ? ['shoot', 'cones', 'shoot', 'x', 'cones', 'letters'] : ['letters', 'x', 'shoot', 'letters', 'cones'];
     if (r.held) yield* this.drop(r);
     for (let i = 0; ; i++) {
