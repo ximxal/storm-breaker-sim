@@ -290,8 +290,8 @@ this.tr = new T.InstancedMesh(new T.SphereGeometry(.011, 8, 6), new T.MeshBasicM
     const gate = cad('gate');
     // ก้ามคีบ: หัวเลื่อนขึ้นลงบนรางตั้งท่อนเดียว คานตามยาวยึดตายกับหัวเลื่อน มีแค่ขาหนีบสองข้างเลื่อนเข้าหากัน
     const car = new T.Group(); cad('car', car).position.set(0, 0, 0); cad('beam', car).position.set(0, 0, 0); const fing = ['jawA', 'jawB'].map(k => { const f = cad(k, car); f.position.set(0, 0, 0); return f }); root.add(car);
-    // แผ่นประคองใต้หัวก้ามที่ค้ำหน้าบล็อกตอนลดก้ามลงมา
-    { const [f, z0, z1, R] = MOUTH.lip, P = [[f, z1], [f, z0]], N = 6, A = Math.asin((z0 - MOUTH.side) / R); for (let i = 1; i <= N; i++) P.push([f + R * (1 - Math.cos(A * i / N)), z0 - R * Math.sin(A * i / N)]); for (let i = 0; i < P.length - 1; i++) { const [a, b] = P[i], [c, d] = P[i + 1], L = Math.hypot(c - a, d - b), q = new T.Mesh(new T.BoxGeometry(.0025, .052, L + .0008), km.print); q.position.set((a + c) / 2 + .0013, -.030, (b + d) / 2); q.rotation.y = Math.atan2(c - a, d - b); q.castShadow = true; car.add(q) } }
+    // รางล้อดูดตัวหน้าต่อปลายออกไปรับเพลา: ล้อสองข้างจะได้จับบล็อกพร้อมกันตั้งแต่หน้าบล็อกชนขอบท้องหุ่น
+    { const [x, z] = MOUTH.nip, S = new T.Shape(), a = .017, b = -.151, e = z - .020; S.moveTo(-a, b); S.lineTo(-a, e + .008); S.quadraticCurveTo(-a, e, -a + .008, e); S.lineTo(a - .008, e); S.quadraticCurveTo(a, e, a, e + .008); S.lineTo(a, b); for (const [y, c] of [[.099, b], [.1402, -.1635]]) { const q = new T.Mesh(new T.ExtrudeGeometry(S, { depth: .003, bevelEnabled: false }).rotateX(PI / 2).scale(1, 1, (e - c) / (e - b)).translate(x, y + .003, e - e * (e - c) / (e - b)), dark); q.castShadow = true; g.add(q) } }
     // มอเตอร์หนีบ: รอกบนเพลามอเตอร์ ต่อสายพานลงรอกที่ปลายสกรู หมุนพร้อมกันตอนขาหนีบขยับ
     const [my, mz] = K.NUT.up, [sy, sz] = K.NUT.down, scr = this.fused('screw', () => K.screw(km)), mot = this.fused('motp', () => K.motorPulley(km)); scr.position.set(0, sy, sz); mot.position.set(0, my, mz); car.add(scr, mot, this.fused('nutb', () => { const o = new T.Group(); o.add(K.nutBelt(km)); return o }));
     // ล้อเหวี่ยง (แกนตามยาวหุ่น) และรางโค้งเบี่ยงมุมยิง ยึดตายที่ 50°

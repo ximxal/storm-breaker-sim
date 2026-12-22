@@ -2,12 +2,13 @@
 <html lang="th"><head><meta charset="utf-8">
 <title>Storm Breaker 3D sim</title>
 <meta name="claude:search" content="A playable 3D simulator of the MakeX Challenge Storm Breaker 2026 field, in Thai. Drive a mecanum robot on a 4655 × 3055 mm arena, move cubes, pins and cones, shoot balls into the rival fortress and flip the X sign against bot robots, with match phases and live scoring. Black field with red and blue halves in a pale hall. Robot game, driving simulator, practice field.">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Storm Breaker"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="theme-color" content="#121318"><link rel="apple-touch-icon" href="icon.png"><link rel="icon" href="icon.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=IBM+Plex+Sans+Thai:wght@400;500;600&display=swap">
 <style>
 :root{color-scheme:light;--red:#d3161d;--blue:#0b69b5;--yel:#f7c600;--ink:#121318;--pap:#fff;--line:#d5d7db;--dim:#565a63}
 *{box-sizing:border-box;min-width:0}
-html,body{height:100%}
+html,body{height:100%;overscroll-behavior:none;touch-action:manipulation;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
 body{margin:0;background:#dfe2e5;color:var(--ink);font:16px/1.5 "IBM Plex Sans Thai",system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
 canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
 h1,h2,b.n,.sc,#clock{font-family:"Chakra Petch","IBM Plex Sans Thai",sans-serif;font-weight:700;line-height:1.1;margin:0}
@@ -15,12 +16,12 @@ button,select{font:inherit;color:inherit;min-height:44px;border:1px solid var(--
 button:hover{background:#f0f1f3}button:focus-visible,select:focus-visible{outline:3px solid var(--yel);outline-offset:1px}
 button.go{background:var(--ink);color:#fff;border-color:var(--ink);font-weight:600}button.go:hover{background:#2b2d35}
 [hidden]{display:none!important}
-#bar{position:fixed;top:0;left:50%;transform:translateX(-50%);display:grid;grid-template-columns:1fr auto 1fr;width:min(620px,100%);background:var(--ink);color:#fff;border-radius:0 0 6px 6px;overflow:hidden}
+#bar{position:fixed;top:0;padding-top:env(safe-area-inset-top);left:50%;transform:translateX(-50%);display:grid;grid-template-columns:1fr auto 1fr;width:min(620px,100%);background:var(--ink);color:#fff;border-radius:0 0 6px 6px;overflow:hidden}
 .sc{font-size:34px;padding:8px 16px;font-variant-numeric:tabular-nums;display:flex;align-items:center;justify-content:space-between;gap:10px}.sc small{font:600 14px "IBM Plex Sans Thai",sans-serif}
 #sr{background:var(--red)}#sb{background:var(--blue);flex-direction:row-reverse}
 #mid{padding:5px 14px;text-align:center;min-width:138px}#clock{font-size:28px;font-variant-numeric:tabular-nums}#ph{font-size:13px;line-height:1.3}
 #clock.hot{color:var(--yel)}
-#tools{position:fixed;right:12px;top:72px;display:grid;gap:6px;justify-items:end}
+#tools{position:fixed;right:calc(12px + env(safe-area-inset-right));top:calc(72px + env(safe-area-inset-top));display:grid;gap:6px;justify-items:end}
 #tools button{font-size:14px;padding:0 12px}
 #mis{background:var(--pap);border-radius:6px;padding:8px 12px;width:264px;font-size:14px}
 #mis table,#end table{width:100%;border-collapse:collapse}#mis td,#end td,#mis th,#end th{padding:3px 0;border-bottom:1px solid #eceded;text-align:left;font-weight:400}
@@ -43,20 +44,24 @@ fieldset{border:0;padding:0;margin:0 0 14px}legend{font-weight:600;padding:0;mar
 #menu .go{width:100%;min-height:52px;font-size:18px;position:sticky;bottom:0;box-shadow:0 0 0 10px #fff}#menu .fine{margin-top:18px}.fine{font-size:13px;color:var(--dim);margin:10px 0 0}
 #end,#help{left:50%;top:50%;transform:translate(-50%,-50%);width:min(520px,calc(100% - 24px));max-height:calc(100% - 24px);border-radius:8px;padding:22px 24px}#end h2,#help h2{font-size:28px;margin-bottom:10px}.row{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
 #help{width:min(700px,calc(100% - 24px));padding-bottom:0;box-shadow:0 0 0 100vmax #0009}#help .row{position:sticky;bottom:0;background:var(--pap);padding:12px 0 16px;margin-top:4px}#kmsg{margin:0 0 12px;min-height:24px}#keys{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:6px 12px}#keys button{display:grid;grid-template-columns:104px 1fr;gap:12px;align-items:center;text-align:left;min-height:44px;padding:4px 10px 4px 4px;font-size:15px}#keys b{display:grid;place-items:center;min-height:34px;padding:0 4px;border-radius:3px;background:#eceded;font-weight:600;font-size:14px}#keys .w b{background:var(--yel)}
-#pad,#btns{display:none;position:fixed;bottom:14px}#pad{left:14px;width:132px;height:132px;border-radius:50%;background:#ffffffb0;border:2px solid #12131840;touch-action:none}#pad i{position:absolute;left:41px;top:41px;width:50px;height:50px;border-radius:50%;background:var(--ink)}
-#btns{right:10px;grid-template-columns:repeat(3,62px);gap:6px}#btns button{min-height:54px;padding:0;font-size:13px;font-weight:600;touch-action:none}#btns .fire{background:var(--yel);border-color:var(--yel)}
-body.touch.play #pad{display:block}body.touch.play #btns{display:grid}body.touch #st{bottom:200px;width:210px;padding:8px 10px}body.touch #st dl{display:none}
-body:not(.lock) .lk{display:none}body.touch:not(.lock) #st{bottom:260px}
+#pad,#btns{display:none;position:fixed;bottom:calc(14px + env(safe-area-inset-bottom))}#pad{left:calc(14px + env(safe-area-inset-left));width:132px;height:132px;border-radius:50%;background:#ffffffb0;border:2px solid #12131840;touch-action:none}#pad i{position:absolute;left:41px;top:41px;width:50px;height:50px;border-radius:50%;background:var(--ink)}
+#btns{right:calc(10px + env(safe-area-inset-right));flex-direction:column;align-items:flex-end;gap:6px}#btns div{display:grid;grid-template-columns:repeat(3,62px);gap:6px}#btns button{min-height:54px;padding:0;font-size:13px;font-weight:600;touch-action:none}#btns .rare button{min-height:44px;background:#ffffffd9}#btns .fire{background:var(--yel);border-color:var(--yel)}#btns button.on{background:var(--ink);color:#fff}
+body.touch.play #pad{display:block}body.touch.play #btns{display:flex}body.touch #st{bottom:auto;top:calc(64px + env(safe-area-inset-top));left:calc(10px + env(safe-area-inset-left));width:min(210px,calc(100% - 180px));padding:8px 10px;font-size:14px}body.touch #st dl{display:none}
+body:not(.lock) .lk{display:none}
+@media(orientation:landscape){body.touch #btns{flex-direction:row;align-items:flex-end}body.touch #btns .rare{grid-template-columns:repeat(2,62px)}}
+body.touch #tools button{min-height:40px;font-size:13px;padding:0 10px;touch-action:manipulation}body.touch #tools>div:first-child{gap:6px!important}
 #load{position:fixed;inset:0;display:grid;place-content:center;text-align:center;background:#dfe2e5;padding:24px}#load h1{font-size:36px}
 @media(max-width:760px){.sc{font-size:26px;padding:6px 10px}.sc small{display:none}#mid{min-width:120px;padding:4px 8px}#menu{top:auto;height:66%;width:100%;padding:18px 16px}#menu h1{font-size:30px}#mis{width:232px}#toast{top:128px}}
+@media(max-width:760px) and (orientation:portrait){body.touch #tools{left:10px;right:10px;top:calc(62px + env(safe-area-inset-top));display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}body.touch #tools>div:first-child{display:contents!important}body.touch #mis{order:9;margin-top:44px}body.touch #st{top:calc(108px + env(safe-area-inset-top));right:10px;width:auto}body.touch #toast{top:calc(158px + env(safe-area-inset-top));width:calc(100% - 20px)}}
+@media(max-height:500px) and (orientation:landscape){body.touch #bar{width:min(340px,42%)}body.touch #tools{top:calc(8px + env(safe-area-inset-top));max-width:calc(28% - env(safe-area-inset-right))}body.touch #st{top:calc(8px + env(safe-area-inset-top));width:calc(27% - env(safe-area-inset-left))}body.touch #toast{top:64px;max-width:44%}.sc{font-size:24px;padding:4px 10px}.sc small{display:none}#clock{font-size:22px}#mid{min-width:104px;padding:3px 6px}}
 </style></head><body>
 <canvas id="c" aria-label="สนาม Storm Breaker 3 มิติ"></canvas>
 <header id="bar" hidden><div class="sc" id="sr"><small>แดง</small><span id="vr">0</span></div><div id="mid"><div id="ph"></div><div id="clock"></div></div><div class="sc" id="sb"><small>น้ำเงิน</small><span id="vb">0</span></div></header>
-<div id="tools" hidden><div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button id="bcam">มุมกล้อง: ตามหุ่น</button><button id="bhelp">ตั้งค่าปุ่ม</button><button id="bmenu">เมนู</button></div><button id="bmis" aria-expanded="true">ซ่อนคะแนนรายภารกิจ</button><div id="mis"></div></div>
+<div id="tools" hidden><div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button id="brec" hidden>กล้องกลับที่เดิม</button><button id="bcam">มุมกล้อง: ตามหุ่น</button><button id="bhelp">ตั้งค่าปุ่ม</button><button id="bmenu">เมนู</button></div><button id="bmis" aria-expanded="true">ซ่อนคะแนนรายภารกิจ</button><div id="mis"></div></div>
 <section id="st" hidden><div id="act" aria-live="polite"></div><dl><div>ลูกบอลในตะกร้า<dd id="balls"></dd></div><div>ก้ามจับ<dd id="d1"></dd></div><div>บล็อกในท้อง<dd id="d4"></dd></div><div>ความสูงก้าม<dd id="d2"></dd></div><div>ระยะยิง (50°)<dd id="d3"></dd></div></dl></section>
 <div id="toast" aria-live="polite"></div>
 <div id="pad"><i></i></div>
-<div id="btns"><button data-k="KeyQ">หมุน ⟲</button><button data-k="Space" class="fire">ยิง</button><button data-k="KeyE">หมุน ⟳</button><button data-k="KeyG">คีบ/ปล่อย</button><button data-k="KeyK">ดูดบล็อก</button><button data-k="KeyH">พ่นบล็อก</button><button data-k="KeyJ">ปัด</button><button data-k="KeyT" class="lk">สลับเป้า</button><button data-k="KeyX">ลากป้อม</button><button data-k="KeyB">ปล่อยบอล</button><button data-k="Tab">สลับหุ่น</button><button data-k="KeyN">ข้าม</button></div>
+<div id="btns"><div class="rare"><button data-k="KeyT" class="lk">สลับเป้า</button><button data-k="KeyZ">มองขวา</button><button data-k="KeyX">ลากป้อม</button><button data-k="KeyB">ปล่อยบอล</button><button data-k="Tab">สลับหุ่น</button><button data-k="KeyN">ข้าม</button></div><div class="main"><button data-k="KeyR">ยกก้าม</button><button data-k="KeyF">ลดก้าม</button><button data-k="KeyG">คีบ/ปล่อย</button><button data-k="KeyK">ดูดบล็อก</button><button data-k="KeyH">พ่นบล็อก</button><button data-k="KeyJ">ปัด</button><button data-k="KeyQ">หมุน ⟲</button><button data-k="Space" class="fire">ยิง</button><button data-k="KeyE">หมุน ⟳</button></div></div>
 <form class="sheet" id="menu" hidden>
 <h1>Storm Breaker 3D</h1><p>ซ้อมสนาม MakeX Challenge 2026 ขนาด 4655 × 3055 มม. ตามคู่มือกติการอบประเทศไทย V1.0</p>
 <fieldset><legend>โหมด</legend><div class="seg"><label><input type="radio" name="mode" value="match" checked>แข่งเต็มแมตช์ 4:40</label><label><input type="radio" name="mode" value="practice">ซ้อมอิสระ</label></div></fieldset>
@@ -69,7 +74,7 @@ body:not(.lock) .lk{display:none}body.touch:not(.lock) #st{bottom:260px}
 <label class="chk"><input type="checkbox" id="lock">ล็อกเป้ายิงให้อัตโนมัติ (กดยิงค้าง หุ่นหมุนข้างขวาเข้าหาเป้าเอง)</label>
 <button type="button" id="mkeys" style="width:100%;margin:10px 0 14px">ตั้งค่าปุ่ม</button><button class="go" id="start">เริ่ม</button>
 <p class="fine">โปรแกรมซ้อมที่ทำขึ้นเอง ไม่ใช่ผลิตภัณฑ์ของ MakeX ขนาดที่คู่มือไม่ได้ระบุ (เช่น ความหนาแผ่น ความเร็วหุ่น) เป็นค่าประมาณ</p></form>
-<section class="sheet" id="help" hidden><h2>ตั้งค่าปุ่ม</h2><p id="kmsg" aria-live="polite"></p><div id="keys"></div><p class="fine">ลากเมาส์เพื่อหมุนกล้อง ใช้ล้อเมาส์เพื่อซูม จอยเกมใช้ปุ่มตายตัว: ก้านซ้ายเดิน ก้านขวาหมุน A คีบ/ปล่อย RB ค้างเพื่อดูดบล็อก D-pad ขวา พ่นบล็อก LB ค้างเพื่อปัด RT ยิง LT ค้างเพื่อมองข้างขวา X ลากป้อม B ปล่อยบอล Y สลับเป้า</p><div class="row"><button class="go" id="hclose">เสร็จแล้ว</button><button id="kreset">คืนค่าเริ่มต้น</button></div></section>
+<section class="sheet" id="help" hidden><h2>ตั้งค่าปุ่ม</h2><p id="kmsg" aria-live="polite"></p><div id="keys"></div><p class="fine"><b>หันกล้อง</b> เมาส์: ลากบนสนาม ล้อเมาส์ซูม · Mac: ปัดสองนิ้วบนแทร็กแพด หุบ/กางนิ้วซูม · iPad, iPhone: ลากนิ้วบนสนาม กางสองนิ้วซูม · คลิกหรือแตะสองครั้ง กล้องกลับที่เดิม</p><p class="fine">iPhone, iPad เล่นเต็มจอ: กดแชร์ใน Safari แล้วเลือก “เพิ่มไปยังหน้าจอโฮม”</p><p class="fine">จอยเกมใช้ปุ่มตายตัว: ก้านซ้ายเดิน ก้านขวาหมุน A คีบ/ปล่อย RB ค้างเพื่อดูดบล็อก D-pad ขวา พ่นบล็อก LB ค้างเพื่อปัด RT ยิง LT ค้างเพื่อมองข้างขวา X ลากป้อม B ปล่อยบอล Y สลับเป้า</p><div class="row"><button class="go" id="hclose">เสร็จแล้ว</button><button id="kreset">คืนค่าเริ่มต้น</button></div></section>
 <section class="sheet" id="end" hidden><h2 id="et"></h2><div id="eb"></div><div class="row"><button class="go" id="again">แข่งอีกครั้ง</button><button id="tomenu">กลับเมนู</button></div></section>
 <div id="load"><h1>Storm Breaker 3D</h1><p id="lt">กำลังโหลดสนาม…</p></div>
 <script>window.addEventListener('error',e=>{if(document.getElementById('load'))document.getElementById('lt').textContent='โหลดไม่สำเร็จ ลองรีเฟรชหน้าอีกครั้ง ('+(e.message||'เครือข่าย')+')'},true)</script>
