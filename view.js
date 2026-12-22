@@ -1,11 +1,12 @@
 // ส่วนวาดภาพ 3 มิติ
 import * as T from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 import * as F from './field.js';
-import { GATE, gateEase, GF, BF, ARM, HOP, DRUM, WHEEL, SHOT, DROP, MOUTH } from './sim.js';
+import { GATE, gateEase, GF, BF, ARM, HOP, DRUM, WHEEL, DROP, MOUTH } from './sim.js';
 import { PARTS, MESH, DATA, UNIT, MATS } from './cad.js';
 import * as K from './parts.js';
 const { D, RED, BLUE, YEL } = F, PI = Math.PI;
 // โครงหุ่นจากไฟล์ Onshape: ถอดข้อมูลครั้งเดียว ใช้ร่วมกันทุกคัน
+const MOTOR = 13;   // ลำดับก้อนมอเตอร์ encoder ในไฟล์ cad.js
 const CAD = Uint8Array.from(atob(DATA), c => c.charCodeAt(0)).buffer;
 export class View {
   constructor(canvas) {
@@ -40,7 +41,7 @@ export class View {
     this.m.bm = this.m.bm || new T.MeshStandardMaterial({ map: this.tex(F.ballCanvas()), roughness: .8 }); this.balls = new T.InstancedMesh(this.geo.ball, this.m.bm, 160); this.balls.castShadow = this.balls.receiveShadow = true; this.balls.frustumCulled = false; S.add(this.balls);
     this.forts = {}; for (const s of [-1, 1]) { this.slim = true; S.add(this.forts[s] = this.fortMesh(s)); this.slim = false } S.add(this.x = this.xMesh()); this.gateM = sim.gates.map(g => this.gateMesh(g));
     this.robots = sim.robots.map(r => this.robotMesh(r));
-this.tr = new T.InstancedMesh(new T.SphereGeometry(.011, 8, 6), new T.MeshBasicMaterial({ color: '#ffffff', toneMapped: false }), 40); this.tr.frustumCulled = false; S.add(this.tr);
+
     const me = this.arrow = new T.Mesh(new T.ConeGeometry(.05, .09, 4), new T.MeshBasicMaterial({ color: YEL, toneMapped: false })); me.rotation.x = PI; S.add(me);
   }
   // รวมกล่องนิ่งเป็น InstancedMesh ต่อวัสดุ ลดจำนวนครั้งที่ต้องวาด
@@ -256,11 +257,12 @@ this.tr = new T.InstancedMesh(new T.SphereGeometry(.011, 8, 6), new T.MeshBasicM
     for (const [m, q] of L) { const on = cut.includes(q); for (let i = 0; i < m.n; i += 3, o += 9) { if (!on) { for (let k = 0; k < 9; k++) { P.push(pos[o + k]); N.push(nor[o + k]); C.push(col[o + k]) } continue } const Q = [0, 3, 6].map(k => [pos[o + k], pos[o + k + 1], pos[o + k + 2]]); out(half(Q, 0, F0, -1), o); out(half(Q, 0, F1, 1), o); out(half(half(half(Q, 0, F0, 1), 0, F1, -1), 2, Z, 1), o) } }
     return [P, N, C].map(a => new Float32Array(a));
   }
-  // กลุ่มชิ้นส่วนจากโมเดล Onshape ของทีม: คานทุกท่อนเป็นฟ้าเข้มสีเดียวกัน ชิ้นพิมพ์สีแดงคงเดิม ชิ้นสีฟ้าอ่อน (ฉาก ขายึด) เป็นดำ มอเตอร์ encoder เป็นฟ้า
+  // กลุ่มชิ้นส่วนจากโมเดล Onshape ของทีม: คานทุกท่อนเป็นฟ้าเข้มสีเดียวกัน ชิ้นพิมพ์สีแดงคงเดิม ชิ้นสีฟ้าอ่อน (ฉาก ขายึด) เป็นดำ กล่องเกียร์ encoder เป็นฟ้า กระบอกมอเตอร์เป็นเทา
   cad(key) {
     this.cg = this.cg || {}; if (!this.cg[key]) {
-      const mats = MATS.map(([r, a, b]) => new T.Color(...(r < .1 && b > .95 ? [.224, .475, .859] : b > .9 && r > .5 && b > r + .05 ? [.150, .155, .167] : b > r + .05 && b < .75 ? [.60, .61, .62] : [r, a, b].map(v => v + (r < .27 ? .055 : 0)))).convertSRGBToLinear()), L = (key === 'jawW' ? [PARTS.jawA.inst[3]] : PARTS[key].inst.filter((q, i) => !(key === 'base' && (i === 27 || i === 50) || key === 'jawA' && i === 3))).map(q => [this.part(q[0]), q]), n = L.reduce((a, [m]) => a + m.n, 0); let o = 0, pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3);
-      for (const [m, q] of L) for (let i = 0; i < m.n; i++, o++) { const j = i * 3, k = o * 3, x = m.pos[j], y = m.pos[j + 1], z = m.pos[j + 2], u = m.nor[j], v = m.nor[j + 1], w = m.nor[j + 2], c = mats[m.mat[i]]; for (let r = 0; r < 3; r++) { const a = q[1 + r * 4], b = q[2 + r * 4], d = q[3 + r * 4]; pos[k + r] = a * x + b * y + d * z + q[4 + r * 4]; nor[k + r] = a * u + b * v + d * w } col[k] = c.r; col[k + 1] = c.g; col[k + 2] = c.b }
+      const can = new T.Color(.56, .57, .59).convertSRGBToLinear(), mats = MATS.map(([r, a, b]) => new T.Color(...(r < .1 && b > .95 ? [.224, .475, .859] : b > .9 && r > .5 && b > r + .05 ? [.150, .155, .167] : b > r + .05 && b < .75 ? [.60, .61, .62] : [r, a, b].map(v => v + (r < .27 ? .055 : 0)))).convertSRGBToLinear()), L = (key === 'jawW' ? [PARTS.jawA.inst[3]] : PARTS[key].inst.filter((q, i) => !(key === 'base' && (i === 27 || i === 50) || key === 'jawA' && i === 3))).map((q, i) => [this.part(q[0]), key === 'car' && i === 7 ? q.map((v, k) => k === 8 ? v - K.NUT.low : v) : q]), n = L.reduce((a, [m]) => a + m.n, 0); let o = 0, pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3);
+      for (const [m, q] of L) for (let i = 0; i < m.n; i++, o++) { const j = i * 3, k = o * 3, x = m.pos[j], y = m.pos[j + 1], z = m.pos[j + 2], u = m.nor[j], v = m.nor[j + 1], w = m.nor[j + 2], t = i - i % 3, c = q[0] === MOTOR && [0, 1, 2].every(e => m.pos[(t + e) * 3 + 1] > .0229) && [0, 1, 2].some(e => m.pos[(t + e) * 3 + 1] > .0235) ? can : mats[m.mat[i]];   // กระบอกมอเตอร์เป็นเทา กล่องเกียร์เป็นฟ้า
+        for (let r = 0; r < 3; r++) { const a = q[1 + r * 4], b = q[2 + r * 4], d = q[3 + r * 4]; pos[k + r] = a * x + b * y + d * z + q[4 + r * 4]; nor[k + r] = a * u + b * v + d * w } col[k] = c.r; col[k + 1] = c.g; col[k + 2] = c.b }
       if (key === 'jawW') for (const j of [0, 2]) { let a = 9, b = -9; for (let k = j; k < pos.length; k += 3) { a = Math.min(a, pos[k]); b = Math.max(b, pos[k]) } for (let k = j; k < pos.length; k += 3) pos[k] -= (a + b) / 2; this.jw = [...(this.jw || []), (a + b) / 2] }   // ล้อที่ก้ามหมุนรอบแกนตัวเอง
       if (key === 'base') [pos, nor, col] = this.notch(L, pos, nor, col);
       if (key === 'base') for (let k = 1; k < pos.length; k += 3) if (pos[k] < DROP + .005) pos[k] = DROP + .005;   // ขอบล่างปากช่องบอลไม่จมพื้นหลังลดตัวหุ่น
@@ -328,10 +330,8 @@ this.tr = new T.InstancedMesh(new T.SphereGeometry(.011, 8, 6), new T.MeshBasicM
       R.nip.forEach((o, i) => { if (r.conv) o.rotation.y += (i ? 1 : -1) * r.conv * dt * (r.push > 0 ? r.vb || 0 : MOUTH.U) / (i ? .0255 : MOUTH.star[2]) });
       if (r.intake || r.drag || r.sweep > 0) { R.lowS.rotation.z -= dt * 15; R.upS.rotation.z -= dt * (r.sweep > 0 ? 24 : 15) } if (r.feed || r.load.some(o => o.at === 'lift')) for (const o of [...R.stars, R.drum, ...R.pair, ...R.link]) o.rotation.z -= dt * 20; if (r.belt) for (const o of R.cross) o.rotation.x += dt * 26; if (r.ammo || r.spin > 0) R.fly.rotation.x -= dt * 40;
     }
-    // ตัวช่วยของผู้เล่น: เส้นวิถีลูก และลูกศรชี้หุ่น
-    const live = S.running && me.human;
+    // ลูกศรชี้หุ่นของผู้เล่น
     this.arrow.visible = !this.demo && this.mode !== 'chase'; this.arrow.position.set(me.x, Math.max(.78, me.lift + .3) + Math.sin(S.t * 4) * .015, me.z);
-    let k = 0; if (live && S.phase !== 'auto' && me.ammo && !this.demo) { const m = S.muzzle(me), v = SHOT.v, p = SHOT.p; this.tr.material.color.set(me.sol && me.sol.ok && (me.lock || Math.abs(me.sol.yaw) < .12) ? '#5dff8a' : '#ffd54a'); for (; k < 40; k++) { const t = .03 + k * .035, y = m.y + v * Math.sin(p) * t - 4.905 * t * t; if (y < .03) break; O.position.set(m.x + v * Math.cos(p) * t * Math.cos(m.a), y, m.z - v * Math.cos(p) * t * Math.sin(m.a)); O.quaternion.identity(); O.updateMatrix(); this.tr.setMatrixAt(k, O.matrix) } } this.tr.count = k; this.tr.instanceMatrix.needsUpdate = true;
     this.camera(dt, me, off); this.r.render(this.sc, this.cam);
   }
   camera(dt, me, off) {

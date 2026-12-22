@@ -25,8 +25,14 @@ export const CARD_Z = [-1.13, -.91, -.69, -.47, .47, .69, .91, 1.13];
 
 const cv = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); return c };
 const poly = (g, pts, fill, stroke, lw) => { g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(...p) : g.moveTo(...p)); if (fill) { g.closePath(); g.fillStyle = fill; g.fill() } if (stroke) { g.strokeStyle = stroke; g.lineWidth = lw; g.stroke() } };
-function xmark(g, x, y, s, col) { for (const m of [1, -1]) poly(g, [[.12, 0], [.62, -.6], [1, -.6], [1, -.38], [.62, 0], [1, .38], [1, .6], [.62, .6]].map(([a, b]) => [x + m * a * s, y + b * s]), Array.isArray(col) ? col[m > 0 ? 1 : 0] : col) }
+function xmark(g, x, y, s, col, e = .12) { for (const m of [1, -1]) poly(g, [[e, 0], [.62, -.6], [1, -.6], [1, -.38], [.62, 0], [1, .38], [1, .6], [.62, .6]].map(([a, b]) => [x + m * a * s, y + b * s]), Array.isArray(col) ? col[m > 0 ? 1 : 0] : col) }
 function word(g, x, y, s, col) { g.fillStyle = Array.isArray(col) ? '#fff' : col; g.font = `800 ${s}px "Chakra Petch",sans-serif`; g.textAlign = 'right'; g.textBaseline = 'middle'; g.fillText('MAKE', x + s * .75, y + s * .04); xmark(g, x + s * 1.35, y, s * .55, col) }
+
+// โลโก้บนแผ่นดำที่พื้น: วัดความกว้างตัวอักษรจริงแล้วย่อให้พอดีแผ่น จัดกึ่งกลาง ไม่ล้นขอบ
+function plate(g, L, H, col) {
+  g.fillStyle = '#0b0b0f'; g.fillRect(-L / 2, -H / 2, L, H); const F = s => `700 ${s}px "Chakra Petch",sans-serif`; g.font = F(100); const w = g.measureText('MAKE').width / 100, k = .46, gap = .10, W = w + gap + 2 * k, s = Math.min(L * .84 / W, H * .74), x = -W * s / 2;
+  g.font = F(s); g.fillStyle = col; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; const m = g.measureText('MAKE'), y = (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2; g.fillText('MAKE', x, y); xmark(g, x + (w + gap + k) * s, 0, k * s, col, .05);
+}
 
 // ลายพื้นสนาม วาดด้วยพิกัดพิกเซลเดียวกับรูป 4.2-1 (จุดกลาง 815,533 / 4.069 มม. ต่อพิกเซล)
 export function floorCanvas() {
@@ -61,14 +67,13 @@ export function floorCanvas() {
         g.restore();
       }
       poly(g, [[575, 470], [603, 470], [628, 500], [628, 566], [603, 596], [575, 596], [588, 566], [588, 500]], c.b2);
-      g.fillStyle = '#0b0b0f'; g.fillRect(604, 500, 21, 66);
-      g.save(); g.translate(614.5, 533); g.scale(side < 0 ? 1 : -1, 1); g.rotate(side < 0 ? -Math.PI / 2 : Math.PI / 2); word(g, -7, 0, 14, '#8d8488'); g.restore();
       poly(g, [[752, 508], [790, 508], [812, 533], [790, 558], [752, 558], [776, 533]], c.a);
       g.restore();
     }
     // ผิวพรมลายริ้วและรอยใช้งานจาง ๆ เหมือนสนามจริง
     g.setTransform(1, 0, 0, 1, 0, 0); for (let y = 0; y < H; y += 3) { g.fillStyle = y % 6 ? 'rgba(0,0,0,.13)' : 'rgba(255,240,255,.035)'; g.fillRect(0, y, W, 1.5) }
     for (let i = 0; i < 9000; i++) { g.fillStyle = i % 3 ? 'rgba(235,225,240,.07)' : 'rgba(0,0,0,.14)'; g.fillRect(Math.random() * W, Math.random() * H, 4 + Math.random() * 26, 2) }
+    for (const a of [-1, 1]) { g.save(); g.translate(W / 2 + a * 200.5 * K, H / 2); g.scale(K, K); g.rotate(a * Math.PI / 2); plate(g, 66, 21, '#d9d4d8'); g.restore() }   // วาดหลังรอยพรม ตัวอักษรจึงไม่แหว่ง
   });
 }
 // แผ่นกำแพงแบบสนามจริง: พื้นดำอมน้ำตาล โลโก้กลางแผ่น ปลายสองข้างเป็นบั้งและแถบเฉียงเรืองแสง

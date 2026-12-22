@@ -86,7 +86,8 @@ export function linkPulley(M, i) {
 }
 export const sideBelts = M => { const g = new T.Group(), a = (...q) => g.add(mesh(sideBelt(...q), M.belt)); a(PAIR.down, PAIR.up, PAIR.z, .0160, .0021); for (const [i, j, s, k] of LINKS) a(LINK[i], LINK[j], LANE[s][k], .0104, .0015); return g };
 // ชุดหนีบ: มอเตอร์ → สายพานไทม์มิ่ง → สกรูเกลียวซ้าย-ขวา (พิกัดหัวเลื่อน) หมุนแล้วขาหนีบสองข้างวิ่งเข้าหากัน LEAD = ระยะเดินต่อรอบ
-export const LEAD = .012, NUT = { f: .0335, R: .0100, up: [.12265, -.2227], down: [.0401, -.2200], mid: .152 };
+// low = มอเตอร์เลื่อนลงจากตำแหน่งในไฟล์ Onshape เพื่อให้สายพานสั้นลง
+export const LEAD = .012, NUT = { f: .0335, R: .0100, low: .030, up: [.09265, -.2227], down: [.0401, -.2200], mid: .152 };
 export function screw(M) {
   const g = new T.Group(), pos = [], ix = [], S = 12, Q = 4, helix = (x0, x1, d, a0) => { const N = Math.round((x1 - x0) / LEAD * S), o = pos.length / 3; for (let i = 0; i <= N; i++) { const x = x0 + (x1 - x0) * i / N, a = a0 + d * 2 * PI * (x - NUT.mid) / LEAD; for (let j = 0; j < Q; j++) { const b = j / Q * 2 * PI, R = .0036 + .0010 * Math.cos(b); pos.push(x + .0011 * Math.sin(b), R * Math.cos(a), R * Math.sin(a)) } if (i < N) for (let j = 0; j < Q; j++) { const u = o + i * Q + j, v = o + i * Q + (j + 1) % Q; ix.push(u, v, u + Q, v, v + Q, u + Q) } } };
   for (const a of [0, PI]) { helix(.0425, NUT.mid - .002, 1, a); helix(NUT.mid + .002, .2435, -1, a) }
@@ -98,7 +99,7 @@ export const motorPulley = M => { const g = nutPulley(new T.Group(), M); g.add(m
 // แผ่นตัว T ยึดเหล็กตั้งที่หัวก้ามเข้ากับมอเตอร์หนีบ: 2 รูแนวตั้งขันกับเหล็ก 2 รูแนวนอนขันเสารองลอดกลางวงสายพานไปยึดหน้ามอเตอร์
 export function tBracket(M) {
   const g = new T.Group(), l = -.2212, s = new T.Shape(), P = [[-.0055, .0735], [.0055, .0735], [.0055, .0972], [.0100, .0972], [.0100, .1086], [-.0100, .1086], [-.0100, .0972], [-.0055, .0972]]; P.forEach(([x, y], i) => s[i ? 'lineTo' : 'moveTo'](x, y)); s.closePath();
-  const H = [[-.004, .103], [.004, .103], [0, .087], [0, .079]]; H.forEach(([x, y]) => hole(s, x, y, .0021)); g.add(mesh(slab(s, .0026, 6, .0003).rotateY(-PI / 2).translate(.0203, 0, l), M.steel));
+  const H = [[-.004, .103], [.004, .103], [0, .087], [0, .079]]; H.forEach(([x, y]) => hole(s, x, y, .0021)); g.position.y = -NUT.low; g.add(mesh(slab(s, .0026, 6, .0003).rotateY(-PI / 2).translate(.0203, 0, l), M.steel));
   H.forEach(([x, y], i) => { const z = l + x, up = i < 2; g.add(mesh(rodX(.0032, up ? .0170 : .0132, up ? .0190 : .0152, y, z, 6), M.silver), mesh(rodX(.0020, up ? .0170 : .0132, up ? .0460 : .0238, y, z, 10), M.silver), mesh(up ? rodX(.0026, .0216, .0460, y, z, 6) : rodX(.0032, .0216, .0236, y, z, 6), M.silver)) }); return g;
 }
 export const nutBelt = M => { const [y1, z1] = NUT.up, [y0, z0] = NUT.down, L = Math.hypot(y1 - y0, z1 - z0); return mesh(timingBelt(NUT.R, .0076, 0, L, 14, .0018, 0).rotateX(-Math.atan2(y1 - y0, z1 - z0)).translate(NUT.f, y0, z0), M.belt) };
