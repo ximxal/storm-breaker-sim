@@ -1,0 +1,84 @@
+// หน้าจอ ปุ่มบังคับ และวงรอบเกม
+import { Sim, DT, TASKS, CAP, PHASES } from './sim.js';
+import { View } from './view.js';
+import { CARDS } from './field.js';
+const $ = i => document.getElementById(i), esc = s => String(s).replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';');
+const PH = { ready: 'เตรียมตัว', auto: 'อัตโนมัติ', exchange: 'แลกโบนัส', pre1: 'เตรียมบังคับเอง', manual: 'บังคับเอง', modify: 'ปรับแต่งหุ่น', pre2: 'เตรียมรอบสุดท้าย', final: 'รอบสุดท้าย', settle: 'นับคะแนน', done: 'จบแมตช์', practice: 'ซ้อมอิสระ' };
+const MIS = [['ball', 'ขว้างแม่นยำ (ลูกละ 10)'], ['letter', 'ลูกบาศก์ตัวอักษร (30)'], ['make', 'เรียง MAKE (ด้านละ 50)'], ['pin', 'หมุด (10 / 20 / 30)'], ['cone', 'กรวย (30)'], ['x', 'เครื่องหมาย X (30)'], ['flag', 'ธงทีม (50)'], ['pen', 'โทษ']];
+const KEYS = [['W A S D', 'เดินหน้า ถอย สไลด์ข้าง'], ['Q E', 'หมุนตัว'], ['G', 'จับ หรือ วาง สิ่งที่มีวงเหลือง'], ['Space', 'ยิงลูกบอล (กดค้างเพื่อยิงต่อเนื่อง)'], ['T', 'สลับเป้า: ป้อมคู่แข่ง / เครื่องหมาย X'], ['X', 'จับป้อมฝั่งเราเพื่อลาก กดซ้ำเพื่อปล่อย'], ['B', 'ดึงแผงกั้น ปล่อยลูกบอลจากชั้นทรัพยากรใกล้หุ่น (จุดละครั้งเดียว)'], ['R F', 'ยก / ลดก้ามเอง'], ['C', 'เปิดปิดระบบช่วยเล็งและปรับความสูง'], ['ลูกศร', 'ปรับมุมและความแรงยิง เมื่อปิดระบบช่วย'], ['Tab', 'สลับไปขับหุ่นอีกตัวในทีม'], ['V', 'เปลี่ยนมุมกล้อง (ลากเมาส์เพื่อหมุน ล้อเมาส์เพื่อซูม)'], ['N', 'ข้ามช่วงเตรียมตัวหรือช่วงปรับแต่ง'], ['จอยเกม', 'ก้านซ้ายเดิน ก้านขวาหมุน A จับ/วาง RT ยิง Y สลับเป้า X ลากป้อม B ปล่อยบอล']];
+$('keys').innerHTML = KEYS.map(([a, b]) => `<tr><td>${a}<td>${b}`).join('');
+$('cards').innerHTML = [0, 1, 2, 3, 4, 5, 6].map(i => `<label><input type="radio" name="card" value="${i}" ${i ? '' : 'checked'}>${i || 'สุ่ม'}</label>`).join('');
+$('prog').innerHTML = [0, 1, 2].map(i => `<label for="p${i}">ลำดับ ${i + 1}<select id="p${i}">${Object.entries({ ...TASKS, none: 'ไม่ทำ' }).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>`).join('');
+$('balls').innerHTML = '<i></i>'.repeat(CAP);
+let cfg = { mode: 'match', side: -1, card: 0, opp: 'normal', ally: true, assist: true, prog: ['bonus', 'x', 'shoot'] };
+try { cfg = { ...cfg, ...JSON.parse(localStorage.getItem('sb3d') || '{}') } } catch { }
+const pickR = (n, v) => { const e = document.querySelector(`[name=${n}][value="${v}"]`); if (e) e.checked = true }, getR = n => document.querySelector(`[name=${n}]:checked`).value;
+for (const n of ['mode', 'side', 'card', 'opp']) pickR(n, cfg[n]); $('ally').checked = cfg.ally; $('assist').checked = cfg.assist; cfg.prog.forEach((p, i) => { if ($('p' + i)) $('p' + i).value = p });
+const readCfg = () => cfg = { mode: getR('mode'), side: +getR('side'), card: +getR('card'), opp: getR('opp'), ally: $('ally').checked, assist: $('assist').checked, prog: [0, 1, 2].map(i => $('p' + i).value) };
+const menuSync = () => { readCfg(); $('fprog').hidden = cfg.mode !== 'match'; const c = CARDS[cfg.card - 1]; $('prev').innerHTML = (c || Array(8).fill('?')).map((v, i) => (i === 4 ? '<i class="g"></i>' : '') + `<i class="${v === 'c' ? 'c' : ''}">${v === 'c' ? 'กรวย' : v === '?' ? '?' : '×' + v}</i>`).join('') };
+let sim, acc = 0, paused = false, sound = null; const view = new View($('c')), keys = new Set(), touch = { x: 0, y: 0 };
+const CAMS = { chase: 'ตามหุ่น', driver: 'ผู้ขับข้างสนาม', top: 'ด้านบน', orbit: 'หมุนอิสระ' };
+const beep = (f, d = .12, v = .05) => { if (!sound) return; const o = sound.createOscillator(), g = sound.createGain(); o.type = 'square'; o.frequency.value = f; g.gain.setValueAtTime(v, sound.currentTime); g.gain.exponentialRampToValueAtTime(.0001, sound.currentTime + d); o.connect(g).connect(sound.destination); o.start(); o.stop(sound.currentTime + d) };
+const toast = (txt, c = '') => { const p = document.createElement('p'); p.textContent = txt; p.className = c; $('toast').append(p); while ($('toast').children.length > 3) $('toast').firstChild.remove(); setTimeout(() => p.remove(), c === 'w' ? 4200 : 2200) };
+const setCam = m => { view.mode = m; view.yaw = view.pit = 0; view.zoom = 1; $('bcam').textContent = 'มุมกล้อง: ' + CAMS[m] };
+function demo() { // ฉากหลังเมนู: บอตเล่นกันเอง
+  sim = new Sim({ ...cfg, mode: 'practice', opp: 'normal', ally: true, card: cfg.card || 2 }); sim.me.human = false; view.demo = true; view.load(sim); setCam('orbit'); view.orb = [-.75, .66, 6.7];
+  document.body.classList.remove('play'); for (const i of ['bar', 'tools', 'st', 'end', 'help']) $(i).hidden = true; $('menu').hidden = false; $('toast').innerHTML = '';
+}
+function start() {
+  readCfg(); try { localStorage.setItem('sb3d', JSON.stringify(cfg)) } catch { } try { sound = sound || new AudioContext() } catch { }
+  sim = new Sim(cfg); view.demo = false; view.load(sim); view.snap = 1; setCam('chase'); paused = false; keys.clear(); document.body.classList.add('play');
+  for (const i of ['menu', 'end', 'help']) $(i).hidden = true; for (const i of ['bar', 'tools', 'st']) $(i).hidden = false; if (innerWidth < 760 || innerHeight < 620) mis(false); document.activeElement.blur(); window.sim = sim;
+}
+const mis = v => { $('mis').hidden = !v; $('bmis').textContent = v ? 'ซ่อนคะแนนรายภารกิจ' : 'คะแนนรายภารกิจ'; $('bmis').setAttribute('aria-expanded', v) };
+const table = s => `<table><tr><th>ภารกิจ<th class="r">แดง<th class="u">น้ำเงิน</tr>${MIS.map(([k, n]) => `<tr><td>${n}<td class="r">${s[-1][k]}<td class="u">${s[1][k]}</tr>`).join('')}</table>`;
+function press(k) {
+  const r = sim.me; if (view.demo) return;
+  if (k === 'KeyG') sim.phase === 'auto' || sim.grip(r); if (k === 'KeyT') { r.aim = r.aim === 'fort' ? 'x' : 'fort' } if (k === 'KeyX') sim.phase === 'auto' || sim.towGrab(r);
+  if (k === 'KeyB') { const t = Math.sign(r.z) || 1; if (!['manual', 'final', 'practice'].includes(sim.phase)) toast('ปล่อยลูกบอลได้หลังช่วงอัตโนมัติ'); else if (!sim.gate(r.s, t) && !sim.gate(r.s, -t)) toast('ดึงแผงกั้นครบทั้งสองจุดแล้ว') }
+  if (k === 'KeyC') { sim.cfg.assist = !sim.cfg.assist; toast('ระบบช่วยเล็ง: ' + (sim.cfg.assist ? 'เปิด' : 'ปิด')) } if (k === 'KeyN') sim.skip();
+  if (k === 'KeyV') { const a = Object.keys(CAMS); setCam(a[(a.indexOf(view.mode) + 1) % 4]) }
+  if (k === 'Tab') { const o = sim.robots.find(o => o.s === r.s && o !== r); if (o) { r.human = false; r.gen = null; o.human = true; o.gen = sim.phase === 'auto' ? o.gen : null; sim.me = o; toast('ขับหุ่น ' + (o.n + 1)) } else toast('ไม่มีหุ่นเพื่อนร่วมทีม') }
+}
+let padWas = [];
+function input() {
+  const r = sim.me, K = k => keys.has(k) ? 1 : 0; if (view.demo || sim.phase === 'auto' || !sim.running) return;
+  let f = K('KeyW') - K('KeyS') - touch.y, l = K('KeyD') - K('KeyA') + touch.x, w = K('KeyQ') - K('KeyE'), fire = K('Space');
+  let gp = null; try { gp = [...navigator.getGamepads()].find(Boolean) } catch { } if (gp) { const z = v => Math.abs(v) > .12 ? v : 0; f -= z(gp.axes[1]); l += z(gp.axes[0]); w -= z(gp.axes[2] || 0); const B = gp.buttons.map(b => b.pressed);['KeyG', 'KeyB', 'KeyX', 'KeyT'].forEach((k, i) => { if (B[i] && !padWas[i]) press(k) }); if (B[7]) fire = 1; padWas = B }
+  const L = Math.max(1, Math.hypot(f, l)), v = 1.25 * (keys.has('ShiftLeft') ? .4 : 1); let a = view.mode === 'chase' ? r.h : Math.atan2(-(view.l.z - view.p.z), view.l.x - view.p.x); if (view.mode === 'top') a = Math.PI / 2;
+  const c = Math.cos(a), n = Math.sin(a); f = f / L * v; l = l / L * v; sim.drive(r, f * c + l * n, -f * n + l * c, w * 2.6);
+  if (sim.cfg.assist && r.want - r.lift > .06 && r.manualLift <= 0 && sim.find(r, true)) { const b = r.cmd, fw = b.vx * Math.cos(r.h) - b.vz * Math.sin(r.h); if (fw > .12) { b.vx -= (fw - .12) * Math.cos(r.h); b.vz += (fw - .12) * Math.sin(r.h) } }   // ชะลอรอเสายก
+  if (K('KeyR') || K('KeyF')) { r.manualLift = 2; r.want = Math.max(.07, Math.min(r.max, r.lift + (K('KeyR') - K('KeyF')) * .12)) }
+  if (!sim.cfg.assist) { r.pitch = Math.max(10, Math.min(80, r.pitch + (K('ArrowUp') - K('ArrowDown')) * .5)); r.power = Math.max(2, Math.min(8, r.power + (K('ArrowRight') - K('ArrowLeft')) * .03)) }
+  if (fire) sim.shoot(r);
+}
+const IT = i => i.kind === 'letter' ? 'ตัว ' + i.ch : i.kind === 'bonus' ? 'โบนัส ×' + i.val : i.kind === 'cone' ? 'กรวย' : 'หมุด';
+let hud = 0; function drawHud(dt) {
+  for (const e of sim.ev) {
+    if (view.demo) continue; if (e.type === 'score') { toast(e.txt, e.s < 0 ? 'r' : 'u'); if (e.s === sim.me.s) beep(880, .09) } if (e.type === 'pen') { toast(e.txt, 'w'); beep(160, .4) } if (e.type === 'info') toast(e.txt, 'w');
+    if (e.type === 'shot' && e.r === sim.me) beep(240, .05, .03); if (e.type === 'grab' && e.r === sim.me) beep(520, .05);
+    if (e.type === 'phase') { beep(e.p === 'done' ? 330 : 660, .35); if (e.p === 'final') toast('รอบสุดท้าย: หุ่นที่ปรับแต่งแล้วยกได้ถึงหมุดและธง', 'w'); if (e.p === 'modify') toast(sim.me.ok ? 'ปรับแต่งสำเร็จ: ยืดเสายกได้สูง 1,150 มม. — กด N เพื่อข้าม' : 'ปรับแต่งไม่ได้ในแมตช์นี้ — กด N เพื่อข้าม', 'w'); if (e.p === 'done') finish() }
+  } sim.ev = []; if (view.demo || (hud -= dt) > 0) return; hud = .08;
+  const s = sim.scores, r = sim.me, L = Math.max(0, Math.ceil(sim.left)); $('vr').textContent = s[-1].total; $('vb').textContent = s[1].total; $('ph').textContent = PH[sim.phase]; $('clock').textContent = sim.phase === 'practice' ? Math.floor(sim.t / 60) + ':' + String(Math.floor(sim.t % 60)).padStart(2, '0') : Math.floor(L / 60) + ':' + String(L % 60).padStart(2, '0'); $('clock').className = sim.running && sim.phase !== 'practice' && L <= 10 ? 'hot' : '';
+  if (sim.phase === 'manual' && L !== drawHud.l) { if (L === 15) toast('อีก 15 วินาที: กลับพื้นที่เริ่มต้นเพื่อปรับแต่งหุ่น', 'w'); if (L <= 5 && L) beep(440, .08) } drawHud.l = L;
+  if (!$('mis').hidden) $('mis').innerHTML = table(s);
+  const n = r.near; let a = ''; if (sim.phase === 'auto') a = 'หุ่นทำงานตามโปรแกรมอัตโนมัติ'; else if (!sim.running) a = { modify: 'กด N เพื่อข้ามช่วงปรับแต่ง', done: '' }[sim.phase] ?? 'เตรียมพร้อม'; else if (r.tow) a = 'กำลังลากป้อม — X เพื่อปล่อย'; else if (n) a = n.do === 'pick' ? 'G จับ' + IT(n.it) : n.do === 'flag' ? 'G แขวนธงทีม' : 'G วาง' + IT(r.held) + (n.k.ch ? (n.k.ch === r.held.ch ? ' ลงช่อง ' + n.k.ch : ` — ช่องนี้สำหรับ ${n.k.ch}`) : ''); else if (r.held) a = 'ถือ' + IT(r.held) + ' — ' + { letter: 'นำไปช่องกลางสนาม', bonus: 'นำไปจุดแลกโบนัส', cone: 'นำไปเสาข้างชั้นหมุด', pin: 'นำไปชั้นวางหมุดหลังสนาม' }[r.held.kind]; else if (r.ammo) a = r.ammo >= CAP ? 'ลูกบอลเต็ม — Space ยิง' : 'Space ยิง' + (r.aim === 'fort' ? 'ป้อมคู่แข่ง' : 'เครื่องหมาย X'); else a = 'ชนหอกลางหรือวิ่งทับลูกบอลเพื่อเก็บ';
+  $('act').textContent = a; [...$('balls').children].forEach((e, i) => e.className = i < r.ammo ? 'on' : ''); $('d1').textContent = r.held ? IT(r.held) : 'ว่าง'; $('d2').textContent = Math.round(r.lift * 1000) + ' มม.'; $('d3').textContent = (r.aim === 'fort' ? 'ป้อม' : 'X') + (sim.cfg.assist ? '' : ` ${Math.round(r.pitch)}° ${r.power.toFixed(1)} ม./วิ`);
+}
+function finish() { const s = sim.scores, a = s[-1].total, b = s[1].total; $('et').textContent = a === b ? `เสมอ ${a} ต่อ ${b}` : `${a > b ? 'แดง' : 'น้ำเงิน'}ชนะ ${Math.max(a, b)} ต่อ ${Math.min(a, b)}`; const t = sim.stat[sim.me.s]; $('eb').innerHTML = table(s) + `<p>ทีมเรายิง ${t.shot} ลูก เข้าป้อม ${t.hit} ลูก การ์ดหมายเลข ${sim.card}</p>` + sim.pen[sim.me.s].map(p => `<p>${esc(p.txt)} −${p.v}</p>`).join(''); $('end').hidden = false; document.body.classList.remove('play') }
+/* เหตุการณ์ */
+$('menu').addEventListener('input', e => { menuSync(); if (e.target.name === 'side' || e.target.name === 'card') demo() }); $('menu').addEventListener('submit', e => { e.preventDefault(); start() });
+$('bcam').onclick = () => press('KeyV'); $('bhelp').onclick = () => { $('help').hidden = false; paused = sim.phase !== 'done' }; $('hclose').onclick = () => { $('help').hidden = true; paused = false }; $('bmenu').onclick = $('tomenu').onclick = demo; $('again').onclick = start; $('bmis').onclick = () => mis($('mis').hidden);
+addEventListener('keydown', e => { if (view.demo) return; if (e.code === 'Escape') { $('hclose').click(); return } if (['Tab', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code) && $('end').hidden && $('help').hidden) e.preventDefault(); if (!e.repeat) { keys.add(e.code); if (!paused) press(e.code) } }); addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => keys.clear());
+if (matchMedia('(pointer:coarse)').matches) document.body.classList.add('touch');
+document.querySelectorAll('#btns button').forEach(b => { b.onpointerdown = e => { e.preventDefault(); keys.add(b.dataset.k); press(b.dataset.k) }; b.onpointerup = b.onpointercancel = b.onpointerleave = () => keys.delete(b.dataset.k) });
+{ const p = $('pad'), i = p.firstChild; const mv = e => { const q = p.getBoundingClientRect(), x = (e.clientX - q.left) / 66 - 1, y = (e.clientY - q.top) / 66 - 1, l = Math.max(1, Math.hypot(x, y)); touch.x = x / l; touch.y = y / l; i.style.transform = `translate(${touch.x * 41}px,${touch.y * 41}px)` }; p.onpointerdown = e => { p.setPointerCapture(e.pointerId); mv(e) }; p.onpointermove = e => { if (p.hasPointerCapture(e.pointerId)) mv(e) }; p.onpointerup = p.onpointercancel = () => { touch.x = touch.y = 0; i.style.transform = '' } }
+let drag = null; const c = $('c'); c.onpointerdown = e => { drag = [e.clientX, e.clientY]; c.setPointerCapture(e.pointerId) }; c.onpointerup = () => drag = null; c.onpointermove = e => { if (!drag) return; const dx = (e.clientX - drag[0]) * .006, dy = (e.clientY - drag[1]) * .006; drag = [e.clientX, e.clientY]; if (view.mode === 'orbit') { view.orb[0] -= dx; view.orb[1] = Math.max(.08, Math.min(1.5, view.orb[1] + dy)) } else { view.yaw -= dx; view.pit = Math.max(-.7, Math.min(1.5, view.pit + dy)) } }; c.addEventListener('wheel', e => { e.preventDefault(); view.zoom = Math.max(.4, Math.min(2.2, view.zoom * (1 + e.deltaY * .001))) }, { passive: false });
+let last = 0; const still = matchMedia('(prefers-reduced-motion:reduce)').matches;
+function frame(t) {
+  requestAnimationFrame(frame); const dt = Math.min(.05, (t - last) / 1000 || .016); last = t;
+  if (!paused && sim.phase !== 'done') { acc += dt; const lim = performance.now() + 24; while (acc >= DT) { input(); sim.tick(); acc -= DT; if (performance.now() > lim) { acc = 0; break } } }
+  if (view.demo && !still) view.orb[0] += dt * .05; drawHud(dt); view.draw(dt, view.demo ? (innerWidth > 760 ? [-220, 0] : [0, innerHeight * .3]) : [0, 0]);
+}
+await Promise.race([Promise.all(['700 40px "Chakra Petch"', '600 16px "IBM Plex Sans Thai"'].map(f => document.fonts.load(f, 'MAKE ก'))), new Promise(r => setTimeout(r, 2500))]).catch(() => { });
+menuSync(); demo(); $('load').remove(); requestAnimationFrame(frame);
