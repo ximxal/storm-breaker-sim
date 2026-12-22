@@ -290,8 +290,8 @@ this.tr = new T.InstancedMesh(new T.SphereGeometry(.011, 8, 6), new T.MeshBasicM
     const gate = cad('gate');
     // ก้ามคีบ: หัวเลื่อนขึ้นลงบนรางตั้งท่อนเดียว คานตามยาวยึดตายกับหัวเลื่อน มีแค่ขาหนีบสองข้างเลื่อนเข้าหากัน
     const car = new T.Group(); cad('car', car).position.set(0, 0, 0); cad('beam', car).position.set(0, 0, 0); const fing = ['jawA', 'jawB'].map(k => { const f = cad(k, car); f.position.set(0, 0, 0); return f }); root.add(car);
-    // แผ่นลาดรับบล็อกขึ้นท้องหุ่น และแผ่นประคองใต้หัวก้ามที่ค้ำหน้าบล็อกตอนลดก้ามลงมา
-    { const [l0, l1, h1] = MOUTH.ramp, L = Math.hypot(l1 - l0, h1 - .002), p = new T.Mesh(new T.BoxGeometry(.148, .002, L), km.print); p.position.set(-.036, (h1 + .002) / 2 + DROP - .0015, (l0 + l1) / 2); p.rotation.x = -Math.atan2(h1 - .002, l1 - l0); p.castShadow = p.receiveShadow = true; g.add(p); const [f, z0, z1] = MOUTH.lip, q = new T.Mesh(new T.BoxGeometry(.0025, .052, z1 - z0), km.print); q.position.set(f + .0014, -.030, (z0 + z1) / 2); q.castShadow = true; car.add(q) }
+    // แผ่นประคองใต้หัวก้ามที่ค้ำหน้าบล็อกตอนลดก้ามลงมา
+    { const [f, z0, z1, R] = MOUTH.lip, P = [[f, z1], [f, z0]], N = 6, A = Math.asin((z0 - MOUTH.side) / R); for (let i = 1; i <= N; i++) P.push([f + R * (1 - Math.cos(A * i / N)), z0 - R * Math.sin(A * i / N)]); for (let i = 0; i < P.length - 1; i++) { const [a, b] = P[i], [c, d] = P[i + 1], L = Math.hypot(c - a, d - b), q = new T.Mesh(new T.BoxGeometry(.0025, .052, L + .0008), km.print); q.position.set((a + c) / 2 + .0013, -.030, (b + d) / 2); q.rotation.y = Math.atan2(c - a, d - b); q.castShadow = true; car.add(q) } }
     // มอเตอร์หนีบ: รอกบนเพลามอเตอร์ ต่อสายพานลงรอกที่ปลายสกรู หมุนพร้อมกันตอนขาหนีบขยับ
     const [my, mz] = K.NUT.up, [sy, sz] = K.NUT.down, scr = this.fused('screw', () => K.screw(km)), mot = this.fused('motp', () => K.motorPulley(km)); scr.position.set(0, sy, sz); mot.position.set(0, my, mz); car.add(scr, mot, this.fused('nutb', () => { const o = new T.Group(); o.add(K.nutBelt(km)); return o }));
     // ล้อเหวี่ยง (แกนตามยาวหุ่น) และรางโค้งเบี่ยงมุมยิง ยึดตายที่ 50°
