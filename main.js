@@ -24,13 +24,15 @@ function capture(e) { // รับปุ่มใหม่ ถ้าซ้ำก
 drawKeys();
 $('cards').innerHTML = [0, 1, 2, 3, 4, 5, 6].map(i => `<label><input type="radio" name="card" value="${i}" ${i ? '' : 'checked'}>${i || 'สุ่ม'}</label>`).join('');
 $('prog').innerHTML = `<div class="seg">${Object.entries(TASKS).map(([k, v]) => `<label><input type="radio" name="afirst" value="${k}">${v} ก่อน</label>`).join('')}</div>` + [['tblock', 'ปัดบล็อกบนโต๊ะ ครั้งละ', .3, 3, .1], ['tballs', 'ปัดบอลที่หอกลาง นาน', 1, 15, .5]].map(([i, v, a, b, s]) => `<label for="${i}">${v}<input type="range" id="${i}" min="${a}" max="${b}" step="${s}"><output id="${i}o"></output></label>`).join('') + '<p class="fine">หุ่นเพื่อนร่วมทีมทำอีกงานหนึ่งเสมอ แล้วสลับงานกันเมื่องานนั้นว่าง</p>';
-let cfg = { mode: 'match', side: -1, card: 0, opp: 'normal', ally: true, assist: true, lock: false, auto: { ...AUTO } };
+let cfg = { mode: 'match', side: -1, card: 0, opp: 'normal', ally: true, assist: true, lock: false, no: '', team: '', auto: { ...AUTO } };
 try { cfg = { ...cfg, ...JSON.parse(localStorage.getItem('sb3d') || '{}') } } catch { }
 delete cfg.prog; cfg.auto = { ...AUTO, ...cfg.auto }; if (!TASKS[cfg.auto.first]) cfg.auto.first = AUTO.first;
 const pickR = (n, v) => { const e = document.querySelector(`[name=${n}][value="${v}"]`); if (e) e.checked = true }, getR = n => document.querySelector(`[name=${n}]:checked`).value;
-for (const n of ['mode', 'side', 'card', 'opp']) pickR(n, cfg[n]); $('ally').checked = cfg.ally; $('assist').checked = cfg.assist; $('lock').checked = cfg.lock; pickR('afirst', cfg.auto.first); $('tblock').value = cfg.auto.block; $('tballs').value = cfg.auto.balls;
-const readCfg = () => cfg = { mode: getR('mode'), side: +getR('side'), card: +getR('card'), opp: getR('opp'), ally: $('ally').checked, assist: $('assist').checked, lock: $('lock').checked, auto: { first: getR('afirst'), block: +$('tblock').value, balls: +$('tballs').value } };
-const menuSync = () => { readCfg(); for (const i of ['tblock', 'tballs']) $(i + 'o').textContent = (+$(i).value).toFixed(1) + ' วิ'; $('fprog').hidden = cfg.mode !== 'match'; const c = CARDS[cfg.card - 1]; $('prev').innerHTML = (c || Array(8).fill('?')).map((v, i) => (i === 4 ? '<i class="g"></i>' : '') + `<i class="${v === 'c' ? 'c' : ''}">${v === 'c' ? 'กรวย' : v === '?' ? '?' : '×' + v}</i>`).join('') };
+const digits = v => String(v || '').replace(/\D/g, '').slice(0, 4);   // เลขทีม: พิมพ์ CH001 หรือ 1 ก็ได้ เก็บเฉพาะตัวเลข
+for (const n of ['mode', 'side', 'card', 'opp']) pickR(n, cfg[n]); $('ally').checked = cfg.ally; $('assist').checked = cfg.assist; $('lock').checked = cfg.lock; $('tno').value = digits(cfg.no); $('team').value = String(cfg.team || '').slice(0, 14); pickR('afirst', cfg.auto.first); $('tblock').value = cfg.auto.block; $('tballs').value = cfg.auto.balls;
+const tagOf = () => ['CH' + (cfg.no || '1').padStart(3, '0'), cfg.team || 'TEAM1'];   // เว้นว่าง = CH001 TEAM1
+const readCfg = () => cfg = { mode: getR('mode'), side: +getR('side'), card: +getR('card'), opp: getR('opp'), ally: $('ally').checked, assist: $('assist').checked, lock: $('lock').checked, no: digits($('tno').value), team: $('team').value.trim(), auto: { first: getR('afirst'), block: +$('tblock').value, balls: +$('tballs').value } };
+const menuSync = () => { readCfg(); cfg.tag = tagOf(); for (const i of ['tblock', 'tballs']) $(i + 'o').textContent = (+$(i).value).toFixed(1) + ' วิ'; $('fprog').hidden = cfg.mode !== 'match'; const c = CARDS[cfg.card - 1]; $('prev').innerHTML = (c || Array(8).fill('?')).map((v, i) => (i === 4 ? '<i class="g"></i>' : '') + `<i class="${v === 'c' ? 'c' : ''}">${v === 'c' ? 'กรวย' : v === '?' ? '?' : '×' + v}</i>`).join('') };
 const padOk = {}; let sim, acc = 0, paused = false, sound = null; const view = new View($('c')), keys = new Set(), touch = { x: 0, y: 0 };
 const CAMS = { chase: 'ตามหุ่น', driver: 'ผู้ขับข้างสนาม', top: 'ด้านบน', orbit: 'หมุนอิสระ' };
 const MAC = /Mac|iP(hone|ad|od)/.test(navigator.platform || navigator.userAgent), wake = () => { if (sound && sound.state !== 'running' && sound.resume) sound.resume().catch(() => { }) };   // iOS พักเสียงเมื่อสลับแอป
@@ -45,7 +47,7 @@ function demo() { // ฉากหลังเมนู: บอตเล่นก
   document.body.classList.remove('play'); for (const i of ['bar', 'tools', 'st', 'end', 'help']) $(i).hidden = true; $('menu').hidden = false; $('toast').innerHTML = '';
 }
 function start() {
-  readCfg(); try { localStorage.setItem('sb3d', JSON.stringify(cfg)) } catch { } try { sound = sound || new (window.AudioContext || window.webkitAudioContext)() } catch { }
+  readCfg(); try { localStorage.setItem('sb3d', JSON.stringify(cfg)) } catch { } cfg.tag = tagOf(); $('tno').value = cfg.no && cfg.tag[0].slice(2); try { sound = sound || new (window.AudioContext || window.webkitAudioContext)() } catch { }
   sim = new Sim(cfg); lockUi(); view.demo = false; view.load(sim); view.snap = 1; setCam('chase'); paused = false; keys.clear(); document.body.classList.add('play');
   for (const i of ['menu', 'end', 'help']) $(i).hidden = true; for (const i of ['bar', 'tools', 'st']) $(i).hidden = false; if (innerWidth < 760 || innerHeight < 620) mis(false); document.activeElement.blur(); window.sim = sim; if (!tipped) { tipped = 1; toast(TIP()) }
 }
@@ -104,7 +106,7 @@ let hud = 0; function drawHud(dt) {
 }
 function finish() { const s = sim.scores, a = s[-1].total, b = s[1].total; $('et').textContent = a === b ? `เสมอ ${a} ต่อ ${b}` : `${a > b ? 'แดง' : 'น้ำเงิน'}ชนะ ${Math.max(a, b)} ต่อ ${Math.min(a, b)}`; const t = sim.stat[sim.me.s]; $('eb').innerHTML = table(s) + `<p>ทีมเรายิง ${t.shot} ลูก เข้าป้อม ${t.hit} ลูก การ์ดหมายเลข ${sim.card}</p>` + sim.pen[sim.me.s].map(p => `<p>${esc(p.txt)} −${p.v}</p>`).join(''); $('end').hidden = false; document.body.classList.remove('play') }
 /* เหตุการณ์ */
-$('menu').addEventListener('input', e => { menuSync(); if (e.target.name === 'side' || e.target.name === 'card') demo() }); $('menu').addEventListener('submit', e => { e.preventDefault(); start() });
+$('menu').addEventListener('input', e => { menuSync(); if (e.target.id === 'tno' || e.target.id === 'team') { if (e.target.id === 'tno' && /\D/.test(e.target.value)) e.target.value = cfg.no; view.rename(cfg.tag) } if (e.target.name === 'side' || e.target.name === 'card') demo() }); $('menu').addEventListener('submit', e => { e.preventDefault(); start() });
 $('bcam').onclick = () => press('KeyV'); $('brec').onclick = camHome; $('bhelp').onclick = () => { $('help').hidden = false; paused = sim.phase !== 'done' }; $('hclose').onclick = () => { wait = null; drawKeys(); $('help').hidden = true; paused = false }; $('mkeys').onclick = () => { $('help').hidden = false }; $('bmenu').onclick = $('tomenu').onclick = demo; $('again').onclick = start; $('bmis').onclick = () => mis($('mis').hidden);
 // กันปุ่มค้าง: บางครั้งเบราว์เซอร์ไม่ส่งสัญญาณปล่อยปุ่มมา (สลับภาษา สลับหน้าต่าง) หุ่นจะเดินเองไม่หยุด
 // ปุ่มทิศตรงข้ามที่กดทีหลังชนะและปลดปุ่มเดิม ส่วนปุ่มที่เคยส่งสัญญาณกดซ้ำแล้วเงียบไปถือว่าปล่อยแล้ว

@@ -153,7 +153,8 @@ export function shooter(M, [wy, wz]) {
     for (const e of [-1, 1]) { for (const y of [.352, .378, .404, .510]) add(rodZ(.0030, .1114, .1134, e * .0510, y, 6), M.silver); const t = new T.Shape(); t.moveTo(.1112, .4860); t.lineTo(.1300, .4860); t.lineTo(.1112, .5080); t.closePath(); add(slab(t, .0050, 1).rotateY(-PI / 2).translate(e * .0390, 0, 0), M.print) } }
   // คานบนหลังล้อ คานล่าง และพื้นกล่อง
   for (const [y0, y1, z0, z1] of [[.4790, .4860, .1085, .1330], [.352, .3565, .1085, .1540]]) add(new T.BoxGeometry(2 * W + .002, y1 - y0, z1 - z0).translate(0, (y0 + y1) / 2, (z0 + z1) / 2), M.print);
-  add(new T.BoxGeometry(2 * W + .006, .011, .005).rotateX(.0).translate(0, .3815, .1865), M.print);
+  // รางโค้งใต้ลูกบอล ยึดตายกับแผ่นข้าง ไม่มีแผ่นปรับองศาด้านหน้า
+  { const s = new T.Shape(), N = 14, A = .33, p = (r, a) => [-(wz + Math.sin(a) * r), wy - Math.cos(a) * r]; s.moveTo(-.1085, wy - .0835); for (let i = 0; i <= N; i++) s.lineTo(...p(.0835, A * i / N)); for (let i = N; i >= 0; i--) s.lineTo(...p(.0865, A * i / N)); s.lineTo(-.1085, wy - .0865); s.closePath(); add(new T.ExtrudeGeometry(s, { depth: 2 * W, bevelEnabled: false }).translate(0, 0, -W).rotateY(PI / 2), M.print) }
   // มอเตอร์สายพานป้อน เห็นที่ก้นกล่องเหมือนในคลิป
   add(rodX(.0105, -.034, -.006, .3700, .1500, 18), M.dark); add(rodX(.0085, -.006, -.002, .3700, .1500, 18), M.silver); return g;
 }
@@ -163,3 +164,20 @@ export const gunPulley = (M, R, n) => { const g = new T.Group(); for (const e of
 export const SWEEP = { z: -.1267, R: .0145, n: 20 };
 export const sweepPulley = M => { const g = new T.Group(); zPulley(g, SWEEP.R, .0050, SWEEP.n, M); return g };
 export const sweepBelt = (M, L) => mesh(sideBelt([0, 0], [0, L], SWEEP.z, SWEEP.R, .0044, SWEEP.n), M.belt);
+// กล่องใส่แบตแบบในคลิป: ถาดดำเปิดหน้าขันกับแผ่นข้างขวาใต้ชุดยิง แบต LiPo สีเงินนอนตามยาว รัดสองสาย หัวต่อ XT60 เหลืองสายแดง-ดำ
+export const PACK = { f0: -.150, f1: -.012, y: .2170, l: .1082 };
+export function battery(M) {
+  const g = new T.Group(), add = (q, m) => g.add(mesh(q, m)), { f0, f1, y, l } = PACK, L = f1 - f0, c = (f0 + f1) / 2, box = (x0, x1, y0, y1, z0, z1, m) => add(new T.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), m);
+  // ถาด: แผ่นหลังเหลือแค่ขอบล่างกับขาสองข้าง ไม่บังรูสามเหลี่ยมของแผ่นข้าง พื้น ขอบหน้าเตี้ย และผนังหัวท้าย
+  box(f0, f1, y - .003, y + .010, l, l + .003, M.print); for (const [u, v] of [[f0, f0 + .012], [-.0835, -.0735]]) box(u, v, y + .010, y + .0465, l, l + .003, M.print); box(f0, f1, y - .003, y, l + .003, l + .037, M.print); box(f0, f1, y, y + .009, l + .0345, l + .037, M.print); box(f0, f0 + .003, y, y + .026, l + .003, l + .0345, M.print); box(f1 - .003, f1, y, y + .012, l + .003, l + .0345, M.print);
+  for (const x of [f0 + .006, -.0785]) add(rodZ(.0028, l + .003, l + .0048, x, y + .0418, 6), M.silver);
+  // แบต: ก้อนเงินหุ้มหัวท้ายดำ
+  const b0 = f0 + .0045, b1 = f1 - .0045, z0 = l + .0045, z1 = l + .0330, s = new T.Shape(), R = .004, w = z1 - z0, h = .0350; s.moveTo(R, 0); s.lineTo(w - R, 0); s.absarc(w - R, R, R, -PI / 2, 0); s.lineTo(w, h - R); s.absarc(w - R, h - R, R, 0, PI / 2); s.lineTo(R, h); s.absarc(R, h - R, R, PI / 2, PI); s.lineTo(0, R); s.absarc(R, R, R, PI, 1.5 * PI);
+  const core = (u, v, m, k = 1) => add(new T.ExtrudeGeometry(s, { depth: v - u, bevelEnabled: false, curveSegments: 5 }).translate(-w / 2, -h / 2, 0).scale(k, k, 1).rotateY(-PI / 2).translate(v, y + .0004 + h / 2, (z0 + z1) / 2), m); core(b0 + .010, b1 - .010, M.lipo); core(b0, b0 + .010, M.wrap, .985); core(b1 - .010, b1, M.wrap, .985);
+  // สายรัดสองเส้น
+  for (const x of [f0 + .030, f1 - .030]) { box(x - .006, x + .006, y + h + .0006, y + h + .0020, l + .003, z1 + .0012, M.belt); box(x - .006, x + .006, y + .002, y + h + .0020, z1 + .0002, z1 + .0016, M.belt) }
+  // สายไฟและหัวต่อ
+  const wire = (P, m, r = .0019) => add(new T.TubeGeometry(new T.CatmullRomCurve3(P.map(p => new T.Vector3(...p))), 14, r, 6), m), yc = y + .021, zc = l + .019;
+  for (const [d, m] of [[-.0032, M.red], [.0032, M.belt]]) { wire([[b1 - .001, yc + d, zc], [b1 + .008, yc + d + .002, zc + .001], [b1 + .0150, yc + d, zc]], m); wire([[b1 + .0330, yc + d, zc], [b1 + .046, yc + d + .004, zc + .001], [b1 + .050, yc + d + .020, zc - .004], [b1 + .046, yc + d + .031, zc - .012], [b1 + .044, yc + d + .034, l - .002]], m) }
+  box(b1 + .0140, b1 + .0235, yc - .0078, yc + .0078, zc - .0040, zc + .0040, M.xt); box(b1 + .0240, b1 + .0340, yc - .0070, yc + .0070, zc - .0034, zc + .0034, M.xt); return g;
+}
