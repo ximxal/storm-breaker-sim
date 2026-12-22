@@ -248,12 +248,21 @@ this.tr = new T.InstancedMesh(new T.SphereGeometry(.011, 8, 6), new T.MeshBasicM
     for (let i = 0; i < n; i++) { const q = I[i], f = i - i % 3, L = len(f); let x = 0, y = 0, z = 0; for (const j of at[q]) if (F[f] * F[j] + F[f + 1] * F[j + 1] + F[f + 2] * F[j + 2] > .82 * L * len(j)) { x += F[j]; y += F[j + 1]; z += F[j + 2] } const w = Math.hypot(x, y, z) || 1; for (let k = 0; k < 3; k++) pos[i * 3 + k] = P[q * 3 + k] * UNIT; nor[i * 3] = x / w; nor[i * 3 + 1] = y / w; nor[i * 3 + 2] = z / w; mat[i] = M[q] }
     return this.cp[k] = { pos, nor, mat, n };
   }
+  // บากขอบแผ่นพื้นสองแผ่นล่างตรงปากช่องดูดบล็อก บล็อกที่วางบนพื้นหน้าช่องจะได้ไม่จมเข้าแผ่น
+  notch(L, pos, nor, col) {
+    const cut = [PARTS.base.inst[3], PARTS.base.inst[75]], F0 = -.130, F1 = .014, Z = -.185, P = [], N = [], C = []; let o = 0;
+    const half = (Q, ax, v, s) => { const R = []; Q.forEach((a, i) => { const b = Q[(i + 1) % Q.length], u = (a[ax] - v) * s, w = (b[ax] - v) * s; if (u >= 0) R.push(a); if (u * w < 0) { const t = u / (u - w); R.push(a.map((x, k) => x + (b[k] - x) * t)) } }); return R };
+    const out = (Q, i) => { for (let k = 1; k + 1 < Q.length; k++) for (const q of [Q[0], Q[k], Q[k + 1]]) { P.push(...q); N.push(nor[i], nor[i + 1], nor[i + 2]); C.push(col[i], col[i + 1], col[i + 2]) } };
+    for (const [m, q] of L) { const on = cut.includes(q); for (let i = 0; i < m.n; i += 3, o += 9) { if (!on) { for (let k = 0; k < 9; k++) { P.push(pos[o + k]); N.push(nor[o + k]); C.push(col[o + k]) } continue } const Q = [0, 3, 6].map(k => [pos[o + k], pos[o + k + 1], pos[o + k + 2]]); out(half(Q, 0, F0, -1), o); out(half(Q, 0, F1, 1), o); out(half(half(half(Q, 0, F0, 1), 0, F1, -1), 2, Z, 1), o) } }
+    return [P, N, C].map(a => new Float32Array(a));
+  }
   // กลุ่มชิ้นส่วนจากโมเดล Onshape ของทีม: คานทุกท่อนเป็นฟ้าเข้มสีเดียวกัน ชิ้นพิมพ์สีแดงคงเดิม ชิ้นสีฟ้าอ่อน (ฉาก ขายึด) เป็นดำ มอเตอร์ encoder เป็นฟ้า
   cad(key) {
     this.cg = this.cg || {}; if (!this.cg[key]) {
-      const mats = MATS.map(([r, a, b]) => new T.Color(...(r < .1 && b > .95 ? [.224, .475, .859] : b > .9 && r > .5 && b > r + .05 ? [.150, .155, .167] : b > r + .05 && b < .75 ? [.60, .61, .62] : [r, a, b].map(v => v + (r < .27 ? .055 : 0)))).convertSRGBToLinear()), L = (key === 'jawW' ? [PARTS.jawA.inst[3]] : PARTS[key].inst.filter((q, i) => !(key === 'base' && (i === 27 || i === 50) || key === 'jawA' && i === 3))).map(q => [this.part(q[0]), q]), n = L.reduce((a, [m]) => a + m.n, 0), pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3); let o = 0;
+      const mats = MATS.map(([r, a, b]) => new T.Color(...(r < .1 && b > .95 ? [.224, .475, .859] : b > .9 && r > .5 && b > r + .05 ? [.150, .155, .167] : b > r + .05 && b < .75 ? [.60, .61, .62] : [r, a, b].map(v => v + (r < .27 ? .055 : 0)))).convertSRGBToLinear()), L = (key === 'jawW' ? [PARTS.jawA.inst[3]] : PARTS[key].inst.filter((q, i) => !(key === 'base' && (i === 27 || i === 50) || key === 'jawA' && i === 3))).map(q => [this.part(q[0]), q]), n = L.reduce((a, [m]) => a + m.n, 0); let o = 0, pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3);
       for (const [m, q] of L) for (let i = 0; i < m.n; i++, o++) { const j = i * 3, k = o * 3, x = m.pos[j], y = m.pos[j + 1], z = m.pos[j + 2], u = m.nor[j], v = m.nor[j + 1], w = m.nor[j + 2], c = mats[m.mat[i]]; for (let r = 0; r < 3; r++) { const a = q[1 + r * 4], b = q[2 + r * 4], d = q[3 + r * 4]; pos[k + r] = a * x + b * y + d * z + q[4 + r * 4]; nor[k + r] = a * u + b * v + d * w } col[k] = c.r; col[k + 1] = c.g; col[k + 2] = c.b }
       if (key === 'jawW') for (const j of [0, 2]) { let a = 9, b = -9; for (let k = j; k < pos.length; k += 3) { a = Math.min(a, pos[k]); b = Math.max(b, pos[k]) } for (let k = j; k < pos.length; k += 3) pos[k] -= (a + b) / 2; this.jw = [...(this.jw || []), (a + b) / 2] }   // ล้อที่ก้ามหมุนรอบแกนตัวเอง
+      if (key === 'base') [pos, nor, col] = this.notch(L, pos, nor, col);
       if (key === 'base') for (let k = 1; k < pos.length; k += 3) if (pos[k] < DROP + .005) pos[k] = DROP + .005;   // ขอบล่างปากช่องบอลไม่จมพื้นหลังลดตัวหุ่น
       const G = this.cg[key] = new T.BufferGeometry(); G.setAttribute('position', new T.BufferAttribute(pos, 3)); G.setAttribute('normal', new T.BufferAttribute(nor, 3)); G.setAttribute('color', new T.BufferAttribute(col, 3));
     }
