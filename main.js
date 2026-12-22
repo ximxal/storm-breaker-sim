@@ -1,5 +1,5 @@
 // หน้าจอ ปุ่มบังคับ และวงรอบเกม
-import { Sim, CLEAR, TABZ, DT, TASKS, AUTO, PHASES } from './sim.js';
+import { Sim, TABZ, DT, TASKS, AUTO, PHASES } from './sim.js';
 import { View } from './view.js';
 import { CARDS, D } from './field.js';
 const $ = i => document.getElementById(i), esc = s => String(s).replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';');
@@ -68,7 +68,7 @@ function input() {
   let gp = null; try { gp = [...navigator.getGamepads()].find(Boolean) } catch { } if (gp) { const z = i => { const v = gp.axes[i] || 0; if (Math.abs(v) < .12) { padOk[gp.id + i] = 1; return 0 } return padOk[gp.id + i] ? v : 0 }; f -= z(1); l += z(0); w -= z(2);   // แกนที่ค้างตั้งแต่ต่อจอย (ไม่เคยอยู่กลาง) ไม่นับ
     const B = gp.buttons.map(b => b.pressed);['KeyG', 'KeyB', 'KeyX', 'KeyT'].forEach((k, i) => { if (B[i] && !padWas[i]) press(k) }); if (B[15] && !padWas[15]) press('KeyH'); if (B[15]) spitK = 1; if (B[5]) suckK = 1; if (B[4]) r.sweep = Math.max(r.sweep, r.sweep > 0 ? .15 : .5); if (B[7]) fire = 1; if (B[6]) aimT = .1; padWas = B }
   const L = Math.max(1, Math.hypot(f, l)), v = 1.25 * (keys.has('ShiftLeft') ? .4 : 1); let a = view.mode === 'chase' ? r.h : Math.atan2(-(view.l.z - view.p.z), view.l.x - view.p.x); if (view.mode === 'top') a = Math.PI / 2;
-  const c = Math.cos(a), n = Math.sin(a); f = f / L * v; l = l / L * v; sim.drive(r, f * c + l * n, -f * n + l * c, w * 2.6);
+  const c = Math.cos(a), n = Math.sin(a); f = f / L * v; l = l / L * v; sim.drive(r, f * c + l * n, -f * n + l * c, w * 3.4);
   // เดินหน้าเข้าหอกลางโดยเยื้องเล็กน้อย: เลื่อนข้างเข้าแนวให้ที่ปัดกับก้ามข้างซ้ายสอดระหว่างเสา (เฉพาะตอนผู้เล่นไม่ได้สั่งสไลด์เอง)
   if (sim.cfg.assist && !r.held && f > .2 && Math.abs(l) < .05 && !w && view.mode === 'chase') { const x = r.b.position.x, g = Math.cos(r.h) > 0 ? 1 : -1, e = r.b.position.z * g, d = e > .085 ? e - .085 : e < .012 ? e - .012 : 0; if (d && Math.abs(d) < .25 && Math.abs(x) < .9 && Math.cos(r.h) * -Math.sign(x) > .97) r.cmd.vz -= g * Math.sign(d) * Math.min(.6, (Math.abs(d) + .01) * 6) }
   // ลิฟต์: กดค้าง = มอเตอร์เดินทันทีด้วยความเร็วคงที่ ปล่อย = หยุดตรงนั้นเลย ไม่ไหลต่อ
@@ -90,11 +90,11 @@ let hud = 0; function drawHud(dt) {
   if (sim.phase === 'manual' && L !== drawHud.l) { if (L === 15) toast('อีก 15 วินาที: ใกล้หมดช่วงบังคับเอง', 'w'); if (L <= 5 && L) beep(440, .08) } drawHud.l = L;
   if (!$('mis').hidden) $('mis').innerHTML = table(s);
   let a = ''; const BAYS = r.bay.filter(b => sim.inBay(b)), at = Math.abs(r.x) < .62 && Math.abs(r.z) < .42 && r.lift > .02 && r.lift < .36;
-  if (sim.phase === 'auto') a = 'อัตโนมัติ: ' + (TASKS[r.job] || 'รอให้เพื่อนทำงานเสร็จก่อน'); else if (!sim.running) a = { modify: `กด ${kn('KeyN')} เพื่อข้ามช่วงปรับแต่ง`, done: '' }[sim.phase] ?? 'เตรียมพร้อม';
+  if (sim.phase === 'auto') a = 'อัตโนมัติ: ' + ({ race: 'แย่งปัดบล็อกลงจากโต๊ะให้หมด', bonus: 'ลากบล็อกไปโซนโบนัส' }[r.job] || TASKS[r.job] || 'รอให้เพื่อนทำงานเสร็จก่อน'); else if (!sim.running) a = { modify: `กด ${kn('KeyN')} เพื่อข้ามช่วงปรับแต่ง`, done: '' }[sim.phase] ?? 'เตรียมพร้อม';
   else if (r.tow) a = `กำลังลากป้อม — ${kn('KeyX')} เพื่อปล่อย`; else if (at && !r.held) a = `ก้ามติดชั้นหอกลาง — ${kn('KeyR')} ยกให้พ้นก่อน`;
   else if (Math.abs(r.x) < .62 && Math.abs(r.x) > .3 && Math.abs(r.z) > .4 && Math.abs(r.z) < 1.2 && Math.abs(Math.cos(r.h)) > .97 && Math.cos(r.h) * r.x < 0 && Math.abs(TABZ(r.z, Math.sign(Math.cos(r.h))) - r.z) > .015) { const g = Math.sign(Math.cos(r.h)), d = (TABZ(r.z, g) - r.z) * g; a = `ชิดโต๊ะไม่สุด ติด${Math.abs(r.z) < .7 ? 'เสาหอกลาง' : 'ขาโต๊ะ'} — ${kn(d > 0 ? 'KeyD' : 'KeyA')} สไลด์${d > 0 ? 'ขวา' : 'ซ้าย'} ${Math.ceil(Math.abs(d) * 100)} ซม.` }
   else if (r.held) a = `ถือ${IT(r.held)} — ${kn('KeyR')} ${kn('KeyF')} ยก/ลด ${kn('KeyG')} ปล่อย`; else if (r.stuck) a = `ที่กันปิดไม่ได้ มีบล็อกบังอยู่ — ${kn('KeyH')} พ่นต่อ หรือค้าง ${kn('KeyK')} ดูดกลับเข้ามา`;
-  else if (r.bay.length > BAYS.length && r.suck && r.lift < CLEAR && r.jog) a = `ก้ามต่ำขวางปากช่อง — ปล่อย ${kn('KeyF')} ให้ก้ามยกพ้นบล็อก`; else if (r.bay.length > BAYS.length && r.suck && BAYS.length < 3 && r.bay.some(b => !sim.inBay(b) && Math.abs(b.vl) < .03)) a = `บล็อกค้างที่ปากช่อง — สไลด์ซ้ายดันเข้าไปอีกนิด`; else if (!r.suck && BAYS.length < 3 && (r.bay.length > BAYS.length || sim.nearIn(r))) a = `บล็อกอยู่หน้าปากช่อง — ค้าง ${kn('KeyK')} ดูด แล้วสไลด์ซ้าย`; else if (BAYS.some(b => Math.abs(b.sk || 0) > .1 && Math.abs(b.vl) < .03)) a = `บล็อกเข้าเบี้ยว ลงช่องไม่ได้ — ${kn('KeyH')} พ่นออก แล้วดูดใหม่`;
+  else if (r.bay.length > BAYS.length && r.suck && BAYS.length < 3 && r.bay.some(b => !sim.inBay(b) && Math.abs(b.vl) < .03)) a = `บล็อกค้างที่ปากช่อง — สไลด์ซ้ายดันเข้าไปอีกนิด`; else if (!r.suck && BAYS.length < 3 && (r.bay.length > BAYS.length || sim.nearIn(r))) a = `บล็อกอยู่หน้าปากช่อง — ค้าง ${kn('KeyK')} ดูด แล้วสไลด์ซ้าย`; else if (BAYS.some(b => Math.abs(b.sk || 0) > .1 && Math.abs(b.vl) < .03)) a = `บล็อกเข้าเบี้ยว ลงช่องไม่ได้ — ${kn('KeyH')} พ่นออก แล้วดูดใหม่`;
   else if (BAYS.length) a = `มีบล็อกในท้อง ${BAYS.length} ก้อน — ${kn('KeyH')} พ่นออก`; else if (r.ammo) a = reach(r, 1); else a = 'หน้าหุ่นชนหอกลาง หรือจอดใต้กล่องบนชั้นเพื่อรับบอล';
   $('act').textContent = a; $('balls').textContent = r.ammo; $('d1').textContent = r.held ? IT(r.held) : 'ว่าง'; $('d4').textContent = BAYS.length ? BAYS.map(b => b.ch || '×' + b.val).reverse().join(' ') : 'ว่าง'; $('d2').textContent = Math.round(r.lift * 1000) + ' มม.'; $('d3').textContent = reach(r);
 }
