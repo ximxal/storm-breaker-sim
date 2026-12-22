@@ -6,7 +6,6 @@ import { PARTS, MESH, DATA, UNIT, MATS } from './cad.js';
 import * as K from './parts.js';
 const { D, RED, BLUE, YEL } = F, PI = Math.PI;
 // โครงหุ่นจากไฟล์ Onshape: ถอดข้อมูลครั้งเดียว ใช้ร่วมกันทุกคัน
-const SHEET = new Set([8, 27, 30, 32, 36, 38, 39, 40, 41, 42, 44, 46, 50, 53, 57]);   // ลำดับชิ้นที่เป็นแผ่นเรียบในไฟล์ cad.js
 const MOTOR = 13;   // ลำดับก้อนมอเตอร์ encoder ในไฟล์ cad.js
 const CAD = Uint8Array.from(atob(DATA), c => c.charCodeAt(0)).buffer;
 export class View {
@@ -267,33 +266,17 @@ export class View {
     return [P, N, C].map(a => new Float32Array(a));
   }
   // กลุ่มชิ้นส่วนจากโมเดล Onshape ของทีม: คานทุกท่อนเป็นฟ้าเข้มสีเดียวกัน ชิ้นพิมพ์สีแดงคงเดิม ชิ้นสีฟ้าอ่อน (ฉาก ขายึด) เป็นดำ กล่องเกียร์ encoder เป็นฟ้า กระบอกมอเตอร์เป็นเทาออกขาว
-  // แผ่นเรียบของหุ่น (หนาเท่ากันทุกแผ่นในไฟล์ Onshape) เป็นคาร์บอนไฟเบอร์ลายสองสลับ: จุดยอดที่สีแดงเป็น −1 = หน้าแผ่นคาร์บอน −2 = ขอบตัด วาดลายในเชดเดอร์ตามพิกัดชิ้นงาน ไกลแล้วลายกลืนเป็นสีเฉลี่ย
-  get cfm() {
-    if (this.cf0) return this.cf0; const m = this.cf0 = new T.MeshStandardMaterial({ vertexColors: true, roughness: .5, metalness: .12 });
-    m.onBeforeCompile = s => {
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vCp, vCn, vCe;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCp = position; vCn = normal; vCe = -(transpose(mat3(modelViewMatrix)) * modelViewMatrix[3].xyz) - position;');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vCp, vCn, vCe;').replace('#include <color_fragment>', `if (vColor.r < 0.) {
-        vec3 an = abs(vCn), ev = normalize(vCe); bool X = an.x > an.y && an.x > an.z, Y = !X && an.y > an.z; vec2 q = (X ? vCp.zy : Y ? vCp.xz : vCp.xy) / .0036, e = X ? ev.zy : Y ? ev.xz : ev.xy, c = floor(q), f = fract(q);
-        float w = max(fwidth(q.x), fwidth(q.y)), warp = step(2., mod(c.x + c.y, 4.)), d = warp > .5 ? f.x : f.y, k = warp > .5 ? e.y : e.x, gz = pow(1. - abs(dot(ev, normalize(vCn))), 3.);
-        float tone = mix(.120, .014, warp) * (1.06 - .22 * pow(abs(2. * d - 1.), 4.)) * (1.12 - .35 * k * k);
-        vec3 cf = mix(vec3(.055, .056, .058), vec3(tone, tone * 1.01, tone * 1.04), 1. - smoothstep(.40, 1.05, w)); cf = mix(cf, vec3(.185, .188, .195), gz * .75);
-        if (vColor.r < -1.5) cf = vec3(.060, .061, .064) * (.8 + .4 * step(.5, fract((X ? vCp.x : Y ? vCp.y : vCp.z) * 900.)));   // ขอบตัด: ชั้นผ้าซ้อนกัน ไม่มีลายสาน
-        diffuseColor.rgb = cf;
-      } else { diffuseColor.rgb *= vColor; }`).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif (vColor.r < 0.) roughnessFactor = .24;');
-    }; return m;
-  }
   cad(key) {
     this.cg = this.cg || {}; if (!this.cg[key]) {
       const can = new T.Color(.84, .85, .87).convertSRGBToLinear(), mats = MATS.map(([r, a, b]) => new T.Color(...(r < .1 && b > .95 ? [.224, .475, .859] : b > .9 && r > .5 && b > r + .05 ? [.150, .155, .167] : b > r + .05 && b < .75 ? [.60, .61, .62] : [r, a, b].map(v => v + (r < .27 ? .055 : 0)))).convertSRGBToLinear()), L = (key === 'jawW' ? [PARTS.jawA.inst[3]] : PARTS[key].inst.filter((q, i) => !(key === 'base' && (i === 27 || i === 50) || key === 'jawA' && i === 3 || key === 'low' && i === 3))).map((q, i) => [this.part(q[0]), key === 'car' && i === 7 ? q.map((v, k) => k === 8 ? v - K.NUT.low : v) : q]), n = L.reduce((a, [m]) => a + m.n, 0); let o = 0, pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3);
-      const face = m => { if (m.face) return m.face; const H = {}; for (let i = 0; i < m.n * 3; i += 9) { const N = [m.nor[i], m.nor[i + 1], m.nor[i + 2]], k = N.map(x => Math.round(Math.abs(x) * 9)).join(), P = j => [0, 1, 2].map(e => m.pos[i + j * 3 + e]), [A, B, C] = [P(0), P(1), P(2)], u = B.map((x, e) => x - A[e]), v = C.map((x, e) => x - A[e]); (H[k] ||= [0, N])[0] += Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]) } return m.face = Object.values(H).sort((a, b) => b[0] - a[0])[0][1] };   // ทิศหน้าแผ่น = ทิศที่มีพื้นที่ผิวมากสุด
-      for (const [m, q] of L) for (let i = 0; i < m.n; i++, o++) { const j = i * 3, k = o * 3, g = mats[m.mat[i]], dk = SHEET.has(q[0]) && Math.max(g.r, g.g, g.b) < .12 && Math.abs(g.r - g.b) < .03, x = m.pos[j], y = m.pos[j + 1], z = m.pos[j + 2], u = m.nor[j], v = m.nor[j + 1], w = m.nor[j + 2], t = i - i % 3, c = q[0] === MOTOR && [0, 1, 2].every(e => m.pos[(t + e) * 3 + 1] > .0309) && [0, 1, 2].some(e => m.pos[(t + e) * 3 + 1] > .0315) ? can : mats[m.mat[i]];   // กระบอกมอเตอร์เป็นเทาออกขาว กล่องเกียร์และวงแหวนตรงกลางเป็นฟ้า
-        for (let r = 0; r < 3; r++) { const a = q[1 + r * 4], b = q[2 + r * 4], d = q[3 + r * 4]; pos[k + r] = a * x + b * y + d * z + q[4 + r * 4]; nor[k + r] = a * u + b * v + d * w } col[k] = dk ? (Math.abs(u * face(m)[0] + v * face(m)[1] + w * face(m)[2]) > .6 ? -1 : -2) : c.r; col[k + 1] = c.g; col[k + 2] = c.b }
+      for (const [m, q] of L) for (let i = 0; i < m.n; i++, o++) { const j = i * 3, k = o * 3, x = m.pos[j], y = m.pos[j + 1], z = m.pos[j + 2], u = m.nor[j], v = m.nor[j + 1], w = m.nor[j + 2], t = i - i % 3, c = q[0] === MOTOR && [0, 1, 2].every(e => m.pos[(t + e) * 3 + 1] > .0309) && [0, 1, 2].some(e => m.pos[(t + e) * 3 + 1] > .0315) ? can : mats[m.mat[i]];   // กระบอกมอเตอร์เป็นเทาออกขาว กล่องเกียร์และวงแหวนตรงกลางเป็นฟ้า
+        for (let r = 0; r < 3; r++) { const a = q[1 + r * 4], b = q[2 + r * 4], d = q[3 + r * 4]; pos[k + r] = a * x + b * y + d * z + q[4 + r * 4]; nor[k + r] = a * u + b * v + d * w } col[k] = c.r; col[k + 1] = c.g; col[k + 2] = c.b }
       if (key === 'jawW') for (const j of [0, 2]) { let a = 9, b = -9; for (let k = j; k < pos.length; k += 3) { a = Math.min(a, pos[k]); b = Math.max(b, pos[k]) } for (let k = j; k < pos.length; k += 3) pos[k] -= (a + b) / 2; this.jw = [...(this.jw || []), (a + b) / 2] }   // ล้อที่ก้ามหมุนรอบแกนตัวเอง
       if (key === 'base') [pos, nor, col] = this.notch(L, pos, nor, col);
       if (key === 'base') for (let k = 1; k < pos.length; k += 3) if (pos[k] < DROP + .005) pos[k] = DROP + .005;   // ขอบล่างปากช่องบอลไม่จมพื้นหลังลดตัวหุ่น
       const G = this.cg[key] = new T.BufferGeometry(); G.setAttribute('position', new T.BufferAttribute(pos, 3)); G.setAttribute('normal', new T.BufferAttribute(nor, 3)); G.setAttribute('color', new T.BufferAttribute(col, 3));
     }
-    const m = new T.Mesh(this.cg[key], this.cfm); m.castShadow = m.receiveShadow = true; if (key === 'jawW') m.position.set(this.jw[0], 0, this.jw[1]); else m.position.set(...PARTS[key].at); return m;
+    this.fuse0 = this.fuse0 || this.fused('none', () => { const o = new T.Group(); this.bx(o, this.m.dark, 0, .001, 0, .001, 0, .001); return o }).material; const m = new T.Mesh(this.cg[key], this.fuse0); m.castShadow = m.receiveShadow = true; if (key === 'jawW') m.position.set(this.jw[0], 0, this.jw[1]); else m.position.set(...PARTS[key].at); return m;
   }
   // วัสดุของชิ้นที่ปั้นใหม่
   get km() { const m = this.m, M = (c, o) => new T.MeshStandardMaterial({ color: c, ...o }); return this.kms = this.kms || { red: M('#ff2a0d'), thread: M('#b9bec6', { metalness: .55, roughness: .38 }), latex: M('#8d9196', { roughness: .75 }), green: M('#2fb344'), alu: M('#26282d'), print: M('#484a4f', { roughness: .72 }), lipo: M('#c6cace', { metalness: .35, roughness: .42 }), wrap: M('#1f2125'), xt: M('#f3b70a', { roughness: .5 }), copper: M('#b8682f'), silver: m.silver, dark: m.dark, cap: m.cap, belt: M('#17181a', { roughness: .85 }), pulley: M('#2b2d32', { roughness: .5 }), white: M('#e9eaec', { roughness: .45 }), steel: new T.MeshStandardMaterial({ color: new T.Color(.224, .475, .859).convertSRGBToLinear(), roughness: .5, metalness: .25 }), tire: M('#26272b') } }
