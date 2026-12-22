@@ -14,6 +14,7 @@ export const TASKS = { bonus: 'ปัดบล็อกฝั่งตัวเ�
 // DROP = ตัวหุ่นทั้งโครงนั่งต่ำลงจากไฟล์ Onshape (ล้อเล็กลง) ให้ก้นบล็อกในช่องดูดสูงกว่าพื้นช่อง MAKE แค่ 1 ซม. พ่นเข้าได้ตรง ๆ
 // ช่วง z ที่หุ่นหันหน้าเข้าโต๊ะกลางแล้วชิดได้สุด (g = +1 หันไป +x): ด้านในติดเสาหอกลาง ด้านนอกติดขาปลายโต๊ะ
 export const TABZ = (z, g) => g * (z * g < 0 ? clamp(z * g, -.99, -.505) : clamp(z * g, .60, 1.06));
+const STIFF = 42;   // ความหนืดล้อตะกร้าตอนไม่มีใครลาก (ต่อวินาที)
 export const QUICK = 1.5, TOW = .85, RUSH = 1.05;   // ความเร็วสูงสุดตอนลากป้อม (ม./วิ)
 export const UP = .40, CLEAR = .19, DROP = .018, GF = .152, REACH = .29, BF = -.058, BAY = 4, BY = .141 - DROP, SIDE = .392, PARK = .28;   // PARK = ความสูงที่จอดก้ามเหนือช่องดูดบล็อก
 // ช่องดูดบล็อกมองจากบน (พิกัดหุ่น หน้า, ขวา): star/nip = ล้อยางปากช่องกับล้อใน [หน้า, ขวา, รัศมี, ทิศผิว], belt = ผิวสายพานเขียว [หน้า, ต้น, ปลาย, ด้านที่หันเข้าช่อง]
@@ -789,6 +790,8 @@ export class Sim {
     this.t += DT; if (this.phase !== 'practice' && this.phase !== 'done') { this.left -= DT; if (this.left <= 0) this.next() }
     for (const r of this.robots) this.robotTick(r);
     for (const g of this.gates) this.gateTick(g);
+    // ไม่ได้กดลาก: ล้อตะกร้าฝืด ชนหรือดันแล้วขยับได้ช้า ๆ ราว 0.2 ม./วิ
+    for (const s of [-1, 1]) if (!this.robots.some(r => r.tow && r.s === s)) { const b = this.fort[s].b, k = Math.exp(-STIFF * DT); b.velocity.x *= k; b.velocity.z *= k; b.angularVelocity.y *= k }
     this.w.step(DT); this.syncFort(); for (const r of this.robots) { r.b.angularVelocity.y = clamp(r.b.angularVelocity.y, -3.5, 3.5); this.carry(r) }
     for (const it of this.items) {
       if (it.st === 'free') { it.p.copy(it.b.position); if (it.b.sleepState !== 2 && (it.kind === 'letter' || it.kind === 'bonus')) { const q = it.b.quaternion, a = q.vmult(XAX), e = Math.abs(a.y) > .5 ? q.vmult(ZAX) : a; it.yaw = Math.atan2(-e.z, e.x); } if (Math.abs(it.p.x) > 2.45 || Math.abs(it.p.z) > 1.62 || it.p.y < -.2) { this.take(it); it.st = 'gone' } }
