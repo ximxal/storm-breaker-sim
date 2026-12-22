@@ -16,9 +16,9 @@ export class Sim {
     this.t = 0; this.ev = []; this.pen = { '-1': [], '1': [] }; this.stat = { '-1': { shot: 0, hit: 0 }, '1': { shot: 0, hit: 0 } };
     this.items = []; this.balls = []; this.robots = []; this.statics = []; this.gates = []; this.xHits = 0;
     const w = this.w = new C.World({ gravity: V(0, -9.81, 0), allowSleep: true }); w.solver.iterations = 8;
-    this.mS = new C.Material('s'); this.mP = new C.Material('p'); this.mB = new C.Material('b'); this.mR = new C.Material('r');
+    this.mS = new C.Material('s'); this.mP = new C.Material('p'); this.mB = new C.Material('b'); this.mR = new C.Material('r'); this.mF = new C.Material('f');
     const cm = (a, b, f, r) => w.addContactMaterial(new C.ContactMaterial(a, b, { friction: f, restitution: r }));
-    cm(this.mS, this.mP, .5, .05); cm(this.mP, this.mP, .4, .05); cm(this.mB, this.mS, .4, .45); cm(this.mB, this.mB, .2, .3); cm(this.mB, this.mP, .3, .2); cm(this.mB, this.mR, .3, .15); cm(this.mR, this.mS, 0, 0); cm(this.mR, this.mR, .02, 0); cm(this.mR, this.mP, .15, 0);
+    cm(this.mS, this.mP, .5, .05); cm(this.mP, this.mP, .4, .05); cm(this.mB, this.mS, .4, .45); cm(this.mB, this.mB, .2, .3); cm(this.mB, this.mP, .3, .2); cm(this.mB, this.mR, .3, .15); cm(this.mB, this.mF, .35, .4); cm(this.mR, this.mS, 0, 0); cm(this.mR, this.mR, .02, 0); cm(this.mR, this.mP, .15, 0);
     this.build(); this.props(); this.forts(); this.xsign();
     const s = this.cfg.side;
     for (const a of [-1, 1]) for (const n of [0, 1]) if (a === s ? (n === 0 || this.cfg.ally) : this.cfg.opp !== 'off') this.addRobot(a, n);
@@ -85,20 +85,20 @@ export class Sim {
   fill(g, n) { for (let k = 0; k < n; k++) { const i = g.balls.length, L = Math.floor(i / 11), j = i % 11, row = j < 4 ? 0 : j < 7 ? 1 : 2, col = row === 0 ? j - 1.5 : row === 1 ? j - 5 : j - 8.5; const b = this.ball('gate', g.s * D.resX + col * .073, D.resY + .036 + L * .06, g.t * (1.255 + row * .066)); g.balls.push(b); if (g.open) this.live(b, b.p.x, b.p.y, b.p.z) } }
   ball(st, x, y, z) { const b = { st, p: V(x, y, z), t: 0 }; this.balls.push(b); return b }
   live(b, x, y, z, vx = 0, vy = 0, vz = 0, by = 0) {
-    if (!b.b) { b.b = new C.Body({ mass: .03, material: this.mB, sleepSpeedLimit: .06, sleepTimeLimit: .5, angularDamping: .35 }); b.b.addShape(this.shape(new C.Sphere(D.ball), G.BALL, -1)) }
-    b.b.position.set(x, y, z); b.b.velocity.set(vx, vy, vz); b.b.angularVelocity.setZero(); b.b.linearDamping = .01; b.b.shapes[0].collisionFilterMask = by ? ~(G.ROB | G.GRIP) : ~G.GRIP; if (!b.b.world) this.w.addBody(b.b); b.b.wakeUp(); b.st = 'live'; b.by = by; b.t = 0; b.out = 0; b.p = b.b.position;
+    if (!b.b) { b.b = new C.Body({ mass: .03, material: this.mB, sleepSpeedLimit: .06, sleepTimeLimit: .5, angularDamping: .35 }); b.b.addShape(this.shape(new C.Sphere(D.ball), G.BALL, -1)); b.b.shapes[0].material = this.mB }
+    b.b.position.set(x, y, z); b.b.velocity.set(vx, vy, vz); b.b.angularVelocity.setZero(); b.b.linearDamping = .01; b.b.angularDamping = .35; b.b.sleepSpeedLimit = .06; b.in = 0; b.vy = vy; b.seen = false; b.b.shapes[0].collisionFilterMask = by ? ~(G.ROB | G.GRIP) : ~G.GRIP; if (!b.b.world) this.w.addBody(b.b); b.b.wakeUp(); b.st = 'live'; b.by = by; b.t = 0; b.out = 0; b.p = b.b.position;
   }
   dead(b, st) { if (b.b && b.b.world) this.w.removeBody(b.b); b.p = V(b.p.x, b.p.y, b.p.z); b.st = st }
   forts() {
     this.fort = {};
     for (const s of [-1, 1]) {
       const b = new C.Body({ mass: 9, material: this.mR, allowSleep: false, linearDamping: .97, angularDamping: .97, linearFactor: V(1, 0, 1), angularFactor: V(0, 1, 0) });
-      const a = (hx, hy, hz, x, y, z) => b.addShape(this.shape(new C.Box(V(hx, hy, hz)), G.FORT, ~(G.FLOOR | G.XS)), V(x, y, z));
+      const a = (hx, hy, hz, x, y, z) => { const h = this.shape(new C.Box(V(hx, hy, hz)), G.FORT, ~(G.FLOOR | G.XS)); h.material = this.mF; b.addShape(h, V(x, y, z)) };
       for (const i of [-1, 1]) for (const j of [-1, 1]) a(.02, .3, .02, i * .3, .346, j * .3);
       a(.32, .02, .32, 0, .151, 0); a(.32, .02, .32, 0, .387, 0);
       for (const i of [-1, 1]) { a(.012, .05, .28, i * .306, .457, 0); a(.28, .05, .012, 0, .457, i * .306); for (const j of [-1, 1]) { a(.012, .07, .07, i * .306, .576, j * .21); a(.07, .07, .012, j * .21, .576, i * .306) } }
       b.position.set(s * D.fortX, 0, 0); this.w.addBody(b);
-      const f = this.fort[s] = { s, b, cells: new Set(), yaw: 0 };
+      const f = this.fort[s] = { s, b, yaw: 0 };
       // มุมมองบนของฝั่งแดง: E ด้าน z−, A ด้าน z+, M ด้านหลัง (ชิดชั้นหมุด), K ด้านหน้า; ฝั่งน้ำเงินหมุน 180°
       for (const [ch, pos] of Object.entries({ E: [[-.075, -.215], [.075, -.215]], A: [[-.075, .215], [.075, .215]], M: [[-.215, -.075], [-.215, .075]], K: [[.215, -.075], [.215, .075]] }))
         for (const [x, z] of pos) { const k = s < 0 ? 1 : -1; this.item('letter', s, 0, 0, 0, { ch, st: 'fort', fort: f, l: [x * k, D.fortLow + .06, z * k] }) }
@@ -106,11 +106,21 @@ export class Sim {
     this.syncFort();
   }
   syncFort() {
-    for (const s of [-1, 1]) { const f = this.fort[s], q = f.b.quaternion; f.yaw = 2 * Math.atan2(q.y, q.w); f.x = f.b.position.x; f.z = f.b.position.z }
+    for (const s of [-1, 1]) { const f = this.fort[s], q = f.b.quaternion; f.yaw = 2 * Math.atan2(q.y, q.w); f.x = f.b.position.x; f.z = f.b.position.z; const u = f.b.velocity, w = f.b.angularVelocity; if (hyp(u.x, u.z) < .03 && Math.abs(w.y) < .08) { u.setZero(); w.setZero() } }   // ล้อฝืด: แรงลูกบอลดันป้อมไม่ไหว
     const T = (f, l, p) => { const c = Math.cos(f.yaw), n = Math.sin(f.yaw); p.set(f.x + l[0] * c + l[2] * n, l[1], f.z - l[0] * n + l[2] * c) };
     for (const i of this.items) if (i.st === 'fort') { T(i.fort, i.l, i.p); i.yaw = i.fort.yaw }
-    for (const b of this.balls) if (b.st === 'in') { for (let k = 0; k < 3; k++)b.l[k] += (b.g[k] - b.l[k]) * .06; T(b.fort, b.l, b.p) }
   }
+  // ลูกบอลในตะกร้าป้อมยังเป็นวัตถุฟิสิกส์: กลิ้ง ชน กองซ้อน และไถลเมื่อป้อมถูกลาก
+  inFort(b, f, r) { const c = Math.cos(f.yaw), n = Math.sin(f.yaw), dx = b.p.x - f.x, dz = b.p.z - f.z; return Math.abs(dx * c - dz * n) < r && Math.abs(dx * n + dz * c) < r }
+  // ตาข่ายและลูกบอลนิ่มซับแรง: กระแทกแรงเสียพลังงานมาก กลิ้งบนตาข่ายแล้วค่อย ๆ หยุดเทียบกับป้อม
+  net(b) {
+    const v = b.b.velocity, f = b.p.y > D.fortTop && b.p.y < D.fortRim + .05 && (b.st === 'in' ? b.fort : [this.fort[-1], this.fort[1]].find(f => this.inFort(b, f, .3)));
+    if (b.st === 'in' && b.b.sleepState === 2 && (hyp(f.b.velocity.x, f.b.velocity.z) > .02 || Math.abs(f.b.angularVelocity.y) > .05)) b.b.wakeUp();
+    if (f) { const u = f.b.velocity, hit = v.y - b.vy > 1, k = hit ? .35 : b.st === 'in' && b.p.y < D.fortTop + D.ball + .012 ? 1 - 2.2 * DT : 1; if (k < 1) { v.x = u.x + (v.x - u.x) * k; v.z = u.z + (v.z - u.z) * k } if (hit) { v.y *= .45; b.b.angularVelocity.scale(.4, b.b.angularVelocity) } }
+    b.vy = v.y;
+  }
+  enter(b, f) { b.st = 'in'; b.fort = f; b.b.linearDamping = .3; b.b.angularDamping = .6; b.b.sleepSpeedLimit = .12; b.b.shapes[0].collisionFilterMask = ~(G.ROB | G.GRIP); this.stat[-f.s].hit++; if (!b.seen) this.say('score', { s: -f.s, txt: 'ยิงเข้าป้อม +10' }); b.seen = true }
+  leave(b) { b.st = 'live'; b.in = 0; b.t = 1; b.out = 0; b.b.linearDamping = .01; b.b.angularDamping = .35; b.b.sleepSpeedLimit = .06; b.b.wakeUp(); b.b.shapes[0].collisionFilterMask = ~G.GRIP; this.stat[-b.fort.s].hit--; b.fort = null }
   xsign() {
     const b = this.xb = new C.Body({ mass: .55, material: this.mR, allowSleep: false, linearFactor: V(0, 0, 0), angularFactor: V(0, 1, 0), angularDamping: .9 });
     for (const m of [-1, 1]) for (const v of [-1, 1]) { const q = new C.Quaternion(); q.setFromEuler(0, 0, m * v * .82); b.addShape(this.shape(new C.Box(V(.115, .045, .043)), G.XS, G.BALL), V(m * .125, v * .075, 0), q) }
@@ -232,10 +242,11 @@ export class Sim {
       if (it.st === 'free') { it.p.copy(it.b.position); if (Math.abs(it.p.x) > 2.45 || Math.abs(it.p.z) > 1.62 || it.p.y < -.2) { this.take(it); it.st = 'gone' } }
       else if (it.st === 'anim') { const a = it.a, k = a.k; a.t += DT / .32; const e = Math.min(1, a.t), xz = Math.min(1, e * 1.6), yy = k.fix || k.pin ? Math.max(0, (e - .35) / .65) : e; it.p.set(a.from[0] + (k.x - a.from[0]) * xz, a.from[1] + (k.y - a.from[1]) * yy, a.from[2] + (k.z - a.from[2]) * xz); it.yaw = a.yaw0 + wrap(Math.round(a.yaw0 / (PI / 2)) * PI / 2 - a.yaw0) * xz; if (e >= 1) { if (k.fix) { it.st = 'fixed'; it.post = k.fix } else { this.free(it, k.x, k.y, k.z, it.yaw); if (k.pin) it.done = 1 } } }
     }
-    for (const b of this.balls) if (b.st === 'live') {
+    for (const b of this.balls) if (b.st === 'in' || b.st === 'live') this.net(b);
+    for (const b of this.balls) if (b.st === 'in') { if (b.p.y < D.fortTop || !this.inFort(b, b.fort, .335)) this.leave(b) } else if (b.st === 'live') {
       b.t += DT; const p = b.p; if (b.by && b.t > .3) b.b.shapes[0].collisionFilterMask = ~G.GRIP; b.b.linearDamping = p.y < .05 ? .45 : .01;
       if (Math.abs(p.x) > 2.42 || Math.abs(p.z) > 1.62) { b.out += DT; if (b.out > 1.5) this.dead(b, 'gone'); continue }
-      if (p.y > D.fortTop && p.y < D.fortRim - .02 && b.b.velocity.y < 2) for (const s of [-1, 1]) { const f = this.fort[s], c = Math.cos(f.yaw), n = Math.sin(f.yaw), dx = p.x - f.x, dz = p.z - f.z, lx = dx * c - dz * n, lz = dx * n + dz * c; if (Math.abs(lx) < .275 && Math.abs(lz) < .275) { b.in = (b.in || 0) + DT; if (b.in > .22 || p.y < D.fortTop + .06) { this.dead(b, 'in'); b.fort = f; b.l = [lx, p.y, lz]; let i = 0, bd = 9, bi = 0; for (let L = 0; L < 2 && bd === 9; L++)for (i = L * 49; i < L * 49 + 49; i++) if (!f.cells.has(i)) { const j = i % 49, gx = (j % 7 - 3) * .08, gz = (Math.floor(j / 7) - 3) * .08, e = hyp(gx - lx, gz - lz); if (e < bd) { bd = e; bi = i } } f.cells.add(bi); const j = bi % 49; b.g = [(j % 7 - 3) * .08, D.fortTop + .036 + Math.floor(bi / 49) * .06, (Math.floor(j / 7) - 3) * .08]; this.stat[-s].hit++; this.say('score', { s: -s, txt: 'ยิงเข้าป้อม +10' }) } } }
+      if (p.y > D.fortTop && p.y < D.fortRim - .02 && b.b.velocity.y < 2) for (const s of [-1, 1]) if (this.inFort(b, this.fort[s], .275)) { b.in = (b.in || 0) + DT; if (b.in > .22 || p.y < D.fortTop + .06) this.enter(b, this.fort[s]) }
     }
     this.sc = (this.sc || 0) - DT; if (this.sc <= 0) { this.sc = .2; this.scores = this.score() }
   }

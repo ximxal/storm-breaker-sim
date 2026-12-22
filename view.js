@@ -110,7 +110,7 @@ export class View {
   draw(dt, off = [0, 0]) {
     this.size(); const S = this.sim, me = S.me, M = new T.Matrix4(), O = new T.Object3D();
     for (const i of S.items) { const g = this.items.get(i.id) || this.addItem(i); g.visible = i.st !== 'gone'; if (i.kind === 'flag') continue; if (i.st === 'free') { g.position.copy(i.b.position); g.quaternion.copy(i.b.quaternion) } else { g.position.set(i.p.x, i.p.y, i.p.z); g.rotation.set(0, i.yaw, 0) } }
-    let n = 0; for (const b of S.balls) { if (b.st === 'rob' || b.st === 'gone' || n > 159) continue; O.position.set(b.p.x, b.p.y, b.p.z); if (b.b && b.st === 'live') O.quaternion.copy(b.b.quaternion); O.updateMatrix(); this.balls.setMatrixAt(n++, O.matrix) } this.balls.count = n; this.balls.instanceMatrix.needsUpdate = true;
+    let n = 0; for (const b of S.balls) { if (b.st === 'rob' || b.st === 'gone' || n > 159) continue; O.position.set(b.p.x, b.p.y, b.p.z); if (b.b && (b.st === 'live' || b.st === 'in')) O.quaternion.copy(b.b.quaternion); O.updateMatrix(); this.balls.setMatrixAt(n++, O.matrix) } this.balls.count = n; this.balls.instanceMatrix.needsUpdate = true;
     for (const s of [-1, 1]) { const f = S.fort[s]; this.forts[s].position.set(f.x, 0, f.z); this.forts[s].rotation.y = f.yaw } this.x.rotation.y = S.xYaw; S.gates.forEach((g, i) => { const m = this.gateM[i]; m.position.z += ((g.open ? g.t * 1.62 : g.t * 1.335) - m.position.z) * .2 });
     for (const R of this.robots) {
       const r = R.r; R.g.position.set(r.b.position.x, 0, r.b.position.z); R.g.rotation.y = r.h; const v = r.b.velocity, c = Math.cos(r.h), q = Math.sin(r.h), vf = v.x * c - v.z * q, vl = v.x * q + v.z * c, w = r.b.angularVelocity.y;
