@@ -10,10 +10,12 @@ export class View {
     const tex = (c, rep) => { const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; if (rep) { t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(...rep) } return t }; this.tex = tex;
     const M = (c, o = {}) => new T.MeshStandardMaterial({ color: c, roughness: .6, ...o });
     this.m = { al: M('#2b2d33', { roughness: .42, metalness: .5 }), plate: M('#3d4048', { roughness: .7 }), dark: M('#191a1f'), cap: M('#9a9da3', { metalness: .4 }), tan: M('#c9a56a'), red: M(RED), blue: M(BLUE), yel: M(YEL, { roughness: .8 }), rub: M('#17181b', { roughness: .9 }), silver: M('#c9ccd1', { metalness: .6, roughness: .35 }), glass: M('#b9c7d1', { transparent: true, opacity: .22, roughness: .1, depthWrite: false }), white: M('#f3f4f5') };
-    this.geo = { ball: new T.SphereGeometry(D.ball, 18, 12), cube: new T.BoxGeometry(.12, .12, .12), box: new T.BoxGeometry(1, 1, 1), pin: new T.LatheGeometry([[0, -.145], [.034, -.145], [.05, -.085], [.048, -.045], [.027, .04], [.024, .07], [.03, .115], [.024, .138], [0, .145]].map(p => new T.Vector2(...p)), 20), band: new T.CylinderGeometry(.0275, .029, .007, 18), cone: new T.LatheGeometry([[.05, -.065], [.03, .085], [.025, .085], [.044, -.065]].map(p => new T.Vector2(...p)), 24), cbase: this.coneBase() };
+    this.geo = { ball: new T.SphereGeometry(D.ball, 18, 12), cube: new T.BoxGeometry(.12, .12, .12), box: new T.BoxGeometry(1, 1, 1), hex: (() => { const g = new T.CylinderGeometry(1 / Math.sqrt(3), 1 / Math.sqrt(3), 1, 6).toNonIndexed(); g.computeVertexNormals(); return g })(), pin: new T.LatheGeometry([[0, -.145], [.034, -.145], [.05, -.085], [.048, -.045], [.027, .04], [.024, .07], [.03, .115], [.024, .138], [0, .145]].map(p => new T.Vector2(...p)), 20), band: new T.CylinderGeometry(.0275, .029, .007, 18), cone: new T.LatheGeometry([[.05, -.065], [.03, .085], [.025, .085], [.044, -.065]].map(p => new T.Vector2(...p)), 24), cbase: this.coneBase() };
   }
   coneBase() { const s = new T.Shape(), a = .06, q = .014; s.moveTo(-a + q, -a); s.lineTo(a - q, -a); s.quadraticCurveTo(a, -a, a, -a + q); s.lineTo(a, a - q); s.quadraticCurveTo(a, a, a - q, a); s.lineTo(-a + q, a); s.quadraticCurveTo(-a, a, -a, a - q); s.lineTo(-a, -a + q); s.quadraticCurveTo(-a, -a, -a + q, -a); const h = new T.Path(); h.absarc(0, 0, .04, 0, 7); s.holes.push(h); const g = new T.ExtrudeGeometry(s, { depth: .02, bevelEnabled: false }); g.rotateX(-PI / 2); g.translate(0, -.085, 0); return g }
   bx(g, m, x0, x1, y0, y1, z0, z1) { const b = new T.Mesh(this.geo.box, m); b.scale.set(Math.abs(x1 - x0), y1 - y0, Math.abs(z1 - z0)); b.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); b.castShadow = b.receiveShadow = true; g.add(b); return b }
+  // เสาหกเหลี่ยม: w = ระยะระหว่างด้านขนาน ด้านเรียบหันตามแกน X (turn = หันตามแกน Z)
+  hx(g, m, x, z, y0, y1, w = .04, turn = false) { const b = new T.Mesh(this.geo.hex, m); b.scale.set(w, y1 - y0, w); b.position.set(x, (y0 + y1) / 2, z); if (turn) b.rotation.y = PI / 2; b.castShadow = b.receiveShadow = true; g.add(b); return b }
   load(sim) {
     if (this.sc) this.sc.traverse(o => { if (o.isInstancedMesh) o.dispose() });
     this.sim = sim; const S = this.sc = new T.Scene(); S.background = new T.Color('#dfe2e5'); S.fog = new T.Fog('#dfe2e5', 10, 22);
@@ -30,13 +32,13 @@ export class View {
     const me = this.arrow = new T.Mesh(new T.ConeGeometry(.05, .09, 4), new T.MeshBasicMaterial({ color: YEL, toneMapped: false })); me.rotation.x = PI; S.add(me);
   }
   // รวมกล่องนิ่งเป็น InstancedMesh ต่อวัสดุ ลดจำนวนครั้งที่ต้องวาด
-  merge(g) { const by = new Map(); for (const o of [...g.children]) if (o.geometry === this.geo.box && !o.userData.keep) { if (!by.has(o.material)) by.set(o.material, []); by.get(o.material).push(o); g.remove(o) } for (const [m, a] of by) { const I = new T.InstancedMesh(this.geo.box, m, a.length); a.forEach((o, i) => { o.updateMatrix(); I.setMatrixAt(i, o.matrix) }); I.castShadow = m !== this.m.glass; I.receiveShadow = true; I.frustumCulled = false; g.add(I) } }
+  merge(g) { const by = new Map(); for (const o of [...g.children]) if (o.geometry === this.geo.box || o.geometry === this.geo.hex) { const k = o.geometry.uuid + o.material.uuid; if (!by.has(k)) by.set(k, []); by.get(k).push(o); g.remove(o) } for (const a of by.values()) { const m = a[0].material, I = new T.InstancedMesh(a[0].geometry, m, a.length); a.forEach((o, i) => { o.updateMatrix(); I.setMatrixAt(i, o.matrix) }); I.castShadow = m !== this.m.glass; I.receiveShadow = true; I.frustumCulled = false; g.add(I) } }
   mesh(g, w, h, x, y, z, ry) { this.gt = this.gt || F.meshCanvas(); const t = this.tex(this.gt, [w / .05, h / .05]), m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshStandardMaterial({ map: t, transparent: true, side: 2, depthWrite: false })); m.position.set(x, y, z); m.rotation.y = ry; g.add(m) }
   panel(g, w, h, x, y, z, ry, s) { this.wt = this.wt || { '-1': this.tex(F.wallCanvas(RED)), 1: this.tex(F.wallCanvas(BLUE)) }; this.wm = this.wm || {}; const mt = this.wm[s] = this.wm[s] || new T.MeshStandardMaterial({ map: this.wt[s], roughness: .7 }); for (const k of [0, PI]) { const m = new T.Mesh(new T.PlaneGeometry(w, h), mt); m.position.set(x, y, z); m.rotation.y = ry + k; m.receiveShadow = true; g.add(m) } }
   arena(g) {
-    const { al, plate, dark, cap, tan, glass } = this.m, b = (m, ...a) => this.bx(g, m, ...a), post = (x, z, h, y = 0) => { b(al, x - .02, x + .02, y, h, z - .02, z + .02); b(cap, x - .021, x + .021, h, h + .006, z - .021, z + .021) };
+    const { al, plate, dark, cap, tan, glass } = this.m, b = (m, ...a) => this.bx(g, m, ...a), post = (x, z, h, y = 0, turn) => { this.hx(g, al, x, z, y, h, .04, turn); this.hx(g, cap, x, z, h, h + .006, .042, turn) };
     for (const s of [-1, 1]) {
-      const X = s * 2.32; for (const z of [-1.5, -.5, .5, 1.5]) post(X, z, D.frame);                 // กำแพงหลัง + ตาข่าย
+      const X = s * 2.32; for (const z of [-1.5, -.5, .5, 1.5]) post(X, z, D.frame, 0, true);                 // กำแพงหลัง + ตาข่าย
       for (const [z0, z1] of [[-1.48, -.52], [-.48, .48], [.52, 1.48]]) { b(al, X - .02, X + .02, 0, .035, z0, z1); b(al, X - .02, X + .02, .385, .42, z0, z1); b(al, X - .02, X + .02, .93, D.frame, z0, z1); this.panel(g, z1 - z0, .35, X, .21, (z0 + z1) / 2, PI / 2, s); this.mesh(g, z1 - z0, .51, X, .675, (z0 + z1) / 2, PI / 2) }
       const Z = s * 1.52; for (const a of [-1, 1]) {
         for (const [x0, x1] of [[.02, .29], [.33, 1.30], [1.34, 2.30]]) { b(al, a * x0, a * x1, 0, .035, Z - .02, Z + .02); b(al, a * x0, a * x1, .365, .40, Z - .02, Z + .02); this.panel(g, x1 - x0, .33, a * (x0 + x1) / 2, .2, Z, 0, a) }
@@ -45,8 +47,8 @@ export class View {
         const x0 = D.resX - .52, x1 = D.resX + .52; b(plate, a * x0, a * (D.resX - .155), D.resY - .012, D.resY, s * 1.17, s * 1.5); b(plate, a * (D.resX + .155), a * x1, D.resY - .012, D.resY, s * 1.17, s * 1.5); b(al, a * x0, a * x1, D.resY - .04, D.resY + .002, s * 1.164, s * 1.2); for (const x of [x0 + .018, x1 - .018]) b(al, a * x - .018, a * x + .018, D.resY - .04, D.resY + .001, s * 1.2, s * 1.5);
         for (const x of [D.resX - .17, D.resX + .17]) { post(a * x, s * 1.182, D.frame, D.resY - .04); b(al, a * x - .012, a * x + .012, .935, D.frame, s * 1.2, s * 1.5); b(glass, a * x - .003, a * x + .003, D.resY, .94, s * 1.2, s * 1.5); post(a * x, s * 1.85, .80, .76); b(al, a * x - .015, a * x + .015, .765, .795, s * 1.54, s * 1.85) }
         b(al, a * (D.resX - .15), a * (D.resX + .15), .935, D.frame, s * 1.17, s * 1.194); b(glass, a * (D.resX - .15), a * (D.resX + .15), D.resY, .94, s * 1.18, s * 1.186);
-        b(al, a * (D.postX - .02), a * (D.postX + .02), 0, D.postY, s * (D.postZ - .02), s * (D.postZ + .02)); b(cap, a * (D.postX - .021), a * (D.postX + .021), D.postY, D.postY + .006, s * (D.postZ - .021), s * (D.postZ + .021));
-        b(al, a * 2.085, a * 2.12, 0, .04, s * .52, s * .64); b(al, a * 2.085, a * 2.12, 0, D.pinY + .004, s * .5, s * .52); b(al, a * D.rodX, a * 2.3, D.rodY - .035, D.rodY, s * D.rodZ - .017, s * D.rodZ + .017);
+        post(a * D.postX, s * D.postZ, D.postY);
+        b(al, a * 2.085, a * 2.12, 0, .04, s * .52, s * .64); this.hx(g, al, a * 2.1025, s * .51, 0, D.pinY + .004, .032); { const q = this.hx(g, al, a * (D.rodX + 2.3) / 2, s * D.rodZ, D.rodY - .0175 - (2.3 - D.rodX) / 2, D.rodY - .0175 + (2.3 - D.rodX) / 2, .035); q.rotation.set(0, PI / 2, PI / 2) }
         b(al, a * .11, a * .29, .02, .05, s * 1.29, s * 1.315); b(al, a * .11, a * .29, .22, .25, s * 1.29, s * 1.315);
       }
       post(0, Z, .40); b(dark, -.3, .3, .05, .22, s * 1.298, s * 1.306);
@@ -57,7 +59,7 @@ export class View {
       // ชั้นวางหมุด
       b(plate, s * 2.12, s * 2.3, D.pinY - .012, D.pinY, -.49, .49); b(al, s * D.pinX, s * 2.125, D.pinY - .036, D.pinY + .002, -.4975, .4975);
       // หอทรัพยากรส่วนกลาง
-      for (const a of [-1, 1]) { b(al, a * .08, a * .12, 0, D.towerTop, s * .28, s * .32); b(al, a * .245, a * .28, D.towerTop - .04, D.towerTop, s * .285, s * .32); b(cap, a * .243, a * .282, D.towerTop, D.towerTop + .005, s * .283, s * .322) }
+      for (const a of [-1, 1]) { this.hx(g, al, a * .10, s * .30, 0, D.towerTop); b(al, a * .245, a * .28, D.towerTop - .04, D.towerTop, s * .285, s * .32); b(cap, a * .243, a * .282, D.towerTop, D.towerTop + .005, s * .283, s * .322) }
       b(al, -.245, .245, D.towerTop - .036, D.towerTop - .001, s * .285, s * .32); b(al, s * .245, s * .28, D.towerTop - .036, D.towerTop - .001, -.285, .285); b(al, s * .085, s * .12, D.towerTop - .036, D.towerTop - .001, -.28, .28);
       const y = D.towerLv[(s + 1) / 2]; b(plate, -.115, .115, y - .008, y, -.28, .28); for (const a of [-1, 1]) b(al, a * .085, a * .12, y - .04, y - .003, -.28, .28);
     }
@@ -74,7 +76,7 @@ export class View {
   }
   fortMesh(s) {
     const g = new T.Group(), { al, plate, dark, cap, rub, silver } = this.m, b = (m, ...a) => this.bx(g, m, ...a);
-    for (const i of [-1, 1]) for (const j of [-1, 1]) { b(al, i * .28, i * .32, .06, D.fortRim, j * .28, j * .32); b(cap, i * .279, i * .321, D.fortRim, D.fortRim + .006, j * .279, j * .321); const w = new T.Mesh(new T.CylinderGeometry(.024, .024, .02, 14), rub); w.rotation.x = PI / 2; w.position.set(i * .3, .026, j * .3); g.add(w); b(silver, i * .3 - .012, i * .3 + .012, .04, .062, j * .3 - .014, j * .3 + .014) }
+    for (const i of [-1, 1]) for (const j of [-1, 1]) { this.hx(g, al, i * .30, j * .30, .06, D.fortRim); this.hx(g, cap, i * .30, j * .30, D.fortRim, D.fortRim + .006, .042); const w = new T.Mesh(new T.CylinderGeometry(.024, .024, .02, 14), rub); w.rotation.x = PI / 2; w.position.set(i * .3, .026, j * .3); g.add(w); b(silver, i * .3 - .012, i * .3 + .012, .04, .062, j * .3 - .014, j * .3 + .014) }
     for (const y of [D.fortLow, D.fortTop]) for (const i of [-1, 1]) { b(al, i * .285, i * .32, y - .04, y, -.28, .28); b(al, -.28, .28, y - .04, y, i * .285, i * .32) }
     b(plate, -.285, .285, D.fortLow - .012, D.fortLow - .004, -.285, .285);
     const mt = this.tex(this.gt, [11, 11]), gm = new T.Mesh(new T.PlaneGeometry(.57, .57), new T.MeshStandardMaterial({ map: mt, transparent: true, side: 2, color: '#8b8f98' })); gm.rotation.x = -PI / 2; gm.position.y = D.fortTop; g.add(gm);

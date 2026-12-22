@@ -159,7 +159,8 @@ export class Sim {
   sockets(r, it) {
     const s = r.s, o = [], [hx, hz] = this.pt(r, REACH);
     if (it.kind === 'letter') for (const t of [-1, 1]) D.slotZ.forEach((z, i) => { if (!this.items.some(j => j !== it && j.own === s && this.inSlot(j) === i + (t > 0 ? 4 : 0))) o.push({ x: s * .061, y: D.slotFloor + .061, z: t * z, hover: .1135, yaw: 0, ch: WORD[i], i, t }) });
-    if (it.kind === 'cone') for (const t of [-1, 1]) { const n = this.cones(s, t); o.push({ x: s * D.postX, z: t * D.postZ, y: .354 + n * .095, hover: Math.min(.354 + n * .095 + .17, r.max), fix: s * 10 + t, t }) }
+    // รูปที่ 4.4-20: เสา 40 มม. ลอดรูกรวย 50 มม. ฐานกรวยใบแรกจึงลงไปวางบนคานโคนเสา ใบถัดไปสวมซ้อนห่าง 95 มม. ต้องยกให้พ้นยอดเสา 405 มม. ก่อนปล่อย
+    if (it.kind === 'cone') for (const t of [-1, 1]) { const n = this.cones(s, t); o.push({ x: s * D.postX, z: t * D.postZ, y: .127 + n * .095, hover: .524, fix: s * 10 + t, t }) }
     if (it.kind === 'pin') { const near = clamp(hz, -.43, .43); for (let k = 0; k < 9; k++) { const z = near + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * .06; if (Math.abs(z) < .44 && !this.items.some(j => j !== it && j.kind === 'pin' && j.st === 'free' && Math.abs(j.p.x - s * 2.19) < .12 && Math.abs(j.p.z - z) < .108)) { o.push({ x: s * 2.19, z, y: D.pinY + .147, hover: .56, pin: 1 }); break } } }
     if (it.kind === 'bonus' && (this.phase === 'auto' || this.phase === 'practice')) for (const t of [-1, 1]) if (!this.items.some(j => j !== it && this.inEx(j, s, t))) o.push({ x: clamp(hx, s * D.exch.x - .1, s * D.exch.x + .1), z: t * clamp(Math.abs(hz), D.exch.z - .08, D.exch.z + .08), y: .061, hover: .08, t });
     return o;
@@ -240,7 +241,7 @@ export class Sim {
     this.w.step(DT); this.syncFort();
     for (const it of this.items) {
       if (it.st === 'free') { it.p.copy(it.b.position); if (Math.abs(it.p.x) > 2.45 || Math.abs(it.p.z) > 1.62 || it.p.y < -.2) { this.take(it); it.st = 'gone' } }
-      else if (it.st === 'anim') { const a = it.a, k = a.k; a.t += DT / .32; const e = Math.min(1, a.t), xz = Math.min(1, e * 1.6), yy = k.fix || k.pin ? Math.max(0, (e - .35) / .65) : e; it.p.set(a.from[0] + (k.x - a.from[0]) * xz, a.from[1] + (k.y - a.from[1]) * yy, a.from[2] + (k.z - a.from[2]) * xz); it.yaw = a.yaw0 + wrap(Math.round(a.yaw0 / (PI / 2)) * PI / 2 - a.yaw0) * xz; if (e >= 1) { if (k.fix) { it.st = 'fixed'; it.post = k.fix } else { this.free(it, k.x, k.y, k.z, it.yaw); if (k.pin) it.done = 1 } } }
+      else if (it.st === 'anim') { const a = it.a, k = a.k; a.t += DT / (k.fix ? .48 : .32); const e = Math.min(1, a.t), xz = Math.min(1, e * (k.fix ? 3 : 1.6)), yy = k.fix ? Math.max(0, (e - .35) / .65) ** 2 : k.pin ? Math.max(0, (e - .35) / .65) : e; it.p.set(a.from[0] + (k.x - a.from[0]) * xz, a.from[1] + (k.y - a.from[1]) * yy, a.from[2] + (k.z - a.from[2]) * xz); it.yaw = a.yaw0 + wrap(Math.round(a.yaw0 / (PI / 2)) * PI / 2 - a.yaw0) * xz; if (e >= 1) { if (k.fix) { it.st = 'fixed'; it.post = k.fix } else { this.free(it, k.x, k.y, k.z, it.yaw); if (k.pin) it.done = 1 } } }
     }
     for (const b of this.balls) if (b.st === 'in' || b.st === 'live') this.net(b);
     for (const b of this.balls) if (b.st === 'in') { if (b.p.y < D.fortTop || !this.inFort(b, b.fort, .335)) this.leave(b) } else if (b.st === 'live') {
