@@ -1,7 +1,7 @@
 // ส่วนวาดภาพ 3 มิติ
 import * as T from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 import * as F from './field.js';
-import { GATE, gateEase, GF, BF, ARM, HOP, DRUM, WHEEL, SHOT, DROP } from './sim.js';
+import { GATE, gateEase, GF, BF, ARM, HOP, DRUM, WHEEL, SHOT, DROP, MOUTH } from './sim.js';
 import { PARTS, MESH, DATA, UNIT, MATS } from './cad.js';
 import * as K from './parts.js';
 const { D, RED, BLUE, YEL } = F, PI = Math.PI;
@@ -280,7 +280,7 @@ this.tr = new T.InstancedMesh(new T.SphereGeometry(.011, 8, 6), new T.MeshBasicM
     const drum = cad('drum'); { const o = this.fused('drumS', () => { const o = new T.Group(); this.cy(o, silver, 0, 0, -.035, .0025, .310, 'z', 6); return o }); drum.add(o) }
     const pair = [K.PAIR.up, K.PAIR.down].map(([x, y]) => { const o = this.fused('pair', () => K.feedPulley(km)); o.position.set(x, y, K.PAIR.z); g.add(o); return o }), cross = K.CROSS.z.map(z => { const o = this.fused('cross', () => K.crossPulley(km)); o.position.set(K.CROSS.x, K.CROSS.y, z); g.add(o); return o });
     // ล้อที่ปากช่องดูดบล็อก (ซ้าย): ล้อแฉกระหว่างแผ่นประคอง ล้อยางซี่ด้านบน หมุนสวนกันดึงบล็อกเข้าท้องหุ่น
-    const nip = [[BF - .082, -.262, 1], [BF + .082, -.160, 0]].map(([x, z, top]) => { const o = this.fused('nip' + top, () => { const o = new T.Group(), a = (q, m) => o.add(new T.Mesh(q, m)); a(K.starWheel(.0235, .026).translate(0, .121, 0), km.tire); a(K.rodY(.0036, .099, top ? .172 : .143, 0, 0, 6), silver); if (top) { a(K.spokeWheel(.0245, .015).translate(0, .1555, 0), km.tire); a(K.rodY(.0062, .1635, .167, 0, 0, 14), dark) } return o }); o.position.set(x, 0, z); g.add(o); return o });
+    const nip = [[MOUTH.star[0], MOUTH.star[1], 1], [MOUTH.nip[0], MOUTH.nip[1], 0]].map(([x, z, top]) => { const o = this.fused('nip' + top, () => { const o = new T.Group(), a = (q, m) => o.add(new T.Mesh(q, m)); a(K.starWheel((top ? MOUTH.star[2] : MOUTH.nip[2]) * .93, .026).translate(0, .121, 0), km.tire); a(K.rodY(.0036, .099, top ? .172 : .143, 0, 0, 6), silver); if (top) { a(K.spokeWheel(.0245, .015).translate(0, .1555, 0), km.tire); a(K.rodY(.0062, .1635, .167, 0, 0, 14), dark) } return o }); o.position.set(x, 0, z); g.add(o); return o });
     // ที่ปัดล่าง: วาดไว้ในท่าพับตั้ง จึงหมุนเพิ่มจาก 90° (เพลากับคานขวางลงร่องที่เว้นไว้บนแผ่นข้างพอดี)  |  ที่ปัดบน: ทั้งชุดเลื่อนตามราง
     const low = new T.Group(); low.position.set(ARM.low[0], ARM.low[1], 0); cad('low', low).position.set(0, 0, 0); const lowS = this.sweeper('lowS', ARM.R[0], [-.158, -.093, -.056, -.019, .019, .056, .093, .1335], -.170, .146); lowS.position.set(0, ARM.low[2], 0); low.add(lowS); root.add(low);
     const up = new T.Group(); cad('up', up).position.set(0, 0, 0); const upS = this.sweeper('upS', ARM.R[1], [-.2225, -.174, -.132, -.090, -.048, -.006, .036, .078, .120, .1785], -.230, .186); upS.position.set(ARM.up.f, 0, 0); up.add(upS); root.add(up);
@@ -290,6 +290,8 @@ this.tr = new T.InstancedMesh(new T.SphereGeometry(.011, 8, 6), new T.MeshBasicM
     const gate = cad('gate');
     // ก้ามคีบ: หัวเลื่อนขึ้นลงบนรางตั้งท่อนเดียว คานตามยาวยึดตายกับหัวเลื่อน มีแค่ขาหนีบสองข้างเลื่อนเข้าหากัน
     const car = new T.Group(); cad('car', car).position.set(0, 0, 0); cad('beam', car).position.set(0, 0, 0); const fing = ['jawA', 'jawB'].map(k => { const f = cad(k, car); f.position.set(0, 0, 0); return f }); root.add(car);
+    // แผ่นลาดรับบล็อกขึ้นท้องหุ่น และแผ่นประคองใต้หัวก้ามที่ค้ำหน้าบล็อกตอนลดก้ามลงมา
+    { const [l0, l1, h1] = MOUTH.ramp, L = Math.hypot(l1 - l0, h1 - .002), p = new T.Mesh(new T.BoxGeometry(.148, .002, L), km.print); p.position.set(-.036, (h1 + .002) / 2 + DROP - .0015, (l0 + l1) / 2); p.rotation.x = -Math.atan2(h1 - .002, l1 - l0); p.castShadow = p.receiveShadow = true; g.add(p); const [f, z0, z1] = MOUTH.lip, q = new T.Mesh(new T.BoxGeometry(.0025, .052, z1 - z0), km.print); q.position.set(f + .0014, -.030, (z0 + z1) / 2); q.castShadow = true; car.add(q) }
     // มอเตอร์หนีบ: รอกบนเพลามอเตอร์ ต่อสายพานลงรอกที่ปลายสกรู หมุนพร้อมกันตอนขาหนีบขยับ
     const [my, mz] = K.NUT.up, [sy, sz] = K.NUT.down, scr = this.fused('screw', () => K.screw(km)), mot = this.fused('motp', () => K.motorPulley(km)); scr.position.set(0, sy, sz); mot.position.set(0, my, mz); car.add(scr, mot, this.fused('nutb', () => { const o = new T.Group(); o.add(K.nutBelt(km)); return o }));
     // ล้อเหวี่ยง (แกนตามยาวหุ่น) และรางโค้งเบี่ยงมุมยิง ยึดตายที่ 50°
@@ -305,7 +307,7 @@ this.tr = new T.InstancedMesh(new T.SphereGeometry(.011, 8, 6), new T.MeshBasicM
   size() { const w = innerWidth, h = innerHeight; if (this.w === w && this.h === h) return; this.w = w; this.h = h; this.r.setPixelRatio(Math.min(devicePixelRatio, w < 800 ? 1.5 : 2)); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix() }
   draw(dt, off = [0, 0]) {
     this.size(); const S = this.sim, me = S.me, M = new T.Matrix4(), O = new T.Object3D();
-    for (const i of S.items) { const g = this.items.get(i.id) || this.addItem(i); g.visible = i.st !== 'gone'; if (i.kind === 'flag') continue; if (i.st === 'free') { g.position.copy(i.b.position); g.quaternion.copy(i.b.quaternion) } else { g.position.set(i.p.x, i.p.y, i.p.z); g.rotation.set(0, i.yaw, 0); if ((i.st === 'held' || i.st === 'bay') && i.q0) { const t = g.quaternion.clone(); g.quaternion.copy(i.q0).slerp(t, i.k || 0) } } }
+    for (const i of S.items) { const g = this.items.get(i.id) || this.addItem(i); g.visible = i.st !== 'gone'; if (i.kind === 'flag') continue; if (i.st === 'free') { g.position.copy(i.b.position); g.quaternion.copy(i.b.quaternion) } else { g.position.set(i.p.x, i.p.y, i.p.z); g.rotation.set(0, i.yaw, 0); if (i.st === 'bay') g.quaternion.copy(i.q); else if (i.st === 'held' && i.q0) { const t = g.quaternion.clone(); g.quaternion.copy(i.q0).slerp(t, i.k || 0) } } }
     let n = 0; for (const b of S.balls) { if (b.st === 'gone' || n > 159) continue; O.position.set(b.p.x, b.p.y - (b.st === 'in' ? b.sink || 0 : 0), b.p.z); if (b.b && (b.st === 'live' || b.st === 'in')) O.quaternion.copy(b.b.quaternion); else O.quaternion.copy(b.q); O.updateMatrix(); this.balls.setMatrixAt(n++, O.matrix) } this.balls.count = n; this.balls.instanceMatrix.needsUpdate = true;
     for (const s of [-1, 1]) { const f = S.fort[s]; this.forts[s].position.set(f.x, 0, f.z); this.forts[s].rotation.y = f.yaw; this.roll(f, this.forts[s].userData.cast, dt) } this.x.rotation.y = S.xYaw; S.gates.forEach((g, i) => { const m = this.gateM[i]; m.position.z = g.t * (D.resZ + GATE.travel * gateEase(g.slide)) });
     for (const R of this.robots) {
@@ -313,9 +315,9 @@ this.tr = new T.InstancedMesh(new T.SphereGeometry(.011, 8, 6), new T.MeshBasicM
       R.wheels.forEach((o, i) => { const d = i % 2 ? 1 : -1, e = i < 2 ? -1 : 1; o.rotation.z -= (vf + d * e * vl * .9 + d * w * .2) * dt / .040 }); const cy = r.lift; R.cy = cy; if (Math.abs(cy - R.cy) < .012) R.cy = cy; R.car.position.y = R.cy; R.low.rotation.z = r.la - PI / 2; R.up.position.y = r.ua; R.upS.scale.set(r.flex, r.flex, 1);
       const wide = r.rel ? (r.gw || .06) + .006 : .077, to = wide + ((r.gw || .06) - wide) * r.close, op = R.op + Math.max(-dt * .16, Math.min(dt * .16, to - R.op)), tw = (R.op - op) / K.LEAD * 2 * PI; R.op = op; R.scr.rotation.x += tw; R.mot.rotation.x += tw; R.fing.forEach((f, i) => f.position.x = i ? GF + op - .229 : GF - op - .199); R.gate.rotation.z = -PI / 2 * r.gate;
       R.green.set(!!r.conv); R.fbelt.set(!!r.feed); K.markRibs(R.ribs, !!r.belt);   // ลายบนสายพานโผล่เฉพาะตอนวิ่ง
-      if (r.conv) { const d = r.conv * dt * (r.push > 0 ? .55 : .38); R.green.o.x = (R.green.o.x - d / K.STRIPE) % 1; for (const o of R.shafts) o.rotation.y += o.userData.d * d / .0188 } if (r.feed) R.fbelt.o.x = (R.fbelt.o.x + dt * .32 / K.STRIPE) % 1; if (r.belt) { R.run += dt * .5; K.runRibs(R.ribs, R.run) }
-      R.nip.forEach((o, i) => { if (r.conv) o.rotation.y += (i ? 1 : -1) * r.conv * dt * (r.push > 0 ? 18 : 11) });
-      if (r.intake) { R.lowS.rotation.z -= dt * 15; R.upS.rotation.z -= dt * (r.sweep > 0 ? 24 : 15) } if (r.feed) for (const o of [...R.stars.slice(0, 5), R.drum, ...R.pair]) o.rotation.z -= dt * 20; if (r.load.some(o => o.at === 'lift')) for (const o of R.stars.slice(5)) o.rotation.z -= dt * 22; if (r.belt) for (const o of R.cross) o.rotation.x += dt * 26; if (r.ammo || r.spin > 0) R.fly.rotation.x -= dt * 40;
+      if (r.conv) { const d = r.conv * dt * (r.push > 0 ? r.vb || 0 : MOUTH.U); R.green.o.x = (R.green.o.x - d / K.STRIPE) % 1; for (const o of R.shafts) o.rotation.y += o.userData.d * d / .0188 } if (r.feed) R.fbelt.o.x = (R.fbelt.o.x + dt * .32 / K.STRIPE) % 1; if (r.belt) { R.run += dt * .5; K.runRibs(R.ribs, R.run) }
+      R.nip.forEach((o, i) => { if (r.conv) o.rotation.y += (i ? 1 : -1) * r.conv * dt * (r.push > 0 ? r.vb || 0 : MOUTH.U) / (i ? .0255 : MOUTH.star[2]) });
+      if (r.intake || r.drag || r.sweep > 0) { R.lowS.rotation.z -= dt * 15; R.upS.rotation.z -= dt * (r.sweep > 0 ? 24 : 15) } if (r.feed) for (const o of [...R.stars.slice(0, 5), R.drum, ...R.pair]) o.rotation.z -= dt * 20; if (r.load.some(o => o.at === 'lift')) for (const o of R.stars.slice(5)) o.rotation.z -= dt * 22; if (r.belt) for (const o of R.cross) o.rotation.x += dt * 26; if (r.ammo || r.spin > 0) R.fly.rotation.x -= dt * 40;
     }
     // ตัวช่วยของผู้เล่น: เส้นวิถีลูก และลูกศรชี้หุ่น
     const live = S.running && me.human;

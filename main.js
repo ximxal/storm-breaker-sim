@@ -1,5 +1,5 @@
 // หน้าจอ ปุ่มบังคับ และวงรอบเกม
-import { Sim, GUIDE, TABZ, DT, TASKS, PHASES } from './sim.js';
+import { Sim, GUIDE, TABZ, DT, TASKS, AUTO, PHASES } from './sim.js';
 import { View } from './view.js';
 import { CARDS, D } from './field.js';
 const $ = i => document.getElementById(i), esc = s => String(s).replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';');
@@ -22,14 +22,14 @@ function capture(e) { // รับปุ่มใหม่ ถ้าซ้ำก
 }
 drawKeys();
 $('cards').innerHTML = [0, 1, 2, 3, 4, 5, 6].map(i => `<label><input type="radio" name="card" value="${i}" ${i ? '' : 'checked'}>${i || 'สุ่ม'}</label>`).join('');
-$('prog').innerHTML = [0, 1, 2].map(i => `<label for="p${i}">ลำดับ ${i + 1}<select id="p${i}">${Object.entries({ ...TASKS, none: 'ไม่ทำ' }).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>`).join('');
-let cfg = { mode: 'match', side: -1, card: 0, opp: 'normal', ally: true, assist: true, lock: false, prog: ['bonus', 'balls', 'letters'] };
+$('prog').innerHTML = `<div class="seg">${Object.entries(TASKS).map(([k, v]) => `<label><input type="radio" name="afirst" value="${k}">${v} ก่อน</label>`).join('')}</div>` + [['tblock', 'ปัดบล็อกบนโต๊ะ ครั้งละ', .3, 3, .1], ['tballs', 'ปัดบอลที่หอกลาง นาน', 1, 15, .5]].map(([i, v, a, b, s]) => `<label for="${i}">${v}<input type="range" id="${i}" min="${a}" max="${b}" step="${s}"><output id="${i}o"></output></label>`).join('') + '<p class="fine">หุ่นเพื่อนร่วมทีมทำอีกงานหนึ่งเสมอ แล้วสลับงานกันเมื่องานนั้นว่าง</p>';
+let cfg = { mode: 'match', side: -1, card: 0, opp: 'normal', ally: true, assist: true, lock: false, auto: { ...AUTO } };
 try { cfg = { ...cfg, ...JSON.parse(localStorage.getItem('sb3d') || '{}') } } catch { }
-if (!Array.isArray(cfg.prog) || cfg.prog.some(p => p !== 'none' && !TASKS[p])) cfg.prog = ['bonus', 'balls', 'letters'];   // ค่าที่เซฟไว้จากรุ่นก่อนมีงานยิง
+delete cfg.prog; cfg.auto = { ...AUTO, ...cfg.auto }; if (!TASKS[cfg.auto.first]) cfg.auto.first = AUTO.first;
 const pickR = (n, v) => { const e = document.querySelector(`[name=${n}][value="${v}"]`); if (e) e.checked = true }, getR = n => document.querySelector(`[name=${n}]:checked`).value;
-for (const n of ['mode', 'side', 'card', 'opp']) pickR(n, cfg[n]); $('ally').checked = cfg.ally; $('assist').checked = cfg.assist; $('lock').checked = cfg.lock; cfg.prog.forEach((p, i) => { if ($('p' + i)) $('p' + i).value = p });
-const readCfg = () => cfg = { mode: getR('mode'), side: +getR('side'), card: +getR('card'), opp: getR('opp'), ally: $('ally').checked, assist: $('assist').checked, lock: $('lock').checked, prog: [0, 1, 2].map(i => $('p' + i).value) };
-const menuSync = () => { readCfg(); $('fprog').hidden = cfg.mode !== 'match'; const c = CARDS[cfg.card - 1]; $('prev').innerHTML = (c || Array(8).fill('?')).map((v, i) => (i === 4 ? '<i class="g"></i>' : '') + `<i class="${v === 'c' ? 'c' : ''}">${v === 'c' ? 'กรวย' : v === '?' ? '?' : '×' + v}</i>`).join('') };
+for (const n of ['mode', 'side', 'card', 'opp']) pickR(n, cfg[n]); $('ally').checked = cfg.ally; $('assist').checked = cfg.assist; $('lock').checked = cfg.lock; pickR('afirst', cfg.auto.first); $('tblock').value = cfg.auto.block; $('tballs').value = cfg.auto.balls;
+const readCfg = () => cfg = { mode: getR('mode'), side: +getR('side'), card: +getR('card'), opp: getR('opp'), ally: $('ally').checked, assist: $('assist').checked, lock: $('lock').checked, auto: { first: getR('afirst'), block: +$('tblock').value, balls: +$('tballs').value } };
+const menuSync = () => { readCfg(); for (const i of ['tblock', 'tballs']) $(i + 'o').textContent = (+$(i).value).toFixed(1) + ' วิ'; $('fprog').hidden = cfg.mode !== 'match'; const c = CARDS[cfg.card - 1]; $('prev').innerHTML = (c || Array(8).fill('?')).map((v, i) => (i === 4 ? '<i class="g"></i>' : '') + `<i class="${v === 'c' ? 'c' : ''}">${v === 'c' ? 'กรวย' : v === '?' ? '?' : '×' + v}</i>`).join('') };
 const padOk = {}; let sim, acc = 0, paused = false, sound = null; const view = new View($('c')), keys = new Set(), touch = { x: 0, y: 0 };
 const CAMS = { chase: 'ตามหุ่น', driver: 'ผู้ขับข้างสนาม', top: 'ด้านบน', orbit: 'หมุนอิสระ' };
 const beep = (f, d = .12, v = .05) => { if (!sound) return; const o = sound.createOscillator(), g = sound.createGain(); o.type = 'square'; o.frequency.value = f; g.gain.setValueAtTime(v, sound.currentTime); g.gain.exponentialRampToValueAtTime(.0001, sound.currentTime + d); o.connect(g).connect(sound.destination); o.start(); o.stop(sound.currentTime + d) };
@@ -83,10 +83,10 @@ let hud = 0; function drawHud(dt) {
   if (sim.phase === 'manual' && L !== drawHud.l) { if (L === 15) toast('อีก 15 วินาที: ใกล้หมดช่วงบังคับเอง', 'w'); if (L <= 5 && L) beep(440, .08) } drawHud.l = L;
   if (!$('mis').hidden) $('mis').innerHTML = table(s);
   let a = ''; const at = Math.abs(r.x) < .62 && Math.abs(r.z) < .42 && r.lift > .02 && r.lift < .36;
-  if (sim.phase === 'auto') a = 'อัตโนมัติ: เก็บบล็อกและบอล ห้ามยิง'; else if (!sim.running) a = { modify: `กด ${kn('KeyN')} เพื่อข้ามช่วงปรับแต่ง`, done: '' }[sim.phase] ?? 'เตรียมพร้อม';
+  if (sim.phase === 'auto') a = 'อัตโนมัติ: ' + (TASKS[r.job] || 'รอให้เพื่อนทำงานเสร็จก่อน'); else if (!sim.running) a = { modify: `กด ${kn('KeyN')} เพื่อข้ามช่วงปรับแต่ง`, done: '' }[sim.phase] ?? 'เตรียมพร้อม';
   else if (r.tow) a = `กำลังลากป้อม — ${kn('KeyX')} เพื่อปล่อย`; else if (at && !r.held) a = `ก้ามติดชั้นหอกลาง — ${kn('KeyR')} ยกให้พ้นก่อน`;
   else if (Math.abs(r.x) < .62 && Math.abs(r.x) > .3 && Math.abs(r.z) > .4 && Math.abs(r.z) < 1.2 && Math.abs(Math.cos(r.h)) > .97 && Math.cos(r.h) * r.x < 0 && Math.abs(TABZ(r.z, Math.sign(Math.cos(r.h))) - r.z) > .015) { const g = Math.sign(Math.cos(r.h)), d = (TABZ(r.z, g) - r.z) * g; a = `ชิดโต๊ะไม่สุด ติด${Math.abs(r.z) < .7 ? 'เสาหอกลาง' : 'ขาโต๊ะ'} — ${kn(d > 0 ? 'KeyD' : 'KeyA')} สไลด์${d > 0 ? 'ขวา' : 'ซ้าย'} ${Math.ceil(Math.abs(d) * 100)} ซม.` }
-  else if (r.held) a = `ถือ${IT(r.held)} — ${kn('KeyR')} ${kn('KeyF')} ยก/ลด ${kn('KeyG')} ปล่อย`; else if (r.bay.some(b => Math.abs(b.sk || 0) > .1)) a = `บล็อกเข้าเบี้ยว ลงช่องไม่ได้ — ${kn('KeyH')} พ่นออก ลดก้ามแล้วดูดใหม่`;
+  else if (r.held) a = `ถือ${IT(r.held)} — ${kn('KeyR')} ${kn('KeyF')} ยก/ลด ${kn('KeyG')} ปล่อย`; else if (r.bay.some(b => b.bl < -.235 && Math.abs(b.vl) < .03) && r.lift >= GUIDE) a = `บล็อกค้างที่ปากช่อง — ${kn('KeyF')} ลดก้ามลงประคอง แล้วสไลด์ซ้ายดันเข้าไป`; else if (r.bay.some(b => Math.abs(b.sk || 0) > .1 && Math.abs(b.vl) < .03)) a = `บล็อกเข้าเบี้ยว ลงช่องไม่ได้ — ${kn('KeyH')} พ่นออก ลดก้ามแล้วดูดใหม่`;
   else if (r.bay.length) a = `มีบล็อก ${r.bay.length}/4 — ${kn('KeyH')} พ่นออก`; else if (r.ammo) a = reach(r, 1); else a = 'หน้าหุ่นชนหอกลาง หรือจอดใต้กล่องบนชั้นเพื่อรับบอล';
   $('act').textContent = a; $('balls').textContent = r.ammo; $('d1').textContent = r.held ? IT(r.held) : 'ว่าง'; $('d4').textContent = r.bay.length ? r.bay.map(b => b.ch || '×' + b.val).reverse().join(' ') : 'ว่าง'; $('d2').textContent = Math.round(r.lift * 1000) + ' มม.' + (r.lift > GUIDE ? '' : ' (ประคองบล็อก)'); $('d3').textContent = reach(r);
 }
