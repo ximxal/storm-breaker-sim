@@ -1,0 +1,139 @@
+// ชิ้นส่วนหุ่นที่ปั้นขึ้นใหม่ (แทนชิ้นที่ยังไม่เสร็จหรือเสียรูปจากการแปลงไฟล์ Onshape)
+// พิกัดหุ่น: x = หน้า, y = สูง, z = ขวา หน่วยเมตร
+import * as T from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+const PI = Math.PI, mesh = (g, m) => { const o = new T.Mesh(g, m); o.castShadow = o.receiveShadow = true; return o };
+const hole = (s, x, y, r, n = 0) => { const p = new T.Path(); if (n) { for (let i = 0; i <= n; i++) p[i ? 'lineTo' : 'moveTo'](x + r * Math.cos(-i / n * 2 * PI), y + r * Math.sin(-i / n * 2 * PI)) } else p.absarc(x, y, r, 0, 2 * PI, true); s.holes.push(p) };
+// แผ่นหนา t วางตั้งฉากแกน z กึ่งกลางที่ 0
+const slab = (s, t, seg = 6, bevel = 0) => new T.ExtrudeGeometry(s, { depth: t - 2 * bevel, bevelEnabled: bevel > 0, bevelSize: bevel, bevelOffset: -bevel, bevelThickness: bevel, bevelSegments: 1, curveSegments: seg }).translate(0, 0, -t / 2 + bevel);
+export const rodZ = (r, z0, z1, x = 0, y = 0, seg = 10) => new T.CylinderGeometry(r, r, Math.abs(z1 - z0), seg).rotateX(PI / 2).translate(x, y, (z0 + z1) / 2);
+export const rodY = (r, y0, y1, x = 0, z = 0, seg = 14, r2 = r) => new T.CylinderGeometry(r2, r, y1 - y0, seg).translate(x, (y0 + y1) / 2, z);
+export const rodX = (r, x0, x1, y = 0, z = 0, seg = 16) => new T.CylinderGeometry(r, r, x1 - x0, seg).rotateZ(PI / 2).translate((x0 + x1) / 2, y, z);
+
+// ใบปัดยางหกแฉกแบบในคลิป: ดุมกลมรูหกเหลี่ยม แฉกเรียวปลายมน หนาตามแกนเพลา w
+export function paddle(R, w = .012, n = 6) {
+  const s = new T.Shape(), hub = Math.max(.0088, R * .19), a0 = .0034, a1 = .0025, u0 = Math.sqrt(hub * hub - a0 * a0);
+  for (let i = 0; i < n; i++) {
+    const a = i / n * 2 * PI, c = Math.cos(a), q = Math.sin(a), P = (u, v) => [u * c - v * q, u * q + v * c], tip = R - a1;
+    s[i ? 'lineTo' : 'moveTo'](...P(u0, -a0)); s.lineTo(...P(tip, -a1)); for (const t of [-.5, 0, .5]) s.lineTo(...P(tip + a1 * Math.cos(t * PI / 1.5), a1 * Math.sin(t * PI / 1.5))); s.lineTo(...P(tip, a1)); s.lineTo(...P(u0, a0));
+    const b = a + PI / n; s.lineTo(hub * Math.cos(b), hub * Math.sin(b));
+  }
+  hole(s, 0, 0, .0036, 6); return slab(s, w, 5, .0007);
+}
+// จานแดงมีร่องตัว T สี่ร่องไว้เกี่ยวเส้นยาง (ขนาดตามไฟล์ Onshape)
+export function slotDisc(R, t = .003) {
+  const s = new T.Shape(), r1 = R * .737, r2 = r1 + .0050, n = .0050, k = .0105, u = Math.sqrt(R * R - n * n), a = Math.asin(n / R);
+  for (let i = 0; i < 4; i++) { const b = i * PI / 2, c = Math.cos(b), q = Math.sin(b), P = (x, y) => [x * c - y * q, x * q + y * c]; [[u, -n], [r2, -n], [r2, -k], [r1, -k], [r1, k], [r2, k], [r2, n], [u, n]].forEach((p, j) => s[i || j ? 'lineTo' : 'moveTo'](...P(...p))); for (let j = 1; j < 7; j++) { const e = b + a + (PI / 2 - 2 * a) * j / 7; s.lineTo(R * Math.cos(e), R * Math.sin(e)) } }
+  hole(s, 0, 0, .0036, 6); for (let i = 0; i < 4; i++) hole(s, .0085 * Math.cos(i * PI / 2 + PI / 4), .0085 * Math.sin(i * PI / 2 + PI / 4), .0019); return slab(s, t);
+}
+// ลูกกลิ้งยาง: จานแดงสองข้าง เพลา และหนังยางสี่วงคล้องตะขอร่องตัว T ของจานทั้งสอง (วงหนึ่งเห็นเป็นสองเส้นบาง)
+export function bandRoller(R, half, M) {
+  const g = new T.Group(), rt = R * .737 + .0022; for (const e of [-1, 1]) g.add(mesh(slotDisc(R).translate(0, 0, e * half), M.red)); g.add(mesh(rodZ(.0032, -half - .006, half + .006, 0, 0, 6), M.silver));
+  for (let i = 0; i < 4; i++) g.add(mesh(roundBelt(0, rt, -half + .0044, half - .0044, .0070, .00095).rotateZ(i * PI / 2 - PI / 2), M.latex)); return g;
+}
+// มู่เล่ย์ฟันสายพาน แกนตามยาวหุ่น (+X): ฟันสี่เหลี่ยมคางหมู ขอบกันสายพานหลุดสองข้าง ดุมและรูลดน้ำหนัก
+export function timingPulley(R, w, n) {
+  const s = new T.Shape(), d = .0019, P = (r, a) => [r * Math.cos(a), r * Math.sin(a)], q = 2 * PI / n; for (let i = 0; i < n; i++) { const a = i * q; s[i ? 'lineTo' : 'moveTo'](...P(R, a - q * .27)); s.lineTo(...P(R, a + q * .27)); s.lineTo(...P(R - d, a + q * .36)); s.lineTo(...P(R - d, a + q * .64)) } s.closePath();
+  const f = new T.Shape(); f.absarc(0, 0, R + .0026, 0, 2 * PI, false, 40); const cut = o => { for (let i = 0; i < 6; i++) hole(o, R * .60 * Math.cos(i * PI / 3), R * .60 * Math.sin(i * PI / 3), R * .17, 12); hole(o, 0, 0, .0032, 6); return o }; cut(s); cut(f);
+  const hub = new T.CylinderGeometry(R * .34, R * .34, w + .006, 18).rotateX(PI / 2); return [slab(s, w, 1, .0002), slab(f, .0011, 24, .0002).translate(0, 0, w / 2), slab(f, .0011, 24, .0002).translate(0, 0, -w / 2), hub].map(g => g.rotateY(PI / 2));
+}
+// สายพานฟันวงปิดคล้องมู่เล่ย์สองตัวที่ขวาง z0, z1: ฟันด้านในขบร่องมู่เล่ย์ ด้านนอกมีสันขวาง
+export function timingBelt(R, w, z0, z1, n, t = .0036, e = .0010) {
+  const q = 2 * PI / n, L = z1 - z0, m = Math.round(L / (R * q)), O = [], I = [], add = (c, a, k) => { const u = [Math.cos(a), Math.sin(a)]; O.push([c + u[0] * (R + t + (k ? e : 0)), u[1] * (R + t + (k ? e : 0))]); I.push([c + u[0] * (R - (k ? .0016 : 0)), u[1] * (R - (k ? .0016 : 0))]) };
+  const arc = (c, a0) => { const h = Math.round(n / 2); for (let i = 0; i < h; i++) for (const [t, k] of [[.27, 0], [.36, 1], [.64, 1], [.73, 0]]) add(c, a0 + (i + t) * PI / h, k) }, run = (c0, c1, a) => { for (let i = 0; i < m; i++) for (const [t, k] of [[.27, 0], [.36, 1], [.64, 1], [.73, 0]]) add(c0 + (c1 - c0) * (i + t) / m, a, k) };
+  arc(z1, -PI / 2); run(z1, z0, PI / 2); arc(z0, PI / 2); run(z0, z1, -PI / 2); const s = new T.Shape(); O.forEach((p, i) => s[i ? 'lineTo' : 'moveTo'](...p)); s.closePath(); const h = new T.Path(); I.forEach((p, i) => h[i ? 'lineTo' : 'moveTo'](...p)); h.closePath(); s.holes.push(h);
+  return slab(s, w, 1, 0).rotateY(-PI / 2);
+}
+// สายพานลำเลียงบอลขวางหุ่น: มู่เล่ย์ดำสองตัว (หมุนได้) กับสายพานดำ
+export const CROSS = { x: -.002, y: .362, z: [-.176, .1005], R: .0172, n: 22 };
+export function crossPulley(M) { const g = new T.Group(); timingPulley(CROSS.R, .0245, CROSS.n).forEach(q => g.add(mesh(q, M.pulley))); g.add(mesh(rodX(.0032, -.022, .024, 0, 0, 6), M.silver)); return g }
+export const crossBelt = M => mesh(timingBelt(CROSS.R, .0225, ...CROSS.z, CROSS.n, .0036, 0).translate(CROSS.x, CROSS.y, 0), M.belt);
+// สันบนสายพานขวางแยกเป็นชิ้น วิ่งตามแนววงได้จริง ทุก 8 สันมีสันขีดเทาหนึ่งเส้นให้เห็นว่าสายพานวิ่ง
+export const RIBS = 128;
+export function crossRibs() {
+  const m = new T.InstancedMesh(new T.BoxGeometry(.0225, .0018, .0030), new T.MeshStandardMaterial({ roughness: .8 }), RIBS); for (let i = 0; i < RIBS; i++) m.setColorAt(i, new T.Color(i % 8 ? '#2c2e33' : '#8b9097')); m.frustumCulled = false; m.receiveShadow = true; return m;
+}
+export function markRibs(m, on) { if (m.userData.on === on) return; m.userData.on = on; const a = new T.Color('#2c2e33'), b = new T.Color('#8b9097'); for (let i = 0; i < RIBS; i += 8) m.setColorAt(i, on ? b : a); m.instanceColor.needsUpdate = true }
+const RO = new T.Object3D();
+export function runRibs(m, s) {
+  const [z0, z1] = CROSS.z, R = CROSS.R + .0039, A = z1 - z0, B = PI * R, L = 2 * (A + B);
+  for (let i = 0; i < RIBS; i++) {
+    let u = (s + i * L / RIBS) % L, z, y, a; if (u < A) { z = z0 + u; y = R; a = 0 } else if ((u -= A) < B) { a = u / R; z = z1 + R * Math.sin(a); y = R * Math.cos(a) } else if ((u -= B) < A) { z = z1 - u; y = -R; a = PI } else { a = PI + (u - A) / R; z = z0 + R * Math.sin(a); y = R * Math.cos(a) }
+    RO.position.set(CROSS.x, CROSS.y + y, z); RO.rotation.set(a, 0, 0); RO.updateMatrix(); m.setMatrixAt(i, RO.matrix);
+  } m.instanceMatrix.needsUpdate = true;
+}
+// รอกคู่ของชุดฟีด: ตัวบนอยู่บนเพลาลูกกลิ้งลิฟต์ชุดที่สี่ ตัวล่างอยู่บนเพลาลูกกลิ้งแดงในตะกร้า คล้องสายพานกลมเส้นเดียวกัน
+export const PAIR = { up: [-.079, .527], down: [.019, .482], z: -.1395 };
+const groove = (g, R, core, w, m, y = 0, up = false) => {
+  const disc = (r, t, b) => { const s = new T.Shape(); s.absarc(0, 0, r, 0, 2 * PI); hole(s, 0, 0, .0036, 6); for (let i = 0; i < 5; i++) hole(s, R * .52 * Math.cos(i * PI * .4), R * .52 * Math.sin(i * PI * .4), R * .15, 12); return slab(s, t, 26, b) }, put = (q, z) => { q.translate(0, 0, z); if (up) q.rotateX(-PI / 2).translate(0, y, 0); g.add(mesh(q, m)) };
+  put(disc(core, w * .55, 0), 0); for (const e of [-1, 1]) put(disc(R, w * .3, .0006), e * w * .39);
+};
+export function feedPulley(M) { const g = new T.Group(); groove(g, .0182, .0138, .0088, M.white); return g }
+export const feedBeltGeo = () => { const [ux, uy] = PAIR.up, [dx, dy] = PAIR.down; return beltLoops([[0, 0, 0, Math.hypot(ux - dx, uy - dy), .0160, .0021, 1]]).rotateX(-PI / 2).rotateZ(Math.atan2(dx - ux, uy - dy)).translate(dx, dy, PAIR.z) };
+// ชุดหนีบ: มอเตอร์ → สายพานไทม์มิ่ง → สกรูเกลียวซ้าย-ขวา (พิกัดหัวเลื่อน) หมุนแล้วขาหนีบสองข้างวิ่งเข้าหากัน LEAD = ระยะเดินต่อรอบ
+export const LEAD = .012, NUT = { f: .0335, R: .0100, up: [.12265, -.2227], down: [.0401, -.2200], mid: .152 };
+export function screw(M) {
+  const g = new T.Group(), pos = [], ix = [], S = 12, Q = 4, helix = (x0, x1, d, a0) => { const N = Math.round((x1 - x0) / LEAD * S), o = pos.length / 3; for (let i = 0; i <= N; i++) { const x = x0 + (x1 - x0) * i / N, a = a0 + d * 2 * PI * (x - NUT.mid) / LEAD; for (let j = 0; j < Q; j++) { const b = j / Q * 2 * PI, R = .0036 + .0010 * Math.cos(b); pos.push(x + .0011 * Math.sin(b), R * Math.cos(a), R * Math.sin(a)) } if (i < N) for (let j = 0; j < Q; j++) { const u = o + i * Q + j, v = o + i * Q + (j + 1) % Q; ix.push(u, v, u + Q, v, v + Q, u + Q) } } };
+  for (const a of [0, PI]) { helix(.0425, NUT.mid - .002, 1, a); helix(NUT.mid + .002, .2435, -1, a) }
+  const h = new T.BufferGeometry(); h.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); h.setIndex(ix); h.computeVertexNormals(); h.setAttribute('uv', new T.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2));
+  const m = M.thread; m.side = T.DoubleSide; g.add(mesh(h.toNonIndexed(), m), mesh(rodX(.0032, .0187, .2687, 0, 0, 12), M.silver)); nutPulley(g, M); return g;
+}
+export function nutPulley(g, M) { const f = NUT.f, w = .0088; for (const q of timingPulley(NUT.R, w, 14)) g.add(mesh(q.translate(f, 0, 0), M.pulley)); for (const e of [-1, 1]) { g.add(mesh(rodX(NUT.R + .0018, f + e * (w / 2 + .0006) - .0005, f + e * (w / 2 + .0006) + .0005, 0, 0, 22), M.pulley)); for (let i = 0; i < 3; i++) { const a = i * 2 * PI / 3; g.add(mesh(rodX(.0016, f + e * (w / 2 + .0012) - .0003, f + e * (w / 2 + .0012) + .0003, .0072 * Math.cos(a), .0072 * Math.sin(a), 8), M.silver)) } } g.add(mesh(rodX(.0042, f - .0075, f + .0075, 0, 0, 10), M.silver)); return g }
+export const motorPulley = M => { const g = nutPulley(new T.Group(), M); g.add(mesh(rodX(.0025, .0265, .0450, 0, 0, 10), M.silver)); return g };
+export const nutBelt = M => { const [y1, z1] = NUT.up, [y0, z0] = NUT.down, L = Math.hypot(y1 - y0, z1 - z0); return mesh(timingBelt(NUT.R, .0076, 0, L, 14, .0018, 0).rotateX(-Math.atan2(y1 - y0, z1 - z0)).translate(NUT.f, y0, z0), M.belt) };
+// ล้อร่องสำหรับสายพานกลม (แกนตั้ง)
+export const pulley = (R = .020, h = .008) => new T.LatheGeometry([[0, -h / 2], [R - .0015, -h / 2], [R, -h / 2 + .0008], [R, -.0026], [R - .0026, -.0008], [R - .0026, .0008], [R, .0026], [R, h / 2 - .0008], [R - .0015, h / 2], [R * .62, h / 2], [R * .58, h / 2 - .0012], [.0065, h / 2 - .0012], [.006, h / 2 + .0015], [0, h / 2 + .0015]].map(p => new T.Vector2(...p)), 28);
+// สายพานยางกลมคล้องล้อสองลูกที่อยู่แนว z เดียวกัน
+export function roundBelt(x, y, z0, z1, R, r = .0026) {
+  const P = [], n = 12; for (let i = 0; i <= n; i++) { const a = PI * i / n; P.push([x + R * Math.cos(a), z1 + R * Math.sin(a)]) } for (let i = 0; i <= n; i++) { const a = PI + PI * i / n; P.push([x + R * Math.cos(a), z0 + R * Math.sin(a)]) }
+  const k = P.length, m = 7, pos = [], ix = []; P.forEach(([px, pz], i) => { const [ax, az] = P[(i + 1) % k], [bx, bz] = P[(i + k - 1) % k], L = Math.hypot(ax - bx, az - bz), nx = (az - bz) / L, nz = -(ax - bx) / L; for (let j = 0; j < m; j++) { const a = j / m * 2 * PI; pos.push(px + nx * r * Math.cos(a), y + r * Math.sin(a), pz + nz * r * Math.cos(a)) } });
+  for (let i = 0; i < k; i++) for (let j = 0; j < m; j++) { const a = i * m + j, b = i * m + (j + 1) % m, c = ((i + 1) % k) * m + j, d = ((i + 1) % k) * m + (j + 1) % m; ix.push(a, b, c, b, d, c) } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(ix); g.computeVertexNormals(); return g;
+}
+// สายพานกลมหลายวงรวมเป็นเมชเดียว มีพิกัดลายตามความยาว (หนึ่งลายยาว ~per) เลื่อนลายแล้วเห็นสายพานวิ่ง: [x, y, z0, z1, R, r, ทิศ]
+export const STRIPE = .020;
+export function beltLoops(L, per = STRIPE) {
+  const pos = [], nor = [], uv = [], ix = [], m = 7, n = 12;
+  for (const [x, y, z0, z1, R, r, dir] of L) {
+    const P = []; for (let i = 0; i <= n; i++) { const a = PI * i / n; P.push([x + R * Math.cos(a), z1 + R * Math.sin(a), Math.cos(a), Math.sin(a)]) } for (let i = 0; i <= n; i++) { const a = PI + PI * i / n; P.push([x + R * Math.cos(a), z0 + R * Math.sin(a), Math.cos(a), Math.sin(a)]) } P.push(P[0]);
+    const D = [0]; for (let i = 1; i < P.length; i++) D.push(D[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])); const T0 = D[D.length - 1], k = Math.round(T0 / per) / T0, o = pos.length / 3;
+    P.forEach(([px, pz, nx, nz], i) => { for (let j = 0; j <= m; j++) { const a = j / m * 2 * PI, c = Math.cos(a), s = Math.sin(a); pos.push(px + nx * r * c, y + r * s, pz + nz * r * c); nor.push(nx * c, s, nz * c); uv.push(D[i] * k * dir, j / m) } });
+    for (let i = 0; i + 1 < P.length; i++) for (let j = 0; j < m; j++) { const a = o + i * (m + 1) + j, b = a + 1, c = a + m + 1, d = c + 1; ix.push(a, b, c, b, d, c) }
+  }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(ix); return g;
+}
+// ล้อยางซี่ (compliant wheel) แกนตั้ง
+export function spokeWheel(R, h) { const s = new T.Shape(); s.absarc(0, 0, R, 0, 2 * PI); for (let i = 0; i < 6; i++) { const a = i * PI / 3, p = new T.Path(), r0 = R * .36, r1 = R * .78, d = .40; p.moveTo(r0 * Math.cos(a - d * .75), r0 * Math.sin(a - d * .75)); p.lineTo(r1 * Math.cos(a - d), r1 * Math.sin(a - d)); p.lineTo(r1 * 1.04 * Math.cos(a), r1 * 1.04 * Math.sin(a)); p.lineTo(r1 * Math.cos(a + d), r1 * Math.sin(a + d)); p.lineTo(r0 * Math.cos(a + d * .75), r0 * Math.sin(a + d * .75)); p.closePath(); s.holes.push(p) } hole(s, 0, 0, .0036, 6); return slab(s, h, 10, .0012).rotateX(-PI / 2) }
+// ล้อยางแฉกหนา (star wheel) แกนตั้ง
+export function starWheel(R, h, n = 8) { const s = new T.Shape(), r = R * .52; for (let i = 0; i < n; i++) { const a = i / n * 2 * PI, w = .0031, c = Math.cos(a), q = Math.sin(a), P = (u, v) => [u * c - v * q, u * q + v * c]; s[i ? 'lineTo' : 'moveTo'](...P(r, -w)); s.lineTo(...P(R, -w)); s.lineTo(...P(R, w)); s.lineTo(...P(r, w)) } s.closePath(); hole(s, 0, 0, .0036, 6); return slab(s, h, 6, .0008).rotateX(-PI / 2) }
+
+// ตัวดูดบล็อก: รางหน้าและรางหลังของช่องท้องหุ่น สายพานยางกลมเขียวสองชั้นต่อข้าง คล้องล้อร่องหัวท้าย หนีบบล็อกทั้งสองด้าน
+export const RAIL = [{ x: -.138, z0: -.195, z1: .185, idle: -.020, posts: [-.092, .092] }, { x: .022, z0: -.112, z1: .185, idle: .040, posts: [-.060, .110] }];
+export function blockIntake(M) { const g = new T.Group(); for (const q of RAIL) for (const z of q.posts) g.add(mesh(rodY(.0045, .105, .137, q.x, z, 10), M.alu)); return g }
+// เพลาหนึ่งต้น: ล้อร่องสองชั้นกับเพลาหกเหลี่ยม หมุนทั้งต้น
+export function intakeShaft(M) { const g = new T.Group(); for (const y of [.121, .147]) groove(g, .020, .0162, .0086, M.pulley, y, true); g.add(mesh(rodY(.0036, .098, .1545, 0, 0, 6), M.silver), mesh(rodY(.0055, .1525, .1560, 0, 0, 6), M.silver)); return g }
+export const intakeBeltGeo = () => beltLoops(RAIL.flatMap((q, i) => [.121, .147].map(y => [q.x, y, q.z0, q.z1, .0188, .0026, i ? -1 : 1])));
+
+// ชุดยิงแบบในคลิป: กล่องพิมพ์สามมิติหน้าเอียงเปิดโล่ง มอเตอร์สองตัวหันหลังชนกันอยู่บนกล่อง สายพานลงไปหมุนลูกกลิ้งล้อเหวี่ยง
+export function shooter(M, [wy, wz]) {
+  const g = new T.Group(), add = (geo, m) => g.add(mesh(geo, m)), my = wy + .049, mz = wz + .001, W = .0385;
+  // แผ่นข้าง (ระนาบ y-z): หลังแนบผนังหุ่น หน้าเอียงเข้าด้านบน มุมล่างโค้ง เจาะช่องลดน้ำหนัก
+  const side = () => { const s = new T.Shape(); s.moveTo(.1085, .352); s.lineTo(.152, .352); s.absarc(.152, .388, .036, -PI / 2, 0, false); s.lineTo(.188, .418); s.lineTo(.158, .487); s.lineTo(.1085, .487); s.closePath(); const tri = (...p) => { const h = new T.Path(p.map(q => new T.Vector2(...q))); h.closePath(); s.holes.push(h) }; tri([.114, .360], [.114, .392], [.140, .360]); tri([.121, .396], [.156, .396], [.146, .362]); tri([.114, .402], [.114, .428], [.128, .402]); tri([.165, .396], [.180, .392], [.176, .377], [.160, .366]); tri([.158, .404], [.178, .404], [.180, .416], [.168, .443]); hole(s, wz, wy, .0065); return slab(s, .0045, 8, .0006).rotateY(-PI / 2) };   // (x,y) ของแผ่น → (z,y) ของหุ่น
+  for (const e of [-1, 1]) {
+    const x = e * (W + .0025), p = side(); p.translate(x, 0, 0); add(p, M.print);
+    // ขอบหน้าหนาและร่องกันลื่นตามแนวขอบเอียง
+    const F = [[.188, .384, .188, .420], [.188, .420, .160, .484]]; for (const [z0, y0, z1, y1] of F) { const L = Math.hypot(z1 - z0, y1 - y0), b = new T.BoxGeometry(.0105, L, .005).rotateX(Math.atan2(z1 - z0, y1 - y0)).translate(x + e * .002, (y0 + y1) / 2, (z0 + z1) / 2); add(b, M.print); const n = Math.round(L / .0045); for (let i = 1; i < n; i++) { const t = i / n; add(new T.BoxGeometry(.0125, .0013, .0062).rotateX(Math.atan2(z1 - z0, y1 - y0)).translate(x + e * .002, y0 + (y1 - y0) * t, z0 + (z1 - z0) * t), M.dark) } }
+    // มอเตอร์: กระบอกเงินหมุนได้ เห็นขดลวดทองแดงด้านใน ปลายนอกเป็นพูลเลย์มีขอบ
+    add(rodX(.0118, e > 0 ? .0085 : -.0125, e > 0 ? .0125 : -.0085, my, mz, 22), M.copper); add(rodX(.0142, e > 0 ? .0125 : -.0300, e > 0 ? .0300 : -.0125, my, mz, 26), M.silver); add(rodX(.0125, e > 0 ? .0300 : -.0318, e > 0 ? .0318 : -.0300, my, mz, 22), M.cap); add(rodX(.0060, e > 0 ? .0318 : -.0400, e > 0 ? .0400 : -.0318, my, mz, 12), M.silver);
+    const s0 = e > 0 ? 1 : -1, X = (a, b) => s0 > 0 ? [a, b] : [-b, -a]; add(rodX(.0098, ...X(.0466, .0548), my, mz, 22), M.silver); for (const u of [.0455, .0548]) add(rodX(.0128, ...X(u, u + .0012), my, mz, 24), M.silver); add(rodX(.0040, ...X(.0395, .0575), my, mz, 8), M.silver);
+    // พูลเลย์ใหญ่บนเพลาล้อเหวี่ยง
+    add(rodX(.0166, ...X(.0466, .0548), wy, wz, 28), M.dark); for (const u of [.0455, .0548]) add(rodX(.0192, ...X(u, u + .0012), wy, wz, 28), M.cap); add(rodX(.0050, ...X(.0560, .0590), wy, wz, 6), M.silver);
+    // สายพานไทม์มิ่ง: แถบคล้องล้อเล็กบน-ล้อใหญ่ล่าง
+    { const r0 = .0180, r1 = .0112, d = my - wy, a = Math.asin((r0 - r1) / d), s = new T.Shape(), N = 12; for (let i = 0; i <= N; i++) { const t = PI - a + (PI + 2 * a) * i / N; s[i ? 'lineTo' : 'moveTo'](r0 * Math.cos(t), r0 * Math.sin(t)) } for (let i = 0; i <= N; i++) { const t = a + (PI - 2 * a) * i / N; s.lineTo(r1 * Math.cos(t), d + r1 * Math.sin(t)) } s.closePath(); const h = new T.Path(), q0 = r0 - .0014, q1 = r1 - .0014, pts = []; for (let i = 0; i <= N; i++) { const t = PI - a + (PI + 2 * a) * i / N; pts.push([q0 * Math.cos(t), q0 * Math.sin(t)]) } for (let i = 0; i <= N; i++) { const t = a + (PI - 2 * a) * i / N; pts.push([q1 * Math.cos(t), d + q1 * Math.sin(t)]) } h.setFromPoints(pts.reverse().map(p => new T.Vector2(...p))); h.closePath(); s.holes.push(h); add(slab(s, .0070, 6).rotateY(PI / 2).translate(e * .0507, wy, wz), M.belt) }
+    // แหวนรัดมอเตอร์ตรงกลางสองวง ยึดกับคานบน
+    add(rodX(.0176, ...X(.0012, .0082), my, mz, 26), M.print); add(new T.BoxGeometry(.0070, .026, .012).translate(e * .0047, my - .016, mz + .010), M.print); add(rodX(.0028, ...X(.0082, .0096), my + .0150, mz, 8), M.silver);
+  }
+  // คานบนหลังล้อ คานล่าง และพื้นกล่อง
+  for (const [y0, y1, z0, z1] of [[.4790, .4860, .1085, .1330], [.352, .3565, .1085, .1540]]) add(new T.BoxGeometry(2 * W + .002, y1 - y0, z1 - z0).translate(0, (y0 + y1) / 2, (z0 + z1) / 2), M.print);
+  add(new T.BoxGeometry(2 * W + .006, .011, .005).rotateX(.0).translate(0, .3815, .1865), M.print);
+  // มอเตอร์สายพานป้อน เห็นที่ก้นกล่องเหมือนในคลิป
+  add(rodX(.0105, -.034, -.006, .3700, .1500, 18), M.dark); add(rodX(.0085, -.006, -.002, .3700, .1500, 18), M.silver); return g;
+}

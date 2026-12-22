@@ -26,8 +26,8 @@ button.go{background:var(--ink);color:#fff;border-color:var(--ink);font-weight:6
 #mis table,#end table{width:100%;border-collapse:collapse}#mis td,#end td,#mis th,#end th{padding:3px 0;border-bottom:1px solid #eceded;text-align:left;font-weight:400}
 td.r,td.u,th.r,th.u{text-align:right!important;width:48px;font-variant-numeric:tabular-nums;font-weight:600!important}td.r,th.r{color:var(--red)}td.u,th.u{color:var(--blue)}tr:last-child td{border:0}
 #st{position:fixed;left:12px;bottom:12px;background:var(--pap);border-radius:6px;padding:10px 14px;width:min(330px,calc(100% - 24px))}
-#act{font-weight:600;min-height:24px}#st dl{display:grid;grid-template-columns:repeat(3,1fr);gap:4px 12px;margin:6px 0 0;font-size:13px;color:var(--dim)}#st dd{margin:0;color:var(--ink);font-weight:600;font-size:15px}
-#balls{display:flex;gap:3px;margin-top:8px}#balls i{flex:1;height:7px;border-radius:4px;background:#e4e5e8}#balls i.on{background:var(--yel)}
+#act{font-weight:600;min-height:24px}#st dl{display:grid;grid-template-columns:repeat(2,1fr);gap:4px 12px;margin:6px 0 0;font-size:13px;color:var(--dim)}#st dd{margin:0;color:var(--ink);font-weight:600;font-size:15px}
+
 #toast{position:fixed;top:78px;left:50%;transform:translateX(-50%);display:grid;gap:5px;justify-items:center;pointer-events:none}
 #toast p{margin:0;padding:4px 14px;border-radius:4px;color:#fff;background:var(--ink);font-weight:600;font-size:15px;text-align:center}
 #toast .r{background:var(--red)}#toast .u{background:var(--blue)}#toast .w{background:var(--yel);color:var(--ink)}
@@ -46,17 +46,17 @@ fieldset{border:0;padding:0;margin:0 0 14px}legend{font-weight:600;padding:0;mar
 #pad,#btns{display:none;position:fixed;bottom:14px}#pad{left:14px;width:132px;height:132px;border-radius:50%;background:#ffffffb0;border:2px solid #12131840;touch-action:none}#pad i{position:absolute;left:41px;top:41px;width:50px;height:50px;border-radius:50%;background:var(--ink)}
 #btns{right:10px;grid-template-columns:repeat(3,62px);gap:6px}#btns button{min-height:54px;padding:0;font-size:13px;font-weight:600;touch-action:none}#btns .fire{background:var(--yel);border-color:var(--yel)}
 body.touch.play #pad{display:block}body.touch.play #btns{display:grid}body.touch #st{bottom:200px;width:210px;padding:8px 10px}body.touch #st dl{display:none}
-body.lock .mn,body:not(.lock) .lk{display:none}body.touch:not(.lock) #st{bottom:260px}
+body:not(.lock) .lk{display:none}body.touch:not(.lock) #st{bottom:260px}
 #load{position:fixed;inset:0;display:grid;place-content:center;text-align:center;background:#dfe2e5;padding:24px}#load h1{font-size:36px}
 @media(max-width:760px){.sc{font-size:26px;padding:6px 10px}.sc small{display:none}#mid{min-width:120px;padding:4px 8px}#menu{top:auto;height:66%;width:100%;padding:18px 16px}#menu h1{font-size:30px}#mis{width:232px}#toast{top:128px}}
 </style></head><body>
 <canvas id="c" aria-label="สนาม Storm Breaker 3 มิติ"></canvas>
 <header id="bar" hidden><div class="sc" id="sr"><small>แดง</small><span id="vr">0</span></div><div id="mid"><div id="ph"></div><div id="clock"></div></div><div class="sc" id="sb"><small>น้ำเงิน</small><span id="vb">0</span></div></header>
 <div id="tools" hidden><div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button id="bcam">มุมกล้อง: ตามหุ่น</button><button id="bhelp">ตั้งค่าปุ่ม</button><button id="bmenu">เมนู</button></div><button id="bmis" aria-expanded="true">ซ่อนคะแนนรายภารกิจ</button><div id="mis"></div></div>
-<section id="st" hidden><div id="act" aria-live="polite"></div><div id="balls"></div><dl><div>ก้ามจับ<dd id="d1"></dd></div><div>ความสูงก้าม<dd id="d2"></dd></div><div>มุมและแรงยิง<dd id="d3"></dd></div></dl></section>
+<section id="st" hidden><div id="act" aria-live="polite"></div><dl><div>ลูกบอลในตะกร้า<dd id="balls"></dd></div><div>ก้ามจับ<dd id="d1"></dd></div><div>บล็อกในท้อง<dd id="d4"></dd></div><div>ความสูงก้าม<dd id="d2"></dd></div><div>ระยะยิง (50°)<dd id="d3"></dd></div></dl></section>
 <div id="toast" aria-live="polite"></div>
 <div id="pad"><i></i></div>
-<div id="btns"><button data-k="KeyQ">หมุน ⟲</button><button data-k="Space" class="fire">ยิง</button><button data-k="KeyE">หมุน ⟳</button><button data-k="KeyG">จับ/วาง</button><button data-k="KeyT" class="lk">สลับเป้า</button><button data-k="KeyX">ลากป้อม</button><button data-k="KeyB">ปล่อยบอล</button><button data-k="Tab">สลับหุ่น</button><button data-k="KeyN">ข้าม</button><button data-k="ArrowUp" class="mn">มุม +</button><button data-k="ArrowDown" class="mn">มุม −</button><button data-k="ArrowLeft" class="mn">แรง −</button><button data-k="ArrowRight" class="mn">แรง +</button></div>
+<div id="btns"><button data-k="KeyQ">หมุน ⟲</button><button data-k="Space" class="fire">ยิง</button><button data-k="KeyE">หมุน ⟳</button><button data-k="KeyG">คีบ/ปล่อย</button><button data-k="KeyH">พ่นบล็อก</button><button data-k="KeyJ">ปัด</button><button data-k="KeyT" class="lk">สลับเป้า</button><button data-k="KeyX">ลากป้อม</button><button data-k="KeyB">ปล่อยบอล</button><button data-k="Tab">สลับหุ่น</button><button data-k="KeyN">ข้าม</button></div>
 <form class="sheet" id="menu" hidden>
 <h1>Storm Breaker 3D</h1><p>ซ้อมสนาม MakeX Challenge 2026 ขนาด 4655 × 3055 มม. ตามคู่มือกติการอบประเทศไทย V1.0</p>
 <fieldset><legend>โหมด</legend><div class="seg"><label><input type="radio" name="mode" value="match" checked>แข่งเต็มแมตช์ 4:40</label><label><input type="radio" name="mode" value="practice">ซ้อมอิสระ</label></div></fieldset>
@@ -65,11 +65,11 @@ body.lock .mn,body:not(.lock) .lk{display:none}body.touch:not(.lock) #st{bottom:
 <fieldset id="fprog"><legend>โปรแกรมช่วงอัตโนมัติ 30 วินาที</legend><div class="prog" id="prog"></div></fieldset>
 <fieldset><legend>คู่แข่ง</legend><div class="seg"><label><input type="radio" name="opp" value="off">ไม่มี</label><label><input type="radio" name="opp" value="easy">ง่าย</label><label><input type="radio" name="opp" value="normal" checked>ปกติ</label><label><input type="radio" name="opp" value="hard">ยาก</label></div></fieldset>
 <label class="chk"><input type="checkbox" id="ally" checked>มีหุ่นเพื่อนร่วมทีม (บอต)</label>
-<label class="chk"><input type="checkbox" id="assist" checked>ปรับความสูงก้ามให้อัตโนมัติ</label>
-<label class="chk"><input type="checkbox" id="lock">ล็อกเป้ายิงให้อัตโนมัติ</label>
+<label class="chk"><input type="checkbox" id="assist" checked>ช่วยเข้าแนวหอกลางตอนเดินหน้าเข้าหา</label>
+<label class="chk"><input type="checkbox" id="lock">ล็อกเป้ายิงให้อัตโนมัติ (กดยิงค้าง หุ่นหมุนข้างขวาเข้าหาเป้าเอง)</label>
 <button type="button" id="mkeys" style="width:100%;margin:10px 0 14px">ตั้งค่าปุ่ม</button><button class="go" id="start">เริ่ม</button>
 <p class="fine">โปรแกรมซ้อมที่ทำขึ้นเอง ไม่ใช่ผลิตภัณฑ์ของ MakeX ขนาดที่คู่มือไม่ได้ระบุ (เช่น ความหนาแผ่น ความเร็วหุ่น) เป็นค่าประมาณ</p></form>
-<section class="sheet" id="help" hidden><h2>ตั้งค่าปุ่ม</h2><p id="kmsg" aria-live="polite"></p><div id="keys"></div><p class="fine">ลากเมาส์เพื่อหมุนกล้อง ใช้ล้อเมาส์เพื่อซูม จอยเกมใช้ปุ่มตายตัว: ก้านซ้ายเดิน ก้านขวาหมุน A จับ/วาง RT ยิง ปุ่มทิศทางปรับมุมและแรง X ลากป้อม B ปล่อยบอล Y สลับเป้า</p><div class="row"><button class="go" id="hclose">เสร็จแล้ว</button><button id="kreset">คืนค่าเริ่มต้น</button></div></section>
+<section class="sheet" id="help" hidden><h2>ตั้งค่าปุ่ม</h2><p id="kmsg" aria-live="polite"></p><div id="keys"></div><p class="fine">ลากเมาส์เพื่อหมุนกล้อง ใช้ล้อเมาส์เพื่อซูม จอยเกมใช้ปุ่มตายตัว: ก้านซ้ายเดิน ก้านขวาหมุน A คีบ/ปล่อย RB พ่นบล็อก LB ค้างเพื่อปัด RT ยิง LT ค้างเพื่อมองข้างขวา X ลากป้อม B ปล่อยบอล Y สลับเป้า</p><div class="row"><button class="go" id="hclose">เสร็จแล้ว</button><button id="kreset">คืนค่าเริ่มต้น</button></div></section>
 <section class="sheet" id="end" hidden><h2 id="et"></h2><div id="eb"></div><div class="row"><button class="go" id="again">แข่งอีกครั้ง</button><button id="tomenu">กลับเมนู</button></div></section>
 <div id="load"><h1>Storm Breaker 3D</h1><p id="lt">กำลังโหลดสนาม…</p></div>
 <script>window.addEventListener('error',e=>{if(document.getElementById('load'))document.getElementById('lt').textContent='โหลดไม่สำเร็จ ลองรีเฟรชหน้าอีกครั้ง ('+(e.message||'เครือข่าย')+')'},true)</script>
