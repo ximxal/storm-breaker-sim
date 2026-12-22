@@ -10,18 +10,25 @@ const KEYS = [['KeyW', 'เดินหน้า'], ['KeyS', 'ถอยหลั
 let bind = {}, wait = null; const defBind = () => Object.fromEntries(KEYS.map(([k]) => [k, k]));
 { bind = defBind(); let o = {}; try { o = JSON.parse(localStorage.getItem('sb3d-keys') || '{}') || {} } catch { } for (const [k] of KEYS) if (typeof o[k] === 'string') bind[k] = o[k]; for (const [k] of KEYS) if (!o[k] && KEYS.some(([j]) => j !== k && bind[j] === k)) bind[k] = ['KeyK', 'KeyL', 'KeyU', 'KeyI', 'KeyO', 'KeyP', 'KeyY', 'BracketLeft', 'BracketRight', 'Semicolon', 'Quote', 'Comma', 'Period', 'Slash', ...'123456789'].map(c => c.length > 1 ? c : 'Digit' + c).find(c => !Object.values(bind).includes(c)) || k;   // คำสั่งใหม่ที่ผู้เล่นเก่ายังไม่มี ถ้าปุ่มตั้งต้นถูกใช้ไปแล้วหาปุ่มว่างให้
   if (new Set(Object.values(bind)).size < KEYS.length) bind = defBind() }
+// คำสั่งที่ต้องกดค้าง ผู้เล่นเลือกเป็น toggle ได้: กดครั้งเดียวเปิด กดอีกครั้งปิด (tog = ที่ตั้งไว้, latch = ที่เปิดค้างอยู่ตอนนี้)
+const HOLD = [['KeyK', 'ดูดบล็อก'], ['KeyH', 'พ่นบล็อก'], ['Space', 'ยิงลูกบอล'], ['KeyJ', 'ปัดของด้วยที่ปัดบน'], ['ShiftLeft', 'เดินช้า เล็งละเอียด'], ['KeyZ', 'กล้องมองข้างขวา']], latch = new Set(); let tog = new Set();
+try { tog = new Set(JSON.parse(localStorage.getItem('sb3d-toggle') || '[]').filter(k => HOLD.some(([h]) => h === k))) } catch { }
+const showLatch = () => document.querySelectorAll('#btns button').forEach(b => { if (tog.has(b.dataset.k)) b.classList.toggle('on', latch.has(b.dataset.k)) }), unlatch = () => { latch.clear(); showLatch() };
+const flip = k => { const on = !latch.has(k); if (on) { latch.add(k); if (k === 'KeyK') latch.delete('KeyH'); if (k === 'KeyH') latch.delete('KeyK') } else latch.delete(k); showLatch(); toast(HOLD.find(([h]) => h === k)[1] + ': ' + (on ? 'เปิด' : 'ปิด')) };   // ดูดกับพ่นเปิดพร้อมกันไม่ได้
+const drawTog = () => { $('togs').innerHTML = HOLD.map(([k, t]) => `<div><span>${t}</span><div class="seg">${[['', 'กดค้าง'], ['1', 'Toggle']].map(([v, n]) => `<label><input type="radio" name="t${k}" value="${v}" ${tog.has(k) === !!v ? 'checked' : ''}>${n}</label>`).join('')}</div></div>`).join('') };
 const act = code => KEYS.find(([k]) => bind[k] === code)?.[0];
 const kn = k => { const c = bind[k]; return { ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', ShiftLeft: 'Shift ซ้าย', ShiftRight: 'Shift ขวา', AltLeft: 'Alt ซ้าย', AltRight: 'Alt ขวา', Backquote: '`', Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/', Backslash: '\\' }[c] || c.replace(/^(Key|Digit)/, '').replace(/^Numpad/, 'Num ') };
 const drawKeys = (msg = 'คลิกปุ่มที่อยากเปลี่ยน แล้วกดปุ่มใหม่บนคีย์บอร์ด') => { $('keys').innerHTML = KEYS.map(([k, t]) => `<button type="button" data-a="${k}" class="${wait === k ? 'w' : ''}"><b>${wait === k ? 'กดปุ่มใหม่…' : esc(kn(k))}</b><span>${t}</span></button>`).join(''); $('kmsg').textContent = msg };
 const saveKeys = () => { try { localStorage.setItem('sb3d-keys', JSON.stringify(bind)) } catch { } };
 $('keys').onclick = e => { const b = e.target.closest('button'); if (!b) return; wait = wait === b.dataset.a ? null : b.dataset.a; drawKeys(wait ? 'กดปุ่มใหม่สำหรับ “' + KEYS.find(([k]) => k === wait)[1] + '” หรือกด Esc เพื่อยกเลิก' : undefined); $('keys').querySelector(`[data-a="${b.dataset.a}"]`).focus() };
-$('kreset').onclick = () => { wait = null; bind = defBind(); saveKeys(); drawKeys('คืนค่าปุ่มเริ่มต้นแล้ว') };
+$('togs').addEventListener('change', e => { const k = e.target.name.slice(1); if (e.target.value) tog.add(k); else tog.delete(k); unlatch(); document.querySelectorAll('#btns button').forEach(b => b.classList.remove('on')); try { localStorage.setItem('sb3d-toggle', JSON.stringify([...tog])) } catch { } });
+$('kreset').onclick = () => { wait = null; bind = defBind(); tog.clear(); unlatch(); drawTog(); try { localStorage.removeItem('sb3d-toggle') } catch { } saveKeys(); drawKeys('คืนค่าปุ่มเริ่มต้นแล้ว') };
 function capture(e) { // รับปุ่มใหม่ ถ้าซ้ำกับคำสั่งอื่นให้สลับกัน
   e.preventDefault(); e.stopImmediatePropagation(); const k = wait, c = e.code; if (e.repeat) return;
   if (c === 'Escape') { wait = null; drawKeys('ยกเลิกแล้ว'); return } if (!c || /^(Control|Meta|OS|F\d)/.test(c)) { drawKeys('ใช้ปุ่มนี้ไม่ได้ ลองปุ่มอื่น'); return }
   const o = act(c); let m = 'บันทึกแล้ว'; if (o && o !== k) { bind[o] = bind[k]; m = `ปุ่มซ้ำ จึงสลับให้ “${KEYS.find(([x]) => x === o)[1]}” ไปใช้ ${kn(o)}` } bind[k] = c; wait = null; saveKeys(); drawKeys(m); $('keys').querySelector(`[data-a="${k}"]`).focus();
 }
-drawKeys();
+drawKeys(); drawTog();
 $('cards').innerHTML = [0, 1, 2, 3, 4, 5, 6].map(i => `<label><input type="radio" name="card" value="${i}" ${i ? '' : 'checked'}>${i || 'สุ่ม'}</label>`).join('');
 $('prog').innerHTML = `<div class="seg">${Object.entries(TASKS).map(([k, v]) => `<label><input type="radio" name="afirst" value="${k}">${v} ก่อน</label>`).join('')}</div>` + [['tblock', 'ปัดบล็อกบนโต๊ะ ครั้งละ', .3, 3, .1], ['tballs', 'ปัดบอลที่หอกลาง นาน', 1, 15, .5]].map(([i, v, a, b, s]) => `<label for="${i}">${v}<input type="range" id="${i}" min="${a}" max="${b}" step="${s}"><output id="${i}o"></output></label>`).join('') + '<p class="fine">หุ่นเพื่อนร่วมทีมทำอีกงานหนึ่งเสมอ แล้วสลับงานกันเมื่องานนั้นว่าง</p>';
 let cfg = { mode: 'match', side: -1, card: 0, opp: 'normal', ally: true, assist: true, lock: false, no: '', team: '', auto: { ...AUTO } };
@@ -48,7 +55,7 @@ function demo() { // ฉากหลังเมนู: บอตเล่นก
 }
 function start() {
   readCfg(); try { localStorage.setItem('sb3d', JSON.stringify(cfg)) } catch { } cfg.tag = tagOf(); $('tno').value = cfg.no && cfg.tag[0].slice(2); try { sound = sound || new (window.AudioContext || window.webkitAudioContext)() } catch { }
-  sim = new Sim(cfg); lockUi(); view.demo = false; view.load(sim); view.snap = 1; setCam('chase'); paused = false; keys.clear(); document.body.classList.add('play');
+  sim = new Sim(cfg); lockUi(); view.demo = false; view.load(sim); view.snap = 1; setCam('chase'); paused = false; keys.clear(); unlatch(); document.body.classList.add('play');
   for (const i of ['menu', 'end', 'help']) $(i).hidden = true; for (const i of ['bar', 'tools', 'st']) $(i).hidden = false; if (innerWidth < 760 || innerHeight < 620) mis(false); document.activeElement.blur(); window.sim = sim; if (!tipped) { tipped = 1; toast(TIP()) }
 }
 const lockUi = () => document.body.classList.toggle('lock', sim.cfg.lock);
@@ -60,16 +67,16 @@ function press(k) {
   if (k === 'KeyB') { const t = Math.sign(r.z) || 1; if (!['manual', 'final', 'practice'].includes(sim.phase)) toast('ปล่อยลูกบอลได้หลังช่วงอัตโนมัติ'); else if (!sim.gate(r.s, t) && !sim.gate(r.s, -t)) toast('ดึงแผงกั้นครบทั้งสองจุดแล้ว') }
   if (k === 'KeyC') { sim.cfg.lock = !sim.cfg.lock; lockUi(); toast('ล็อกเป้ายิง: ' + (sim.cfg.lock ? 'เปิด' : 'ปิด')) } if (k === 'KeyN') sim.skip();
   if (k === 'KeyV') { const a = Object.keys(CAMS); setCam(a[(a.indexOf(view.mode) + 1) % 4]) }
-  if (k === 'Tab') { const o = sim.robots.find(o => o.s === r.s && o !== r); if (o) { r.human = false; r.gen = null; o.human = true; o.gen = sim.phase === 'auto' ? o.gen : null; sim.me = o; toast('ขับหุ่น ' + (o.n + 1)) } else toast('ไม่มีหุ่นเพื่อนร่วมทีม') }
+  if (k === 'Tab') { unlatch(); const o = sim.robots.find(o => o.s === r.s && o !== r); if (o) { r.human = false; r.gen = null; o.human = true; o.gen = sim.phase === 'auto' ? o.gen : null; sim.me = o; toast('ขับหุ่น ' + (o.n + 1)) } else toast('ไม่มีหุ่นเพื่อนร่วมทีม') }
 }
 let padWas = [], turn = 0, aimT = 0;   // aimT: เวลาที่กล้องยังหันมองทางหัวยิง (ข้างขวา)
 function input() {
-  const r = sim.me, K = k => keys.has(k) ? 1 : 0; if (view.demo || sim.phase === 'auto' || !sim.running) return;
+  const r = sim.me, K = k => keys.has(k) || latch.has(k) ? 1 : 0; if (view.demo || sim.phase === 'auto' || !sim.running) return;
   let f = K('KeyW') - K('KeyS') - touch.y, l = K('KeyD') - K('KeyA') + touch.x, w = K('KeyQ') - K('KeyE'), fire = K('Space'), suckK = K('KeyK'), spitK = K('KeyH');
-  turn = w ? Math.min(1, turn + DT / .4) : 0; if (!sim.cfg.lock) w *= .2 + .8 * turn; if (keys.has('ShiftLeft')) w *= .3;   // แตะสั้นหมุนทีละนิดเพื่อเล็ง
+  turn = w ? Math.min(1, turn + DT / .4) : 0; if (!sim.cfg.lock) w *= .2 + .8 * turn; if (K('ShiftLeft')) w *= .3;   // แตะสั้นหมุนทีละนิดเพื่อเล็ง
   let gp = null; try { gp = [...navigator.getGamepads()].find(Boolean) } catch { } if (gp) { const z = i => { const v = gp.axes[i] || 0; if (Math.abs(v) < .12) { padOk[gp.id + i] = 1; return 0 } return padOk[gp.id + i] ? v : 0 }; f -= z(1); l += z(0); w -= z(2);   // แกนที่ค้างตั้งแต่ต่อจอย (ไม่เคยอยู่กลาง) ไม่นับ
-    const B = gp.buttons.map(b => b.pressed);['KeyG', 'KeyB', 'KeyX', 'KeyT'].forEach((k, i) => { if (B[i] && !padWas[i]) press(k) }); if (B[15] && !padWas[15]) press('KeyH'); if (B[15]) spitK = 1; if (B[5]) suckK = 1; if (B[4]) r.sweep = Math.max(r.sweep, r.sweep > 0 ? .15 : .5); if (B[7]) fire = 1; if (B[6]) aimT = .1; padWas = B }
-  const L = Math.max(1, Math.hypot(f, l)), v = 1.25 * (keys.has('ShiftLeft') ? .4 : 1); let a = view.mode === 'chase' ? r.h : Math.atan2(-(view.l.z - view.p.z), view.l.x - view.p.x); if (view.mode === 'top') a = Math.PI / 2;
+    const B = gp.buttons.map(b => b.pressed);['KeyG', 'KeyB', 'KeyX', 'KeyT'].forEach((k, i) => { if (B[i] && !padWas[i]) press(k) }); if (B[15] && !padWas[15]) press('KeyH'); const G = (i, k) => { if (!tog.has(k)) return B[i]; if (B[i] && !padWas[i]) flip(k); return false }; if (G(15, 'KeyH')) spitK = 1; if (G(5, 'KeyK')) suckK = 1; if (G(4, 'KeyJ')) r.sweep = Math.max(r.sweep, r.sweep > 0 ? .15 : .5); if (G(7, 'Space')) fire = 1; if (G(6, 'KeyZ')) aimT = .1; padWas = B }
+  const L = Math.max(1, Math.hypot(f, l)), v = 1.25 * (K('ShiftLeft') ? .4 : 1); let a = view.mode === 'chase' ? r.h : Math.atan2(-(view.l.z - view.p.z), view.l.x - view.p.x); if (view.mode === 'top') a = Math.PI / 2;
   const c = Math.cos(a), n = Math.sin(a); f = f / L * v; l = l / L * v; sim.drive(r, f * c + l * n, -f * n + l * c, w * 3.4);
   // เดินหน้าเข้าหอกลางโดยเยื้องเล็กน้อย: เลื่อนข้างเข้าแนวให้ที่ปัดกับก้ามข้างซ้ายสอดระหว่างเสา (เฉพาะตอนผู้เล่นไม่ได้สั่งสไลด์เอง)
   if (sim.cfg.assist && !r.held && f > .2 && Math.abs(l) < .05 && !w && view.mode === 'chase') { const x = r.b.position.x, g = Math.cos(r.h) > 0 ? 1 : -1, e = r.b.position.z * g, d = e > .085 ? e - .085 : e < .012 ? e - .012 : 0; if (d && Math.abs(d) < .25 && Math.abs(x) < .9 && Math.cos(r.h) * -Math.sign(x) > .97) r.cmd.vz -= g * Math.sign(d) * Math.min(.6, (Math.abs(d) + .01) * 6) }
@@ -77,7 +84,7 @@ function input() {
   const jog = K('KeyR') - K('KeyF'); if (!jog) r.jogOff = 0; else if (jog < 0 && r.held && !r.jogOff && sim.plugIn(r)) r.jogOff = 1;   // ถือกรวยอยู่ตรงหัวเสา: ลดก้าม = เสียบลงเสา
   if (jog && !r.jogOff) { r.manualLift = 2; r.jog = 1; r.want = jog > 0 ? r.max : .07 } else if (r.jog) { r.jog = 0; r.want = r.lift }
   // ดูดและพ่นบล็อกทำงานเฉพาะตอนกดค้าง ปล่อยแล้วหยุดทันที
-  r.suck = !!suckK && !spitK; if (spitK) { if (r.push <= 0 && r.bay.length) sim.eject(r) } else if (r.push > 0 && r.out) sim.halt(r);
+  r.suck = !!suckK && !spitK; if (spitK) { if (r.push <= 0 && r.bay.length) sim.eject(r) } else if (r.push > 0 && r.out) sim.halt(r); if (latch.has('KeyH') && !r.bay.length && r.push <= 0) { latch.delete('KeyH'); showLatch() }   // พ่นหมดแล้ว toggle ปิดเอง
   if (K('KeyZ')) aimT = .1; if (fire && r.ammo) aimT = 1; if (fire) sim.shoot(r); if (K('KeyJ')) r.sweep = Math.max(r.sweep, r.sweep > 0 ? .15 : .5);
 }
 // ชุดยิงมุมตายตัว 50°: บอกว่าต้องขยับเข้า/ออกเท่าไรจึงได้ระยะเป้า (ล็อกเป้า = ป้อมหรือ X ที่เลือก, ไม่ล็อก = ป้อมคู่แข่ง)
@@ -111,18 +118,18 @@ $('bcam').onclick = () => press('KeyV'); $('brec').onclick = camHome; $('bhelp')
 // กันปุ่มค้าง: บางครั้งเบราว์เซอร์ไม่ส่งสัญญาณปล่อยปุ่มมา (สลับภาษา สลับหน้าต่าง) หุ่นจะเดินเองไม่หยุด
 // ปุ่มทิศตรงข้ามที่กดทีหลังชนะและปลดปุ่มเดิม ส่วนปุ่มที่เคยส่งสัญญาณกดซ้ำแล้วเงียบไปถือว่าปล่อยแล้ว
 const OPP = { KeyW: 'KeyS', KeyS: 'KeyW', KeyA: 'KeyD', KeyD: 'KeyA', KeyQ: 'KeyE', KeyE: 'KeyQ', ArrowLeft: 'ArrowRight', ArrowRight: 'ArrowLeft', ArrowUp: 'ArrowDown', ArrowDown: 'ArrowUp' }; let lastKey = null;
-function letGo() { keys.clear(); lastKey = null; touch.x = touch.y = 0; const i = $('pad').firstChild; if (i && i.style) i.style.transform = '' }
+function letGo() { keys.clear(); unlatch(); lastKey = null; touch.x = touch.y = 0; const i = $('pad').firstChild; if (i && i.style) i.style.transform = '' }
 setInterval(() => { if (lastKey && lastKey.n > 2 && performance.now() - lastKey.t > 700) { keys.delete(lastKey.k); lastKey = null } }, 100);
 addEventListener('keydown', e => {
   if (wait) return capture(e); if (e.code === 'Escape' && !$('help').hidden) { $('hclose').click(); return } if (e.metaKey || e.ctrlKey || e.altKey) letGo(); if (view.demo || e.metaKey || e.ctrlKey) return;
-  const k = act(e.code); if (!k || !$('end').hidden || !$('help').hidden) return; e.preventDefault(); wake(); document.body.classList.remove('touch'); const t = keyT = performance.now(); lastKey = { k, t, n: e.repeat && lastKey && lastKey.k === k ? lastKey.n + 1 : 0 }; keys.add(k); keys.delete(OPP[k]); if (!e.repeat && !paused) press(k)
+  const k = act(e.code); if (!k || !$('end').hidden || !$('help').hidden) return; e.preventDefault(); wake(); document.body.classList.remove('touch'); const t = keyT = performance.now(); lastKey = { k, t, n: e.repeat && lastKey && lastKey.k === k ? lastKey.n + 1 : 0 }; if (tog.has(k)) { if (!e.repeat && !paused) flip(k) } else keys.add(k); keys.delete(OPP[k]); if (!e.repeat && !paused) press(k)
 }); addEventListener('keyup', e => { lastKey = null; const k = act(e.code); if (k) keys.delete(k); if (/^(Alt|Meta|Control)/.test(e.code)) letGo() });
 for (const n of ['blur', 'pagehide']) addEventListener(n, letGo); addEventListener('contextmenu', e => { if (e.target.closest && e.target.closest('#c,#pad,#btns')) e.preventDefault(); else letGo() }); document.addEventListener('visibilitychange', letGo);
 if (matchMedia('(pointer:coarse)').matches) document.body.classList.add('touch');
 // iPad ต่อคีย์บอร์ดได้: ปุ่มบนจอหลบเมื่อใช้คีย์บอร์ด และกลับมาเมื่อแตะจอโดยไม่ได้กดคีย์บอร์ดอยู่
 addEventListener('pointerdown', e => { wake(); if (e.pointerType === 'touch' && performance.now() - keyT > 4000) document.body.classList.add('touch') }, true);
 $('tools').addEventListener('click', e => { if (e.detail) document.activeElement.blur() });   // คลิกแล้วไม่ค้างโฟกัส กด Space ยิงต่อได้เลย
-document.querySelectorAll('#btns button').forEach(b => { b.onpointerdown = e => { e.preventDefault(); b.classList.add('on'); keys.add(b.dataset.k); if (!paused) press(b.dataset.k) }; b.onpointerup = b.onpointercancel = b.onpointerleave = () => { b.classList.remove('on'); keys.delete(b.dataset.k) } });
+document.querySelectorAll('#btns button').forEach(b => { b.onpointerdown = e => { e.preventDefault(); const k = b.dataset.k; if (tog.has(k)) { if (!paused) flip(k) } else { b.classList.add('on'); keys.add(k) } if (!paused) press(k) }; b.onpointerup = b.onpointercancel = b.onpointerleave = () => { if (tog.has(b.dataset.k)) return; b.classList.remove('on'); keys.delete(b.dataset.k) } });
 { const p = $('pad'), i = p.firstChild; const mv = e => { const q = p.getBoundingClientRect(), x = (e.clientX - q.left) / 66 - 1, y = (e.clientY - q.top) / 66 - 1, l = Math.max(1, Math.hypot(x, y)); touch.x = x / l; touch.y = y / l; i.style.transform = `translate(${touch.x * 41}px,${touch.y * 41}px)` }; p.onpointerdown = e => { p.setPointerCapture(e.pointerId); mv(e) }; p.onpointermove = e => { if (p.hasPointerCapture(e.pointerId)) mv(e) }; p.onpointerup = p.onpointercancel = p.onlostpointercapture = () => { touch.x = touch.y = 0; i.style.transform = '' } }
 // กล้อง: ลากเมาส์หรือนิ้วเดียว = หัน, กาง/หุบสองนิ้ว = ซูม, แตะหรือคลิกสองครั้ง = กลับที่เดิม
 const c = $('c'), pts = new Map(); let tapT = 0, moved = 0, pinch = 0; c.onpointerdown = e => { if (!pts.size) moved = 0; pts.set(e.pointerId, [e.clientX, e.clientY]); pinch = 0; c.setPointerCapture(e.pointerId) };

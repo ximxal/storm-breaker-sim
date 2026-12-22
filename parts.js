@@ -151,12 +151,11 @@ export function shooter(M, [wy, wz]) {
   // แผ่นยึดผนัง: กว้างเต็มกล่อง เจาะช่องให้ลูกบอลออกจากตะกร้า ขันนอตเข้ากับแผ่นข้างหุ่น
   { const F = .0580, Y0 = .3400, Y1 = .5230, c = .010, s = new T.Shape(); [[-F + c, Y0], [F - c, Y0], [F, Y0 + c], [F, Y1 - c], [F - c, Y1], [-F + c, Y1], [-F, Y1 - c], [-F, Y0 + c]].forEach((p, k) => s[k ? 'lineTo' : 'moveTo'](...p)); s.closePath(); const h = new T.Path([[-.035, .3585], [-.035, .4740], [.035, .4740], [.035, .3585]].map(p => new T.Vector2(...p))); h.closePath(); s.holes.push(h); add(slab(s, .0035, 1, .0004).translate(0, 0, .1098), M.print);
     for (const e of [-1, 1]) { for (const y of [.352, .378, .404, .510]) add(rodZ(.0030, .1114, .1134, e * .0510, y, 6), M.silver); const t = new T.Shape(); t.moveTo(.1112, .4860); t.lineTo(.1300, .4860); t.lineTo(.1112, .5080); t.closePath(); add(slab(t, .0050, 1).rotateY(-PI / 2).translate(e * .0390, 0, 0), M.print) } }
-  // คานบนหลังล้อ คานล่าง และพื้นกล่อง
-  for (const [y0, y1, z0, z1] of [[.4790, .4860, .1085, .1330], [.352, .3565, .1085, .1540]]) add(new T.BoxGeometry(2 * W + .002, y1 - y0, z1 - z0).translate(0, (y0 + y1) / 2, (z0 + z1) / 2), M.print);
-  // รางโค้งใต้ลูกบอล ยึดตายกับแผ่นข้าง ไม่มีแผ่นปรับองศาด้านหน้า
-  { const s = new T.Shape(), N = 14, A = .33, p = (r, a) => [-(wz + Math.sin(a) * r), wy - Math.cos(a) * r]; s.moveTo(-.1085, wy - .0835); for (let i = 0; i <= N; i++) s.lineTo(...p(.0835, A * i / N)); for (let i = N; i >= 0; i--) s.lineTo(...p(.0865, A * i / N)); s.lineTo(-.1085, wy - .0865); s.closePath(); add(new T.ExtrudeGeometry(s, { depth: 2 * W, bevelEnabled: false }).translate(0, 0, -W).rotateY(PI / 2), M.print) }
-  // มอเตอร์สายพานป้อน เห็นที่ก้นกล่องเหมือนในคลิป
-  add(rodX(.0105, -.034, -.006, .3700, .1500, 18), M.dark); add(rodX(.0085, -.006, -.002, .3700, .1500, 18), M.silver); return g;
+  // คานบนหลังล้อ
+  for (const [y0, y1, z0, z1] of [[.4790, .4860, .1085, .1330]]) add(new T.BoxGeometry(2 * W + .002, y1 - y0, z1 - z0).translate(0, (y0 + y1) / 2, (z0 + z1) / 2), M.print);
+  // ใต้ล้อมีแผ่นโค้งแผ่นเดียว ร่วมศูนย์กับล้อเหวี่ยง จากผนังหุ่นถึงขอบหน้า ยึดตายกับแผ่นข้าง
+  { const s = new T.Shape(), N = 40, A0 = -.275, A = .725, p = (r, a) => [-(wz + Math.sin(a) * r), wy - Math.cos(a) * r]; for (let i = 0; i <= N; i++) s[i ? 'lineTo' : 'moveTo'](...p(.0835, A0 + (A - A0) * i / N)); for (let i = N; i >= 0; i--) s.lineTo(...p(.0862, A0 + (A - A0) * i / N)); s.closePath(); add(new T.ExtrudeGeometry(s, { depth: 2 * W, bevelEnabled: false }).translate(0, 0, -W).rotateY(PI / 2), M.print) }
+  return g;
 }
 // พูลเลย์ชุดยิงที่หมุนตามล้อเหวี่ยง: ตัวเล็กบนแกนมอเตอร์ ตัวใหญ่บนเพลาล้อ (วางรอบแกน x ที่จุดกำเนิด)
 export const gunPulley = (M, R, n) => { const g = new T.Group(); for (const e of [-1, 1]) for (const q of timingPulley(R, .0076, n)) g.add(mesh(q.translate(e * .0507, 0, 0), M.pulley)); return g };
