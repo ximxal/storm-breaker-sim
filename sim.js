@@ -15,11 +15,11 @@ export const TASKS = { bonus: 'ปัดบล็อกฝั่งตัวเ�
 // ช่วง z ที่หุ่นหันหน้าเข้าโต๊ะกลางแล้วชิดได้สุด (g = +1 หันไป +x): ด้านในติดเสาหอกลาง ด้านนอกติดขาปลายโต๊ะ
 export const TABZ = (z, g) => g * (z * g < 0 ? clamp(z * g, -.99, -.505) : clamp(z * g, .60, 1.06));
 const STIFF = 11;   // ความหนืดล้อตะกร้าตอนไม่มีใครลาก (ต่อวินาที)
-export const QUICK = 1.5, TOW = .85, RUSH = 1.05;   // ความเร็วสูงสุดตอนลากป้อม (ม./วิ)
+export const SPEED = { run: 1.25, tow: .85, turn: 3.4, acc: 8 };   // ความเร็วสูงสุดของหุ่นทุกตัวในสนาม ผู้เล่น เพื่อน และคู่แข่งทุกระดับใช้ชุดเดียวกัน (ม./วิ, เรเดียน/วิ, ม./วิ²)
 // คู่แข่งสองระดับบน: run = วิ่ง, tow = ลากป้อม (ม./วิ), acc = อัตราเร่ง, err = ความคลาดของลูกยิง, lead = ยิงดักป้อมที่กำลังเลื่อน, plan = เล่นตามแผนแบ่งหน้าที่ตัวยิง/ตัวลาก, x = เริ่มแย่งป้าย X คืนตอนเหลือกี่วินาที — โหมดยากมากเร็วกว่านี้ตั้งแต่ช่วงอัตโนมัติ
 export const LATE = 24;   // โหมดยากมาก: ตัวลากป้อมเก็บลูกไว้ยิงรวดเดียวตอนเหลือกี่วินาที
 const WHEELS = [-.155, .120].flatMap(f => [-.1895, .1895].flatMap(l => [[f, l], [f - .04, l - .015], [f - .04, l + .015], [f + .04, l - .015], [f + .04, l + .015]]));   // กลางล้อและมุมทั้งสี่ของล้อมองจากด้านบน
-export const FOE = { hard: { run: QUICK, tow: RUSH, acc: 8, err: .006 }, max: { run: 1.9, tow: 1.3, acc: 12, err: .002, lead: true, plan: true, x: 24 } };
+export const FOE = { hard: { err: .006 }, max: { err: .002, lead: true, plan: true, x: 24 } };
 export const UP = .40, CLEAR = .19, DROP = .018, GF = .152, REACH = .29, BF = -.058, BAY = 4, BY = .141 - DROP, SIDE = .392, PARK = .28;   // PARK = ความสูงที่จอดก้ามเหนือช่องดูดบล็อก
 // ช่องดูดบล็อกมองจากบน (พิกัดหุ่น หน้า, ขวา): star/nip = ล้อยางปากช่องกับล้อใน [หน้า, ขวา, รัศมี, ทิศผิว], belt = ผิวสายพานเขียว [หน้า, ต้น, ปลาย, ด้านที่หันเข้าช่อง]
 // lip = หลังขาก้ามตัวหลังกับมอเตอร์ตอนกางสุด [ผิวหลัง, นอก, ใน] ขวางหน้าบล็อกเฉพาะตอนก้ามอยู่ต่ำ, edge = ขอบแผ่นพื้นท้องหุ่น [ขอบซ้าย, สูง, ขอบขวา] ไม่มีแผ่นลาด, Y = ความสูงของล้อปากช่อง/สายพานล่าง, สายพานบน, ล้อยางบน, U = ความเร็วผิวล้อ/สายพาน
@@ -1018,12 +1018,12 @@ export class Sim {
     if (r.rel && r.rel.a.by === r) { const k = r.rel.a.k, [x, z] = this.gp(r, REACH), dx = k.x - x, dz = k.z - z, d = hyp(dx, dz) || 1, v = Math.min(.4, d * 8) / d; r.cmd.vx = dx * v; r.cmd.vz = dz * v; r.cmd.w = 0 }   // กรวยสวมเสาอยู่ในก้าม: หุ่นยืนตรงเสาจนกว่าจะปล่อย
     if (r.push > 0) { r.cmd.vx *= .15; r.cmd.vz *= .15; r.cmd.w *= .15 }   // กำลังหนีบ/วาง: เคลื่อนช้า และถอยเองถ้าชิดเกิน
     r.auto = !r.human || this.phase === 'auto'; r.lock = !r.human || this.cfg.lock;   // auto: เสายก, lock: ล็อกเป้ายิง
-    const cap = r.tow ? (r.fast ? r.lv.tow : TOW) : r.fast ? r.lv.run : r.quick ? QUICK : 1.25, L = hyp(r.cmd.vx, r.cmd.vz) || 1, k = Math.min(1, cap / L); let tx = r.cmd.vx * k, tz = r.cmd.vz * k, tw = clamp(this.steer(r, live), -3.5, 3.5);
+    const cap = r.tow ? SPEED.tow : SPEED.run, L = hyp(r.cmd.vx, r.cmd.vz) || 1, k = Math.min(1, cap / L); let tx = r.cmd.vx * k, tz = r.cmd.vz * k, tw = clamp(this.steer(r, live), -SPEED.turn, SPEED.turn);
     if (r.tow) { const f = this.fort[r.s], [x, z] = this.pt(r, ...r.tow.l), dx = x - f.x, dz = z - f.z, ox = x - r.x, oz = z - r.z; tx -= dx * 16; tz -= dz * 16; tw = tw * .5 - (oz * dx - ox * dz) / (ox * ox + oz * oz) * 8 - wrap(r.h + r.tow.dh - f.yaw) * 8 }   // จับป้อมอยู่ = ก้อนเดียวกัน: ป้อมติดอะไร หุ่นก็ติดด้วย ไม่ไถลจมเข้าหาป้อม
     r.tv = [tx, tz]; if (r.al) { tw += r.al; if (Math.abs(r.al) > .02) r.hold = r.h }
-    const dvx = tx - b.velocity.x, dvz = tz - b.velocity.z, dl = hyp(dvx, dvz) || 1, m = Math.min(1, (r.fast ? r.lv.acc : 8) * DT / dl);
+    const dvx = tx - b.velocity.x, dvz = tz - b.velocity.z, dl = hyp(dvx, dvz) || 1, m = Math.min(1, SPEED.acc * DT / dl);
     b.velocity.x += dvx * m; b.velocity.z += dvz * m; b.angularVelocity.y += clamp(tw - b.angularVelocity.y, -.3, .3);
-    b.pair = r.tow ? this.fort[r.s].b : null;
+    b.pair = r.tow ? this.fort[r.s].b : null; if (r.tow) for (const o of [b, b.pair]) { const v = o.velocity, k = SPEED.tow / (hyp(v.x, v.z) || 1); if (k < 1) { v.x *= k; v.z *= k } }   // แรงดีดตอนจับป้อมต้องไม่ทำให้ลากเร็วเกินเพดาน
     // เสายก: เลือกความสูงให้เองตามสิ่งที่อยู่ตรงหน้า
     const man = r.human && this.phase !== 'auto'; r.near = live && !man ? this.find(r) : null; r.manualLift -= DT; r.let -= DT;
     if (live && r.auto && r.manualLift <= 0) { const c = r.near || (r.lowTo === ARM.shelf ? null : this.find(r, true)); r.want = r.hi > this.t && r.held ? r.max : r.tall > this.t && !r.held ? Math.max(PARK, r.park) : c && c.do !== 'sweep' && c.do !== 'eject' ? c.y : r.held ? Math.max(.2, r.held.hh + .03) : r.park }
@@ -1133,7 +1133,7 @@ export class Sim {
       const gap = r.quick ? d + .25 * Math.abs(e) : d; if (gap < bd - .04) { bd = gap; bt = t } else if (r.quick ? t - bt > 1.2 : d > .4 && t - bt > 2.6) { if (r.fast && r.lv.plan && !r.tow && d < .25 && Math.abs(e) > .3) yield* this.unwedge(r); return false }   // ไม่คืบหน้า ไปทำงานอื่น
       if (this.crowd(r, x, z)) { if ((bl += DT) > .6) return false } else bl = 0;   // ผู้เล่นยืนขวางปลายทาง ไปทำงานอื่นก่อน
       if ((pt -= DT) <= 0) { P = d > .3 ? this.path(r, x, z) : null; pt = .35 } let tx = x, tz = z; if (P && P.length > 4) [tx, tz] = P[3];
-      const L = hyp(tx - r.x, tz - r.z) || 1, v = Math.min(r.drag ? .75 : r.fast && !r.held ? r.lv.run : r.quick ? QUICK : 1.2, d * (r.quick ? 6 : r.fast ? 5 : 4) + .04) * r.k; st = v > .3 && hyp(r.b.velocity.x, r.b.velocity.z) < .06 ? st + DT : 0; if (st > .45) { tn = 1.1; st = 0 }   // ของในก้ามค้ำสิ่งกีดขวาง: หันข้างซ้ายออกแล้วค่อยไปต่อ
+      const L = hyp(tx - r.x, tz - r.z) || 1, v = Math.min(r.drag ? .75 : (r.fast && !r.held) || r.quick ? SPEED.run : 1.2, d * (r.quick ? 6 : r.fast ? 5 : 4) + .04) * r.k; st = v > .3 && hyp(r.b.velocity.x, r.b.velocity.z) < .06 ? st + DT : 0; if (st > .45) { tn = 1.1; st = 0 }   // ของในก้ามค้ำสิ่งกีดขวาง: หันข้างซ้ายออกแล้วค่อยไปต่อ
       if (r.fast && r.gun && d > .22 && tn <= 0) this.snap(r);
       if ((tn -= DT) > .45 && !r.held) { const q = r.n ? 1 : -1; P = null; pt = 0; this.drive(r, (-(tx - r.x) + q * (tz - r.z) * .6) / L * .4, (-(tz - r.z) - q * (tx - r.x) * .6) / L * .4, 0) } else if (tn > 0 && r.held) { const g = wrap(Math.atan2(tx - r.x, tz - r.z) - r.h); this.drive(r, tn > .75 ? -(tx - r.x) / L * .3 : (tx - r.x) / L * v, tn > .75 ? -(tz - r.z) / L * .3 : (tz - r.z) / L * v, clamp(g * 5, -3, 3)) } else { this.drive(r, (tx - r.x) / L * v, (tz - r.z) / L * v, 0); this.roomy(r, e); const w = this.turn(r, e); r.cmd.w = r.drag ? clamp(w, -1.4, 1.4) : w; if (!r.tow && d > .06) this.shy(r) } yield;
     } return false;
@@ -1231,7 +1231,7 @@ export class Sim {
     for (let t = 0, still = 0; t < max; t += DT) { const d = hyp(x - r.x, z - r.z), e = wrap(h - r.h); if (d < .012 && Math.abs(e) < .04) return; if (t > .3 && hyp(r.b.velocity.x, r.b.velocity.z) < .02 && Math.abs(r.b.angularVelocity.y) < .05) { if ((still += DT) > .3) return } else still = 0; const u = Math.min(v, d * 6 + .02) / (d || 1), w = r.drag ? 1.8 : 3; this.drive(r, (x - r.x) * u, (z - r.z) * u, clamp(e * 6, -w, w)); yield }
   }
   *autoRun(r) {
-    const P = r.prog = this.program(r), run = (r.fast ? r.lv.run : 1.2) * r.k; r.intake = false;
+    const P = r.prog = this.program(r), run = (r.fast ? SPEED.run : 1.2) * r.k; r.intake = false;
     for (r.pc = 0; r.pc < P.length; r.pc++) {
       const [op, x, z, h, a, b] = P[r.pc].q; r.quick = r.fast;
       if (op === 'go') yield* this.leg(r, x, z, h, r.drag ? .75 : run);
@@ -1310,7 +1310,7 @@ export class Sim {
     } return false;
   }
   *tDodge(r) {
-    const tv = r.fast ? r.lv.tow : TOW, s = r.s, f = this.fort[s], plan = r.fast && r.lv.plan, stop = () => this.phase === 'manual' ? this.left < (plan ? r.ammo ? 15 : 9 : 14) : this.left < 1, ammo = () => plan && this.left > LATE ? 0 : r.ammo; if (stop()) return false; r.aim = 'fort'; if (!(yield* this.grabFort(r))) { r.tow = null; this.duty[r.s].calm = this.t + 1.5; return false }
+    const tv = SPEED.tow, s = r.s, f = this.fort[s], plan = r.fast && r.lv.plan, stop = () => this.phase === 'manual' ? this.left < (plan ? r.ammo ? 15 : 9 : 14) : this.left < 1, ammo = () => plan && this.left > LATE ? 0 : r.ammo; if (stop()) return false; r.aim = 'fort'; if (!(yield* this.grabFort(r))) { r.tow = null; this.duty[r.s].calm = this.t + 1.5; return false }
     let wx = f.x, wz = f.z, roll = 0, dry = 0, last = -1, stuck = 0, hb = r.h; const mate = this.robots.find(o => o !== r && o.s === s);
     // หมุนหุ่นรอบป้อมให้ไปอยู่ข้างเดียวกับช่องเริ่มต้นของตัวเอง ข้างขวาของหุ่นจะหันเข้าหาป้อมฝั่งเราพอดี
     const H0 = plan ? -s * PI / 2 : r.t < 0 ? -PI / 2 : PI / 2, X0 = .74, X1 = 1.42, out = r.t, zs = () => { const o = (r.z - f.z) * out; return [o > .25 ? .66 : .82, .38] };
@@ -1380,7 +1380,7 @@ export class Sim {
   /* ---------- โหมดยากมาก: แบ่งหน้าที่ตายตัว ตัวที่ดูดบอลตอน auto เป็นตัวยิง อีกตัวลากป้อมหลบ ---------- */
   *planManual(r) {
     const gun = this.baller(r.s) === r, job = gun ? this.planGun(r) : this.planTow(r); if (r.held) yield* this.drop(r);
-    while (this.left > (gun ? 6 : 7.5) + 1.2 * this.homeBy(r).c) { if (job.next().done) break; yield }   // ออกเร็วหรือช้าตามทางกลับ
+    while (this.left > (gun ? 6 : 7.5) + 1.7 * this.homeBy(r).c) { if (job.next().done) break; yield }   // ออกเร็วหรือช้าตามทางกลับ
     for (const j of this.items) if (j.res === r) j.res = null; const tow = r.tow; r.tow = r.drag = null; r.hi = r.pull = 0; r.gun = false; r.aim = 'fort'; if (tow) { yield; yield* this.back(r, .2) } if (r.held) yield* this.drop(r); yield* this.tHome(r);
   }
   // เขตเริ่มต้นที่ไปถึงง่ายที่สุด: เอาเขตที่อยู่ฝั่งเดียวกันของป้อมก่อน จะได้ไม่ต้องมุดซอก ถ้าเพื่อนอยู่เขตนั้นแล้วจอดชิดด้านใน ให้ล้อข้างเดียวอยู่ในเขตก็พอ

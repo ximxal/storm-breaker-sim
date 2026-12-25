@@ -1,5 +1,5 @@
 // หน้าจอ ปุ่มบังคับ และวงรอบเกม
-import { Sim, TABZ, DT, TASKS, AUTO, PHASES, LOW } from './sim.js';
+import { Sim, TABZ, DT, TASKS, AUTO, PHASES, LOW, SPEED } from './sim.js';
 import { View } from './view.js';
 import { CARDS, D } from './field.js';
 import { VERSION, LOG } from './version.js';
@@ -99,8 +99,8 @@ function input() {
   turn = w ? Math.min(1, turn + DT / .4) : 0; if (!sim.cfg.lock) w *= .2 + .8 * turn; if (K('ShiftLeft')) w *= .3;   // แตะสั้นหมุนทีละนิดเพื่อเล็ง
   let gp = null; try { gp = [...navigator.getGamepads()].find(Boolean) } catch { } if (gp) { const z = i => { const v = gp.axes[i] || 0; if (Math.abs(v) < .12) { padOk[gp.id + i] = 1; return 0 } return padOk[gp.id + i] ? v : 0 }; f -= z(1); l += z(0); w -= z(2);   // แกนที่ค้างตั้งแต่ต่อจอย (ไม่เคยอยู่กลาง) ไม่นับ
     const B = gp.buttons.map(b => b.pressed);['KeyG', 'KeyB', 'KeyX', 'KeyT'].forEach((k, i) => { if (B[i] && !padWas[i]) press(k) }); if (B[15] && !padWas[15]) press('KeyH'); const G = (i, k) => { if (!tog.has(k)) return B[i]; if (B[i] && !padWas[i]) flip(k); return false }; if (G(15, 'KeyH')) spitK = 1; if (G(5, 'KeyK')) suckK = 1; if (G(4, 'KeyJ')) r.sweep = Math.max(r.sweep, r.sweep > 0 ? .15 : .5); if (G(7, 'Space')) fire = 1; if (G(6, 'KeyZ')) aimT = .1; padWas = B }
-  const L = Math.max(1, Math.hypot(f, l)), v = 1.25 * (K('ShiftLeft') ? (r.held ? .16 : .4) : 1); let a = view.mode === 'chase' ? r.h : Math.atan2(-(view.l.z - view.p.z), view.l.x - view.p.x); if (view.mode === 'top') a = Math.PI / 2;
-  const c = Math.cos(a), n = Math.sin(a); f = f / L * v; l = l / L * v; sim.drive(r, f * c + l * n, -f * n + l * c, w * 3.4);
+  const L = Math.max(1, Math.hypot(f, l)), v = SPEED.run * (K('ShiftLeft') ? (r.held ? .16 : .4) : 1); let a = view.mode === 'chase' ? r.h : Math.atan2(-(view.l.z - view.p.z), view.l.x - view.p.x); if (view.mode === 'top') a = Math.PI / 2;
+  const c = Math.cos(a), n = Math.sin(a); f = f / L * v; l = l / L * v; sim.drive(r, f * c + l * n, -f * n + l * c, w * SPEED.turn);
   // เดินหน้าเข้าหอกลางโดยเยื้องเล็กน้อย: เลื่อนข้างเข้าแนวให้ที่ปัดกับก้ามข้างซ้ายสอดระหว่างเสา (เฉพาะตอนผู้เล่นไม่ได้สั่งสไลด์เอง)
   if (sim.cfg.assist && !r.held && f > .2 && Math.abs(l) < .05 && !w && view.mode === 'chase') { const x = r.b.position.x, g = Math.cos(r.h) > 0 ? 1 : -1, e = r.b.position.z * g, d = e > .085 ? e - .085 : e < .012 ? e - .012 : 0; if (d && Math.abs(d) < .25 && Math.abs(x) < .9 && Math.cos(r.h) * -Math.sign(x) > .97) r.cmd.vz -= g * Math.sign(d) * Math.min(.6, (Math.abs(d) + .01) * 6) }
   // ลิฟต์: กดค้าง = มอเตอร์เดินทันทีด้วยความเร็วคงที่ ปล่อย = หยุดตรงนั้นเลย ไม่ไหลต่อ
