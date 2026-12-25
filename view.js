@@ -339,10 +339,12 @@ export class View {
       const r = R.r; R.g.position.set(r.b.position.x, 0, r.b.position.z); R.g.rotation.y = r.h; const v = r.b.velocity, c = Math.cos(r.h), q = Math.sin(r.h), vf = v.x * c - v.z * q, vl = v.x * q + v.z * c, w = r.b.angularVelocity.y;
       R.wheels.forEach((o, i) => { const d = i % 2 ? 1 : -1, e = i < 2 ? -1 : 1; o.rotation.z -= (vf + d * e * vl * .9 + d * w * .2) * dt / .040 }); const cy = r.lift; R.cy = cy; if (Math.abs(cy - R.cy) < .012) R.cy = cy; R.car.position.y = R.cy; R.low.rotation.z = r.la - PI / 2; R.up.position.y = r.ua; R.upS.scale.set(r.flex, r.flex, 1);
       const wide = r.rel ? (r.gw || .06) + .006 : .077, to = wide + ((r.gw || .06) - wide) * r.close, op = R.op + Math.max(-dt * .16, Math.min(dt * .16, to - R.op)), tw = (R.op - op) / K.LEAD * 2 * PI; R.op = op; R.scr.rotation.x += tw; R.mot.rotation.x += tw; R.fing.forEach((f, i) => f.position.x = i ? GF + op - .229 : GF - op - .199); R.gate.rotation.z = -PI / 2 * r.gate;
-      if (r.conv) { const d = r.conv * dt * (r.push > 0 ? r.vb || 0 : MOUTH.U); for (const o of R.shafts) o.rotation.y += o.userData.d * d / .0188 }
-      if (r.conv && !r.held) R.jawW.rotation.y += r.conv * dt * (r.push > 0 ? r.vb || 0 : MOUTH.U) / .0225;   // ล้อที่ก้ามหมุนช่วยดึงบล็อกเข้า พร้อมล้อปากช่อง
-      R.nip.forEach((o, i) => { if (r.conv) o.rotation.y += (i ? 1 : -1) * r.conv * dt * (r.push > 0 ? r.vb || 0 : MOUTH.U) / (i ? .0255 : MOUTH.star[2]) });
-      if (r.intake || r.drag || r.sweep > 0) { for (const o of [R.lowS, ...R.swp]) o.rotation.z -= dt * (r.rev ? -15 : 15); R.upS.rotation.z -= dt * (r.sweep > 0 ? 24 : 15) } if (r.feed || r.load.some(o => o.at === 'lift')) for (const o of [...R.stars, R.drum, ...R.pair, ...R.link]) o.rotation.z -= dt * 20; if (r.belt) for (const o of R.cross) o.rotation.x += dt * 26; if (r.ammo || r.spin > 0) R.fly.rotation.x -= dt * 40;
+      // ล้อมีซี่ที่หมุนเกินครึ่งช่องซี่ต่อภาพ ตาจะเห็นหมุนกลับทางหรือหยุดนิ่ง: หมุนได้ไม่เกิน 0.3 ช่องต่อภาพ ทิศจึงถูกเสมอไม่ว่าภาพจะลื่นแค่ไหน (n = จำนวนซี่)
+      const turn = (o, ax, d, n) => { const m = .6 * PI / n; o.rotation[ax] += Math.max(-m, Math.min(m, d)) }, suck = r.conv * dt * (r.push > 0 ? r.vb || 0 : MOUTH.U);
+      if (r.conv) for (const o of R.shafts) turn(o, 'y', o.userData.d * suck / .0188, 6);
+      if (r.conv && !r.held) turn(R.jawW, 'y', suck / .0225, 10);   // ล้อที่ก้ามหมุนช่วยดึงบล็อกเข้า พร้อมล้อปากช่อง
+      if (r.conv) R.nip.forEach((o, i) => turn(o, 'y', (i ? 1 : -1) * suck / (i ? .0255 : MOUTH.star[2]), 8));
+      if (r.intake || r.drag || r.sweep > 0) { for (const o of [R.lowS, ...R.swp]) turn(o, 'z', dt * (r.rev ? 15 : -15), 6); turn(R.upS, 'z', -dt * (r.sweep > 0 ? 24 : 15), 6) } if (r.feed || r.load.some(o => o.at === 'lift')) for (const o of [...R.stars, R.drum, ...R.pair, ...R.link]) o.rotation.z -= dt * 20; if (r.belt) for (const o of R.cross) o.rotation.x += dt * 26; if (r.ammo || r.spin > 0) R.fly.rotation.x -= dt * 40;
     }
     // ลูกศรชี้หุ่นของผู้เล่น
     this.arrow.visible = !this.demo && this.mode !== 'chase'; this.arrow.position.set(me.x, Math.max(.78, me.lift + .3) + Math.sin(S.t * 4) * .015, me.z);

@@ -2,11 +2,14 @@
 import { Sim, TABZ, DT, TASKS, AUTO, PHASES } from './sim.js';
 import { View } from './view.js';
 import { CARDS, D } from './field.js';
+import { VERSION, LOG } from './version.js';
 const $ = i => document.getElementById(i), esc = s => String(s).replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';');
 const PH = { ready: 'เตรียมตัว', auto: 'อัตโนมัติ', exchange: 'แลกโบนัส', pre1: 'เตรียมบังคับเอง', manual: 'บังคับเอง', modify: 'ปรับแต่งหุ่น', pre2: 'เตรียมรอบสุดท้าย', final: 'รอบสุดท้าย', settle: 'นับคะแนน', done: 'จบแมตช์', practice: 'ซ้อมอิสระ' };
 const MIS = [['ball', 'ขว้างแม่นยำ (ลูกละ 10)'], ['letter', 'ลูกบาศก์ตัวอักษร (30)'], ['make', 'เรียง MAKE (ด้านละ 50)'], ['pin', 'หมุด (10 / 20 / 30)'], ['cone', 'กรวย (30)'], ['x', 'เครื่องหมาย X (30)'], ['flag', 'ธงทีม (50)'], ['pen', 'โทษ']];
+// เบราว์เซอร์หยิบ index.html เก่าจากแคชมาใช้กับไฟล์ใหม่: เปิดหน้าใหม่ด้วยเลขเวอร์ชันหนึ่งครั้ง
+if (!$('vchip') && !location.search.includes('v=' + VERSION)) { location.replace(location.pathname + '?v=' + VERSION); await new Promise(() => { }) }
 // ปุ่มบังคับ: ตัวแรกคือรหัสคำสั่ง (ปุ่มเดิม) ผู้เล่นเปลี่ยนปุ่มจริงได้ เก็บใน localStorage
-const KEYS = [['KeyW', 'เดินหน้า'], ['KeyS', 'ถอยหลัง'], ['KeyA', 'สไลด์ซ้าย'], ['KeyD', 'สไลด์ขวา'], ['KeyQ', 'หมุนซ้าย'], ['KeyE', 'หมุนขวา'], ['ShiftLeft', 'กดค้าง: ช้าลง เล็งละเอียด (ถือของ: ช้ามาก)'], ['Space', 'ยิงลูกบอล (ค้างเพื่อยิงต่อ)'], ['KeyG', 'หุบก้ามคีบ / ปล่อยของ (กรวย: เล็งรูให้ตรงเสาเอง)'], ['KeyK', 'กดค้าง: ดูดบล็อก / ล้อข้างซ้ายตั้งกรวยล้ม'], ['KeyH', 'กดค้าง: พ่นบล็อก / ที่ปัดล่างหมุนกลับ'], ['KeyJ', 'กดค้าง: ลดที่ปัดบนลงปัดของ'], ['KeyX', 'ลาก / ปล่อยป้อมฝั่งเรา'], ['KeyB', 'ปล่อยบอลจากชั้นทรัพยากร'], ['KeyR', 'ยกก้าม'], ['KeyF', 'ลดก้าม (ถือกรวย: กดเสียบลงเสา / กรวยล้ม: กดทับแล้วถอยให้ตั้ง)'], ['KeyC', 'เปิดปิดล็อกเป้ายิง'], ['KeyT', 'สลับเป้า (เมื่อล็อกเป้า)'], ['Tab', 'สลับหุ่นในทีม'], ['KeyZ', 'กดค้าง: กล้องหันมองข้างขวาเพื่อเล็งยิง'], ['KeyV', 'เปลี่ยนมุมกล้อง'], ['ArrowLeft', 'กดค้าง: หันกล้องไปทางซ้าย'], ['ArrowRight', 'กดค้าง: หันกล้องไปทางขวา'], ['ArrowUp', 'กดค้าง: ยกกล้องสูงขึ้น'], ['ArrowDown', 'กดค้าง: ลดกล้องลงต่ำ'], ['Equal', 'กดค้าง: ซูมเข้า'], ['Minus', 'กดค้าง: ซูมออก'], ['Digit0', 'กล้องกลับที่เดิม'], ['KeyN', 'ข้ามช่วงเตรียมตัว']];
+const KEYS = [['KeyW', 'เดินหน้า'], ['KeyS', 'ถอยหลัง'], ['KeyA', 'สไลด์ซ้าย'], ['KeyD', 'สไลด์ขวา'], ['KeyQ', 'หมุนซ้าย'], ['KeyE', 'หมุนขวา'], ['ShiftLeft', 'กดค้าง: ช้าลง เล็งละเอียด (ถือของ: ช้ามาก)'], ['Space', 'ยิงลูกบอล (ค้างเพื่อยิงต่อ)'], ['KeyG', 'หุบก้ามคีบ / ปล่อยของ (กรวย: เล็งรูให้ตรงเสาเอง)'], ['KeyK', 'กดค้าง: ดูดบล็อก / ล้อข้างซ้ายตั้งกรวยล้ม'], ['KeyH', 'กดค้าง: พ่นบล็อก / ช้อนกรวยล้ม'], ['KeyJ', 'กดค้าง: ลดที่ปัดบนลงปัดของ'], ['KeyX', 'ลาก / ปล่อยป้อมฝั่งเรา'], ['KeyB', 'ปล่อยบอลจากชั้นทรัพยากร'], ['KeyR', 'ยกก้าม'], ['KeyF', 'ลดก้าม (ถือกรวย: กดเสียบลงเสา / กรวยล้ม: กดทับแล้วถอยให้ตั้ง)'], ['KeyC', 'เปิดปิดล็อกเป้ายิง'], ['KeyT', 'สลับเป้า (เมื่อล็อกเป้า)'], ['Tab', 'สลับหุ่นในทีม'], ['KeyZ', 'กดค้าง: กล้องหันมองข้างขวาเพื่อเล็งยิง'], ['KeyV', 'เปลี่ยนมุมกล้อง'], ['ArrowLeft', 'กดค้าง: หันกล้องไปทางซ้าย'], ['ArrowRight', 'กดค้าง: หันกล้องไปทางขวา'], ['ArrowUp', 'กดค้าง: ยกกล้องสูงขึ้น'], ['ArrowDown', 'กดค้าง: ลดกล้องลงต่ำ'], ['Equal', 'กดค้าง: ซูมเข้า'], ['Minus', 'กดค้าง: ซูมออก'], ['Digit0', 'กล้องกลับที่เดิม'], ['KeyN', 'ข้ามช่วงเตรียมตัว']];
 let bind = {}, wait = null; const defBind = () => Object.fromEntries(KEYS.map(([k]) => [k, k]));
 { bind = defBind(); let o = {}; try { o = JSON.parse(localStorage.getItem('sb3d-keys') || '{}') || {} } catch { } for (const [k] of KEYS) if (typeof o[k] === 'string') bind[k] = o[k]; for (const [k] of KEYS) if (!o[k] && KEYS.some(([j]) => j !== k && bind[j] === k)) bind[k] = ['KeyK', 'KeyL', 'KeyU', 'KeyI', 'KeyO', 'KeyP', 'KeyY', 'BracketLeft', 'BracketRight', 'Semicolon', 'Quote', 'Comma', 'Period', 'Slash', ...'123456789'].map(c => c.length > 1 ? c : 'Digit' + c).find(c => !Object.values(bind).includes(c)) || k;   // คำสั่งใหม่ที่ผู้เล่นเก่ายังไม่มี ถ้าปุ่มตั้งต้นถูกใช้ไปแล้วหาปุ่มว่างให้
   if (new Set(Object.values(bind)).size < KEYS.length) bind = defBind() }
@@ -51,19 +54,39 @@ const camHome = () => { if (view.demo) return; view.yaw = view.pit = 0; view.zoo
 const setCam = m => { view.mode = m; view.yaw = view.pit = 0; view.zoom = 1; $('bcam').textContent = 'มุมกล้อง: ' + CAMS[m] };
 function demo() { // ฉากหลังเมนู: บอตเล่นกันเอง
   sim = new Sim({ ...cfg, mode: 'practice', opp: 'normal', ally: true, card: cfg.card || 2 }); sim.me.human = false; view.demo = true; view.load(sim); setCam('orbit'); view.orb = [-.75, .66, 6.7];
-  document.body.classList.remove('play'); for (const i of ['bar', 'tools', 'st', 'end', 'help']) $(i).hidden = true; $('menu').hidden = false; $('toast').innerHTML = '';
+  document.body.classList.remove('play'); for (const i of ['bar', 'tools', 'st', 'end', 'help', 'ver']) $(i).hidden = true; $('menu').hidden = false; $('toast').innerHTML = '';
 }
 function start() {
   readCfg(); try { localStorage.setItem('sb3d', JSON.stringify(cfg)) } catch { } cfg.tag = tagOf(); $('tno').value = cfg.no && cfg.tag[0].slice(2); try { sound = sound || new (window.AudioContext || window.webkitAudioContext)() } catch { }
   sim = new Sim(cfg); lockUi(); view.demo = false; view.load(sim); view.snap = 1; setCam('chase'); paused = false; keys.clear(); unlatch(); document.body.classList.add('play');
   for (const i of ['menu', 'end', 'help']) $(i).hidden = true; for (const i of ['bar', 'tools', 'st']) $(i).hidden = false; if (innerWidth < 760 || innerHeight < 620) mis(false); document.activeElement.blur(); window.sim = sim; if (!tipped) { tipped = 1; toast(TIP()) }
 }
+// เวอร์ชัน: เลขที่เล่นอยู่ รายการแก้ไข และเช็กกับเว็บว่ามีตัวใหม่กว่าหรือยัง (vnew = ข้อมูลตัวใหม่, vmsg = ผลเช็กล่าสุด)
+let vnew = null, vmsg = 'กำลังเช็กเวอร์ชันใหม่…', vtold = 0, vlast = 0, vseen = 0; try { vseen = +localStorage.getItem('sb3d-seen') || 0 } catch { }
+const vday = d => new Date(d + 'T12:00').toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' });
+function drawVer() {
+  $('vchip').innerHTML = `<b>เวอร์ชัน ${VERSION}</b><span>${esc(LOG[0].t)}</span><i>${vseen < VERSION ? 'ใหม่' : 'ดูที่แก้'}</i>`; $('vup').hidden = !vnew; if (vnew) $('vup').textContent = `มีเวอร์ชัน ${vnew.VERSION} แล้ว: ${vnew.LOG[0].t} — กดเพื่ออัปเดต`;
+  $('vtag').textContent = 'v' + VERSION + (vnew ? ` · มี v${vnew.VERSION} ใหม่ อัปเดตที่เมนู` : ''); $('vtag').className = vnew ? 'w' : ''; $('vst').textContent = vmsg; $('vchk').textContent = vnew ? `อัปเดตเป็นเวอร์ชัน ${vnew.VERSION}` : 'เช็กเวอร์ชันใหม่';
+}
+const drawLog = () => { $('vlog').innerHTML = (vnew ? vnew.LOG : LOG).map((e, i) => `<details${i < 3 ? ' open' : ''}${e.v === VERSION ? ' class="cur"' : ''}><summary><b>เวอร์ชัน ${+e.v}</b><span>${esc(e.t)}${e.v === VERSION ? ' (กำลังเล่น)' : ''}</span><time datetime="${esc(e.d)}">${vday(e.d)}</time></summary><ul>${e.n.map(t => `<li>${esc(t)}</li>`).join('')}</ul></details>`).join('') };
+async function checkVer() {
+  vlast = Date.now(); const had = vnew && vnew.VERSION; try { const m = await import('./version.js?t=' + vlast); vnew = m.VERSION > VERSION ? m : null; vmsg = vnew ? `คุณเล่นเวอร์ชัน ${VERSION} อยู่ มีเวอร์ชัน ${m.VERSION} แล้ว` : `เวอร์ชัน ${VERSION} เป็นตัวล่าสุดแล้ว` } catch { vmsg = `คุณเล่นเวอร์ชัน ${VERSION} อยู่ (เช็กตัวใหม่ไม่ได้ ลองดูอินเทอร์เน็ต)` }
+  drawVer(); if ((vnew && vnew.VERSION) !== had) drawLog(); if (vnew && vtold !== vnew.VERSION && !view.demo) { vtold = vnew.VERSION; toast(`มีเวอร์ชัน ${vtold} แล้ว กลับเมนูเพื่ออัปเดต`, 'w') }
+}
+// โหลดไฟล์ชุดใหม่ทับแคชก่อน แล้วค่อยเปิดหน้าใหม่ จึงไม่ต้องล้างแคชเอง
+async function update() {
+  const n = vnew.VERSION, q = '?v=' + n; for (const i of ['vup', 'vchk']) { $(i).disabled = true; $(i).textContent = 'กำลังอัปเดต…' }
+  await Promise.race([Promise.all(['./', './' + q, ...['main', 'version', 'sim', 'view', 'field', 'parts', 'cad'].map(f => f + '.js' + q)].map(u => fetch(u, { cache: 'reload' }).catch(() => { }))), new Promise(r => setTimeout(r, 12000))]); location.replace(location.pathname + q);
+}
+$('vup').onclick = update; $('vchk').onclick = () => { if (vnew) return update(); vmsg = 'กำลังเช็กเวอร์ชันใหม่…'; drawVer(); checkVer() };
+$('vchip').onclick = () => { drawLog(); $('ver').hidden = false; $('ver').scrollTop = 0; $('vclose').focus({ preventScroll: true }) }; $('vclose').onclick = () => { $('ver').hidden = true; vseen = VERSION; try { localStorage.setItem('sb3d-seen', VERSION) } catch { } drawVer(); $('vchip').focus() };
+drawVer(); setInterval(() => { if (!document.hidden) checkVer() }, 6e5); document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - vlast > 6e4) checkVer() });
 const lockUi = () => document.body.classList.toggle('lock', sim.cfg.lock);
 const mis = v => { $('mis').hidden = !v; $('bmis').textContent = document.body.classList.contains('touch') ? 'คะแนน' : v ? 'ซ่อนคะแนนรายภารกิจ' : 'คะแนนรายภารกิจ'; $('bmis').setAttribute('aria-expanded', v) };
 const table = s => `<table><tr><th>ภารกิจ<th class="r">แดง<th class="u">น้ำเงิน</tr>${MIS.map(([k, n]) => `<tr><td>${n}<td class="r">${s[-1][k]}<td class="u">${s[1][k]}</tr>`).join('')}</table>`;
 function press(k) {
   const r = sim.me; if (view.demo) return;
-  if (k === 'Digit0') camHome(); if (k === 'KeyG') sim.phase === 'auto' || sim.grip(r); if (k === 'KeyH' && sim.phase !== 'auto' && sim.running && !r.bay.length) toast('ในท้องหุ่นไม่มีบล็อก — ที่ปัดล่างหมุนกลับ'); if (k === 'KeyT') { if (sim.cfg.lock) r.aim = r.aim === 'fort' ? 'x' : 'fort'; else toast('ล็อกเป้าปิดอยู่ — กด ' + kn('KeyC') + ' เพื่อเปิด') } if (k === 'KeyX') sim.phase === 'auto' || sim.towGrab(r);
+  if (k === 'Digit0') camHome(); if (k === 'KeyG') sim.phase === 'auto' || sim.grip(r); if (k === 'KeyH' && sim.phase !== 'auto' && sim.running && !r.bay.length) toast(fallen(r) ? 'ที่ปัดล่างหมุนกลับ — ช้อนปลายกรวยขึ้น' : 'ในท้องหุ่นไม่มีบล็อก'); if (k === 'KeyT') { if (sim.cfg.lock) r.aim = r.aim === 'fort' ? 'x' : 'fort'; else toast('ล็อกเป้าปิดอยู่ — กด ' + kn('KeyC') + ' เพื่อเปิด') } if (k === 'KeyX') sim.phase === 'auto' || sim.towGrab(r);
   if (k === 'KeyB') { const t = Math.sign(r.z) || 1; if (!['manual', 'final', 'practice'].includes(sim.phase)) toast('ปล่อยลูกบอลได้หลังช่วงอัตโนมัติ'); else if (!sim.gate(r.s, t) && !sim.gate(r.s, -t)) toast('ดึงแผงกั้นครบทั้งสองจุดแล้ว') }
   if (k === 'KeyC') { sim.cfg.lock = !sim.cfg.lock; lockUi(); toast('ล็อกเป้ายิง: ' + (sim.cfg.lock ? 'เปิด' : 'ปิด')) } if (k === 'KeyN') sim.skip();
   if (k === 'KeyV') { const a = Object.keys(CAMS); setCam(a[(a.indexOf(view.mode) + 1) % 4]) }
@@ -84,7 +107,7 @@ function input() {
   const jog = K('KeyR') - K('KeyF');
   if (jog) { r.manualLift = 2; r.jog = 1; r.want = jog > 0 ? r.max : .07 } else if (r.jog) { r.jog = 0; r.want = r.lift }
   // ดูดและพ่นบล็อกทำงานเฉพาะตอนกดค้าง ปล่อยแล้วหยุดทันที
-  r.suck = !!suckK && !spitK; if (spitK) { if (r.push <= 0 && r.bay.length) sim.eject(r) } else if (r.push > 0 && r.out) sim.halt(r); r.rev = !!spitK && !r.bay.length && r.push <= 0; if (latch.has('KeyH') && r.rev && !fallen(r)) { latch.delete('KeyH'); showLatch() }   // พ่นหมดแล้ว toggle ปิดเอง
+  r.suck = !!suckK && !spitK; if (spitK) { if (r.push <= 0 && r.bay.length) sim.eject(r) } else if (r.push > 0 && r.out) sim.halt(r); const idle = !!spitK && !r.bay.length && r.push <= 0, tip = idle && fallen(r); r.rev = idle && (!!r.rev || !!tip); if (latch.has('KeyH') && idle && !tip) { latch.delete('KeyH'); showLatch() }   // พ่นหมดแล้ว toggle ปิดเอง
   if (K('KeyZ')) aimT = .1; if (fire && r.ammo) aimT = 1; if (fire) sim.shoot(r); if (K('KeyJ')) r.sweep = Math.max(r.sweep, r.sweep > 0 ? .15 : .5);
 }
 // ชุดยิงมุมตายตัว 50°: บอกว่าต้องขยับเข้า/ออกเท่าไรจึงได้ระยะเป้า (ล็อกเป้า = ป้อมหรือ X ที่เลือก, ไม่ล็อก = ป้อมคู่แข่ง)
@@ -133,7 +156,7 @@ const OPP = { KeyW: 'KeyS', KeyS: 'KeyW', KeyA: 'KeyD', KeyD: 'KeyA', KeyQ: 'Key
 function letGo() { keys.clear(); unlatch(); lastKey = null; touch.x = touch.y = 0; const i = $('pad').firstChild; if (i && i.style) i.style.transform = '' }
 setInterval(() => { if (lastKey && lastKey.n > 2 && performance.now() - lastKey.t > 700) { keys.delete(lastKey.k); lastKey = null } }, 100);
 addEventListener('keydown', e => {
-  if (wait) return capture(e); if (e.code === 'Escape' && !$('help').hidden) { $('hclose').click(); return } if (e.metaKey || e.ctrlKey || e.altKey) letGo(); if (view.demo || e.metaKey || e.ctrlKey) return;
+  if (wait) return capture(e); if (e.code === 'Escape' && !$('help').hidden) { $('hclose').click(); return } if (e.code === 'Escape' && !$('ver').hidden) { $('vclose').click(); return } if (e.metaKey || e.ctrlKey || e.altKey) letGo(); if (view.demo || e.metaKey || e.ctrlKey) return;
   const k = act(e.code); if (!k || !$('end').hidden || !$('help').hidden) return; e.preventDefault(); wake(); document.body.classList.remove('touch'); const t = keyT = performance.now(); lastKey = { k, t, n: e.repeat && lastKey && lastKey.k === k ? lastKey.n + 1 : 0 }; if (tog.has(k)) { if (!e.repeat && !paused) flip(k) } else keys.add(k); keys.delete(OPP[k]); if (!e.repeat && !paused) press(k)
 }); addEventListener('keyup', e => { lastKey = null; const k = act(e.code); if (k) keys.delete(k); if (/^(Alt|Meta|Control)/.test(e.code)) letGo() });
 for (const n of ['blur', 'pagehide']) addEventListener(n, letGo); addEventListener('contextmenu', e => { if (e.target.closest && e.target.closest('#c,#pad,#btns')) e.preventDefault(); else letGo() }); document.addEventListener('visibilitychange', letGo);
@@ -159,4 +182,4 @@ function frame(t) {
   if (view.demo && !still) view.orb[0] += dt * .05; drawHud(dt); aimT = Math.max(0, aimT - dt); view.aim = !view.demo && aimT > 0 && sim.running && sim.phase !== 'auto'; view.draw(dt, view.demo ? (innerWidth > 760 ? [-220, 0] : [0, innerHeight * .3]) : document.body.classList.contains('touch') && innerHeight > innerWidth ? [0, innerHeight * .07] : [0, 0]);
 }
 await Promise.race([Promise.all(['700 40px "Chakra Petch"', '600 16px "IBM Plex Sans Thai"'].map(f => document.fonts.load(f, 'MAKE ก'))), new Promise(r => setTimeout(r, 2500))]).catch(() => { });
-menuSync(); demo(); $('load').remove(); requestAnimationFrame(frame);
+menuSync(); demo(); $('load').remove(); requestAnimationFrame(frame); checkVer();
