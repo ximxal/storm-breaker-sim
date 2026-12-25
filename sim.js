@@ -2,7 +2,7 @@
 import * as C from 'https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js';
 import { D, CARDS, CARD_Z } from './field.js';
 export const DT = 1 / 120;
-const G = { FLOOR: 1, WALL: 2, STR: 4, PROP: 8, BALL: 16, ROB: 32, GRIP: 64, FORT: 128, XS: 256 };
+const G = { FLOOR: 1, WALL: 2, STR: 4, PROP: 8, BALL: 16, ROB: 32, GRIP: 64, FORT: 128, XS: 256, CONE: 512 };
 const PI = Math.PI, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), V = (x, y, z) => new C.Vec3(x, y, z);
 const hyp = Math.hypot, WORD = 'MAKE';
 export const PHASES = { ready: 3, auto: 30, exchange: 4, pre1: 5, manual: 100, modify: 60, pre2: 5, final: 90, settle: 2.5 };
@@ -52,6 +52,7 @@ const FORT = (() => {
 })();
 const XAX = V(1, 0, 0), YAX = V(0, 1, 0), ZAX = V(0, 0, 1), UPV = [0, 1, 0], OUTV = [0, 0, -1], ZERO = [0, 0, 0];
 // กล่องหมุน {c กลาง, h ครึ่งขนาด, A แกนสามทิศ}: P จมเข้า Q ลึกเท่าไร (คืนค่า) และต้องดัน P ไปทางไหนถึงออกสั้นสุด (HN)
+const CONE_BOX = [[.059, .0095, -.075], [.040, .026, -.038], [.034, .026, .014], [.027, .022, .062]], CONE_FINE = [[.059, .0095, -.075], ...Array.from({ length: 7 }, (_, i) => [.045 - .0024 * i, .0107, -.0543 + .0214 * i])];
 const HN = [0, 0, 0], dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], I3 = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
 const yawAx = y => { const c = Math.cos(y), n = Math.sin(y); return [[c, 0, -n], [0, 1, 0], [n, 0, c]] }, quatAx = ({ x, y, z, w }) => [[1 - 2 * (y * y + z * z), 2 * (x * y + z * w), 2 * (x * z - y * w)], [2 * (x * y - z * w), 1 - 2 * (x * x + z * z), 2 * (y * z + x * w)], [2 * (x * z + y * w), 2 * (y * z - x * w), 1 - 2 * (x * x + y * y)]];
 function sink(P, Q) {
@@ -140,8 +141,8 @@ export class Sim {
       const a = (sh, dy = 0) => b.addShape(this.shape(sh, G.PROP, ~G.GRIP), V(0, dy, 0));
       if (kind === 'letter' || kind === 'bonus') a(new C.Box(V(.06, .06, .06)));
       if (kind === 'cone') {   // กรวยกลวงจริง: ฐานสี่เหลี่ยมเจาะรู ผนังแปดแผ่นเอียงตามทรงกรวย เสาลอดได้ตลอด
-        for (const q of [-1, 1]) { b.addShape(this.shape(new C.Box(V(.06, .01, .009)), G.PROP, ~G.GRIP), V(0, -.075, q * .051)); b.addShape(this.shape(new C.Box(V(.009, .01, .042)), G.PROP, ~G.GRIP), V(q * .051, -.075, 0)) }
-        for (let i = 0; i < 8; i++) { const h = i * PI / 4, q = new C.Quaternion(), t = new C.Quaternion(); q.setFromEuler(0, -h, 0); t.setFromEuler(0, 0, .127); b.addShape(this.shape(new C.Box(V(.0028, .0755, .0165)), G.PROP, ~G.GRIP), V(.0368 * Math.cos(h), .01, .0368 * Math.sin(h)), q.mult(t)) }
+        for (const q of [-1, 1]) { b.addShape(this.shape(new C.Box(V(.06, .01, .009)), G.PROP | G.CONE, ~G.GRIP), V(0, -.075, q * .051)); b.addShape(this.shape(new C.Box(V(.009, .01, .042)), G.PROP | G.CONE, ~G.GRIP), V(q * .051, -.075, 0)) }
+        for (let i = 0; i < 8; i++) { const h = i * PI / 4, q = new C.Quaternion(), t = new C.Quaternion(); q.setFromEuler(0, -h, 0); t.setFromEuler(0, 0, .127); b.addShape(this.shape(new C.Box(V(.0028, .0755, .0165)), G.PROP | G.CONE, ~G.GRIP), V(.0368 * Math.cos(h), .01, .0368 * Math.sin(h)), q.mult(t)) }
         b.mass = .15; b.updateMassProperties();
       }
       if (kind === 'pin') { a(new C.Cylinder(.05, .035, .14, 8), -.075); a(new C.Cylinder(.026, .05, .15, 8), .07) }
@@ -233,7 +234,9 @@ export class Sim {
     b.quaternion.setFromEuler(0, h, 0); this.w.addBody(b);
     b.invInertia.set(0, b.invInertia.y * .08, 0); b.updateInertiaWorld(true);   // ล้อเกาะพื้น: แรงชนบิดตัวหุ่นได้ยาก
     const lvl = s === this.cfg.side ? 'hard' : this.cfg.opp, k = { easy: [.4, .06], normal: [.65, .035], hard: [1, .012], max: [1, .002] }[lvl] || [1, .012];
-    const r = { s, n, t, b, h, x: b.position.x, z: b.position.z, lift: PARK, want: this.cfg.mode === 'practice' ? UP : PARK, park: PARK, gate: 0, conv: 0, gw0: 0, ej: 0, max: LIFT_MAX, mod: this.cfg.mode === 'practice', ammo: 0, held: null, bay: [], push: 0, out: null, snap: 0, trig: 0, spin: 0, sweep: 0, aiming: 0, aim: 'fort', cool: 0, load: [], ready: null, la: ARM.fold, ua: ARM.up.tower, lowTo: ARM.fold, upTo: ARM.up.tower, flex: 1, scan: 0, pv: [0, 0], intake: true, cmd: { vx: 0, vz: 0, w: 0 }, human: false, tow: null, close: 0, rel: null, flag: true, k: k[0], err: k[1], manualLift: 0, home: { x: hx, z: hz, h } };
+    const r = { s, n, t, b, h, x: b.position.x, z: b.position.z, lift: PARK, want: this.cfg.mode === 'practice' ? UP : PARK, park: PARK, gate: 0, conv: 0, gw0: 0, ej: 0, max: LIFT_MAX, mod: this.cfg.mode === 'practice', ammo: 0, held: null, bay: [], push: 0, out: null, snap: 0, trig: 0, spin: 0, sweep: 0, aiming: 0, aim: 'fort', cool: 0, load: [], ready: null, la: ARM.fold, ua: ARM.up.tower, lowTo: ARM.fold, upTo: ARM.up.tower, flex: 1, scan: 0, pv: [0, 0], intake: true, cmd: { vx: 0, vz: 0, w: 0 }, human: false, tow: null, close: 0, rel: null, flag: true, k: k[0], err: k[1], manualLift: 0, let: 0, home: { x: hx, z: hz, h } };
+    // เปลือกสำหรับกรวยโดยเฉพาะ: ชิ้นที่กล่องชนหลักไม่มี (ลำดับตรงกับ shell) ปิดไว้จนกว่ามีกรวยเข้าใกล้
+    const iy = b.invInertia.y; r.cs = this.shell({ ...r, la: 0 }).map((q, i) => { if (i < 5) return 0; const e = q.bl ? .014 : 9; b.addShape(this.shape(new C.Box(V(Math.min(e, q.h[0]), Math.min(e, q.h[1]), q.h[2])), G.ROB, 0), V(...q.c)); return b.shapes.length - 1 }); b.invInertia.set(0, iy, 0); b.updateInertiaWorld(true);
     this.robots.push(r); return r;
   }
   loc(r, x, z) { const dx = x - r.x, dz = z - r.z, c = Math.cos(r.h), n = Math.sin(r.h); return [dx * c - dz * n, dx * n + dz * c] }
@@ -379,8 +382,8 @@ export class Sim {
       }
       // ลากบล็อก: ที่ปัดล่างลงมาทับขอบนอกของบล็อกที่ชิดหน้าหุ่น (บอตตอน auto หรือผู้เล่นกดปัดค้างตอนมีบล็อกบนพื้นข้างหน้า)
       const hug = r.drag || (r.human && r.sweep > 0 && !this.items.some(i => this.sweepable(r, i) && this.reach(r, i))); let on = null, near = false, tip = 0;
-      for (const i of this.items) if (i.st === 'free' && i.p.y < .2 && Math.abs(i.p.x - r.x) < .5 && Math.abs(i.p.z - r.z) < .5) { const [f, l] = this.loc(r, i.p.x, i.p.z); if (f > .1 && f < .42 && Math.abs(l) < .22) { if (r.human && this.phase !== 'auto' && i.kind === 'cone' && i.b.quaternion.vmult(YAX).y < .985); else if (hug && f < .345 && i.p.y < .1 && (i.kind === 'bonus' || i.kind === 'letter') && (hug === true || hug === i)) on = i; else near = true } }
-      if (r.human && this.phase !== 'auto') for (const i of this.items) if (i.kind === 'cone' && i.st === 'free' && i.p.y < .2 && hyp(i.p.x - r.x, i.p.z - r.z) < .85 && i.b.quaternion.vmult(YAX).y < .985) { const [f, l] = this.loc(r, i.p.x, i.p.z); if (f > .16 && Math.abs(l) < .22) for (const p of i.hk ? this.conePts(i).slice(0, 16).filter((p, j, a) => this.loc(r, p[0], p[2])[0] < Math.min(...a.map(q => this.loc(r, q[0], q[2])[0])) + .04) : this.conePts(i)) if (i.hk || this.loc(r, p[0], p[2])[0] > .2) tip = Math.max(tip, p[1]) }
+      for (const i of this.items) if (i.st === 'free' && i.p.y < (i.kind === 'cone' && r.sweep > 0 ? .5 : .2) && Math.abs(i.p.x - r.x) < .5 && Math.abs(i.p.z - r.z) < .5) { const [f, l] = this.loc(r, i.p.x, i.p.z); if (f > .1 && f < .42 && Math.abs(l) < .22) { if (r.human && this.phase !== 'auto' && i.kind === 'cone' && (i.hk || i.b.quaternion.vmult(YAX).y < .93 || (r.la < .4 && f > .325))); else if (hug && f < .345 && i.p.y < .1 && (i.kind === 'bonus' || i.kind === 'letter') && (hug === true || hug === i)) on = i; else near = true } }
+      if (r.human && this.phase !== 'auto') for (const i of this.items) if (i.kind === 'cone' && i.st === 'free' && i.p.y < .2 && hyp(i.p.x - r.x, i.p.z - r.z) < .85 && (i.hk || i.b.quaternion.vmult(YAX).y < .93)) { const [f, l] = this.loc(r, i.p.x, i.p.z); if (f > .16 && Math.abs(l) < .22) for (const p of i.hk ? this.conePts(i).slice(0, 16).filter((p, j, a) => this.loc(r, p[0], p[2])[0] < Math.min(...a.map(q => this.loc(r, q[0], q[2])[0])) + .04) : this.conePts(i)) if (i.hk || this.loc(r, p[0], p[2])[0] > .2) tip = Math.max(tip, p[1]) }
       if (on && low !== ARM.fold) low = this.hugAt(r, on); else if (near) low = ARM.fold; else if (tip && !r.rev && low !== ARM.fold) { low = Math.max(low, Math.asin(clamp((tip + ARM.R[0] - .014 - ARM.low[1]) / ARM.low[2], -1, 1))); r.scan = 0 }   // กรวยล้มอยู่ข้างหน้า: ใบพัดล่างเกาะขอบบนไว้ กดตามลงจนกรวยตั้ง
       const far = .42 + clamp(vf * .35, 0, .4); let fort = false;   // มองไกลขึ้นเมื่อวิ่งเร็ว ให้รางเลื่อนทัน
       for (const i of this.items) if (i.st === 'free' && i.p.y > .2 && i.p.y < .5) { const [f, l] = this.loc(r, i.p.x, i.p.z); if (f > .1 && f < far && l > -.31 && l < .27) up = ARM.up.top }
@@ -485,28 +488,72 @@ export class Sim {
   // ลูกกลิ้งใบพัดบนหมุนปัดของเข้าหาหุ่นจนตกลงพื้น
   // ผู้เล่น: ใบพัดหมุนตลอด แตะบล็อกเมื่อไรก็ปัดเข้าหาหุ่นทันที, บอต: หมุนเฉพาะตอนสั่งปัด
   // ใบพัดล่างหน้าหุ่นและล้อปากดูดข้างซ้าย (ตอนกดดูด) แตะกรวยที่ล้มอยู่: ใบยางกดขอบฐานลงและดึงเข้าหาหุ่น ฐานจึงพลิกลงพื้น กรวยลุกขึ้นตั้งเอง
-  tipUp(r) {
-    if (!r.human || this.phase === 'auto' || r.tow) return; const c = Math.cos(r.h), n = Math.sin(r.h), u = r.b.velocity, w = r.b.angularVelocity.y, S = []; if (r.intake && r.la < .9) S.push([...this.armAt(r), ARM.R[0] + (r.rev ? .012 : 0), 0, -.158, .134, r.rev ? -.62 : .62]); if (r.suck) S.push([.2575, .128, .028, 1, BF - .105, BF + .105, MOUTH.U]);
-    for (const it of S.length ? this.items : []) {
-      if (it.kind !== 'cone' || it.st !== 'free' || it.p.y > .2 || hyp(it.p.x - r.x, it.p.z - r.z) > .55) continue; const b = it.b, o = b.position, v = b.velocity, g = b.angularVelocity, J = [], P = this.conePts(it), A = b.quaternion.vmult(YAX); let hook = null, lift = null; const K = it.hk; it.hk = null;
-      for (const [i, p] of P.entries()) {
-        const [f, l] = this.loc(r, p[0], p[2]); for (const [s0, y0, R, side, a0, a1, spd] of S) {
-          const s = side ? -l : f, a = side ? f : l, ds = s - s0, dy = p[1] - y0, d = hyp(ds, dy) || 1e-6; if (d >= R || a < a0 || a > a1) continue; const ox = side ? -n : c, oz = side ? -c : -n; if (i < 16 && p[1] > .045 && A.x * ox + A.z * oz > .55 * hyp(A.x, A.z)) hook = [ox, oz, side ? .212 : .161, side]; if (spd < 0) { hook = null; if (i > 31 && A.y < .5 && A.x * ox + A.z * oz < -.6 * hyp(A.x, A.z)) lift = [ox, oz, .161, 2] } const ns = ds / d, ny = dy / d, x = p[0] - o.x, y = p[1] - o.y, z = p[2] - o.z;
-          const px = v.x + g.y * z - g.z * y - u.x - w * (p[2] - r.z), py = v.y + g.z * x - g.x * z, pz = v.z + g.x * y - g.y * x - u.z + w * (p[0] - r.x), vf = px * c - pz * n, vl = px * n + pz * c, vs = (side ? -vl : vf) - ny * spd, vy = py + ns * spd, va = side ? vf : vl;
-          const vn = vs * ns + vy * ny, F = clamp(90 * (R - d) - .5 * vn, 0, 4), ts = vs - vn * ns, ty = vy - vn * ny, t = hyp(ts, ty, va) || 1e-6, m = Math.min(.8 * F, 4 * t) / t, fs = F * ns - m * ts, fa = -m * va, ff = side ? fa : fs, fl = side ? -fs : fa; J.push([ff * c + fl * n, F * ny - m * ty, -ff * n + fl * c, x, y, z]);
+  // แรงจากใบยางแต่ละชุด S = [แกน s, สูง y, รัศมี, ด้าน 0 หน้า/1 ซ้าย, ช่วงตามแกน a0..a1, ความเร็วผิวใบ] ต่อจุดบนผิวกรวย: ดันออกแบบนิ่ม ๆ และลากไปตามทางหมุน
+  brush(r, it, P, S, kn, mu, cap, seen) {
+    const c = Math.cos(r.h), n = Math.sin(r.h), u = r.b.velocity, w = r.b.angularVelocity.y, b = it.b, o = b.position, v = b.velocity, g = b.angularVelocity, J = [];
+    for (const [i, p] of P.entries()) {
+      const [f, l] = this.loc(r, p[0], p[2]); for (const q of S) {
+        const [s0, y0, R, side, a0, a1, spd] = q, s = side ? -l : f, a = side ? f : l, ds = s - s0, dy = p[1] - y0, d = hyp(ds, dy) || 1e-6; if (d >= R || a < a0 || a > a1) continue; if (seen) seen(i, p, q);
+        const ns = ds / d, ny = dy / d, x = p[0] - o.x, y = p[1] - o.y, z = p[2] - o.z, px = v.x + g.y * z - g.z * y - u.x - w * (p[2] - r.z), py = v.y + g.z * x - g.x * z, pz = v.z + g.x * y - g.y * x - u.z + w * (p[0] - r.x), vf = px * c - pz * n, vl = px * n + pz * c, vs = (side ? -vl : vf) - ny * spd, vy = py + ns * spd, va = side ? vf : vl;
+        if (q[7]) {   // ที่ปัดบน: ใบอ่อนงอพาดข้ามยอดกรวยแล้วตวัดเข้าหาหุ่น จึงลากเข้าหาหุ่นเสมอ ไม่ผลักออก
+          const F = Math.min(kn * (R - d), cap), D = clamp(-4 * ((side ? -vl : vf) + spd), -mu * F, mu * F), Y = Math.min(ny, 0) * F * .4, L = clamp(-3 * va, -.5 * F, .5 * F); J.push([D * c + L * n, Y, -D * n + L * c, x, y, z]); continue;
         }
+        const vn = vs * ns + vy * ny, F = clamp(kn * (R - d) - .5 * vn, 0, cap), ts = vs - vn * ns, ty = vy - vn * ny, t = hyp(ts, ty, va) || 1e-6, m = Math.min(mu * F, cap * t) / t, fs = F * ns - m * ts, fa = -m * va, ff = side ? fa : fs, fl = side ? -fs : fa; J.push([ff * c + fl * n, F * ny - m * ty, -ff * n + fl * c, x, y, z]);
       }
-      // เกาะขอบฐานแล้ว ใบยางยาวและอ่อนจึงเกาะต่อจนฐานราบพื้น ตราบที่ใบพัดยังหมุนและฐานยังอยู่ใต้ใบ
-      if (lift) hook = lift; else if (K && K.side === 2) { if (r.rev && K.t > this.t - .5) hook = [c, -n, .161, 2] }
-      else if (!hook && K && K.t > this.t - .7 && S.some(q => q[3] === K.side)) { const [ox, oz] = K.side ? [-n, -c] : [c, -n], near = Math.min(...P.slice(0, 16).map(p => (p[0] - r.x) * ox + (p[2] - r.z) * oz)); if (near < (K.side ? .30 : .345) && A.x * ox + A.z * oz > .3 * hyp(A.x, A.z)) hook = [ox, oz, K.side ? .212 : .161, K.side] }
-      if (hook) it.hk = { side: hook[3], t: K ? K.t : this.t }; if (J.length || hook) b.wakeUp();
-      if (hook && A.y < .985) {   // ฐานหันหาหุ่น: ใบยางพาดข้ามขอบบนของฐานแล้วดึงลง กรวยหมุนรอบขอบล่างของฐานที่ยันพื้นอยู่
-        const h = hyp(A.x, A.z) || 1, W = Math.min(8, 1 + 12 * Math.acos(clamp(A.y, -1, 1))) * DT, m = P.slice(0, 16).reduce((m, p) => p[1] < m[1] - 1e-4 ? p : m), Q = new C.Quaternion(); Q.setFromAxisAngle(V(-A.z / h, 0, A.x / h), W);
-        const e = Q.vmult(V(o.x - m[0], o.y - m[1], o.z - m[2])), [ox, oz, wall] = hook, near = Math.min(...P.slice(0, 16).map(p => (p[0] - r.x) * ox + (p[2] - r.z) * oz)), go = Math.max(0, u.x * ox + u.z * oz), k = clamp(wall + .004 - near, 0, .004), a = 1 - Math.exp(-DT * 40);
-        o.x = m[0] + e.x + k * ox; o.y = Math.max(m[1], .001) + e.y; o.z = m[2] + e.z + k * oz; Q.mult(b.quaternion, b.quaternion); b.quaternion.normalize(); g.set(0, 0, 0); v.x += (go * ox - v.x) * a; v.z += (go * oz - v.z) * a; v.y = 9.81 * DT; continue;
-      }
-      for (const [X, Y, Z, x, y, z] of J) b.applyImpulse(V(X * DT, Y * DT, Z * DT), V(x, y, z));
     }
+    return J;
+  }
+  shove(it, J) { if (J.length) it.b.wakeUp(); for (const [X, Y, Z, x, y, z] of J) it.b.applyImpulse(V(X * DT, Y * DT, Z * DT), V(x, y, z)) }
+  // กล่องแทนกรวย: ฐาน แล้วตัวกรวยสามช่วงเรียวขึ้น
+  coneBox(it, fine) { const A = quatAx(it.b.quaternion), p = it.b.position; return (fine ? CONE_FINE : CONE_BOX).map(([x, y, d]) => ({ c: [p.x + A[1][0] * d, p.y + A[1][1] * d, p.z + A[1][2] * d], h: [x, y, x], A })) }
+  // ก้ามว่างที่ความสูง y แตะกรวยใบไหน: d = กดทับลึกเท่าไรตรงส่วน j (0 = ฐาน … 3 = ปลาย), base = นิ้วก้ามเกี่ยวขอบฐานอยู่
+  onCone(r, y) {
+    let S = null, best = null; for (const it of this.items) if (it.kind === 'cone' && it.st === 'free' && it.p.y < .5 && hyp(it.p.x - r.x, it.p.z - r.z) < .52) {
+      if (!S) { const L = r.lift; r.lift = y; S = this.shell(r).slice(11, 21); r.lift = L } const c = Math.cos(r.h), n = Math.sin(r.h), T = v => [v[0] * c - v[2] * n, v[1], v[0] * n + v[2] * c], q = { it, j: 9, d: 0, base: false }, lie = it.b.quaternion.vmult(YAX).y < .93;
+      this.coneBox(it, true).forEach((k, j) => { const K = { c: T([k.c[0] - r.b.position.x, k.c[1], k.c[2] - r.b.position.z]), h: j ? k.h : k.h.map(v => v + .004), A: k.A.map(T) }; for (const p of S) { let d = sink(K, p); if (!d) continue; if (!j) { q.base = true; d -= .004 } if (HN[1] > -.6) { if (!j || !lie || K.c[1] > p.c[1]) continue; d = p.h[1] + K.A.reduce((m, a, i) => m + Math.abs(a[1]) * K.h[i], 0) - p.c[1] + K.c[1]; if (d > (it.hk && it.hk.side === 3 ? .03 : .012)) continue } if (d > .0005 && d > q.d) { q.d = d; q.j = j } } });
+      if ((q.d || q.base) && (!best || q.d > best.d)) best = q;
+    } return best;
+  }
+  // ก้ามกดทับกรวย: รางยกเป็นเชือก กรวยดันก้ามให้ลอยขึ้นได้ ก้ามจึงไถบนผิวกรวยแทนที่จะจมลงไป
+  press(r) {
+    r.pr = null; if (!r.human || this.phase === 'auto' || r.held || r.rel || r.tow || r.let > 0) return; const q = this.onCone(r, r.lift); if (q && q.d > .002) { r.lift = Math.min(r.max, r.lift + Math.min(q.d - .0015, .007)); if (!(r.manualLift > 0 && r.want < r.lift)) r.want = Math.max(r.want, r.lift) }
+    const p = this.onCone(r, r.lift - .004); if (p && (p.d || (p.base && p.it.hk && p.it.hk.side === 3)) && (p.it.hk || p.it.b.quaternion.vmult(YAX).y < .93)) r.pr = p;
+  }
+  // หุ่นตั้งกรวยที่ล้ม: ใบพัดล่างหน้าหุ่น ล้อปากดูดข้างซ้าย (ตอนกดดูด) หรือก้ามที่กดทับกรวยแล้วลากถอย: ขอบบนของฐานถูกดึงลง กรวยหมุนรอบขอบล่างที่ยันพื้นจนลุกขึ้นตั้ง
+  tipUp(r) {
+    if (!r.human || this.phase === 'auto' || r.tow) return; const c = Math.cos(r.h), n = Math.sin(r.h), u = r.b.velocity, w = r.b.angularVelocity.y, S = [], arm = this.armAt(r); if (r.intake && r.la < .9) S.push([...arm, ARM.R[0] + (r.rev ? .012 : 0), 0, -.158, .134, r.rev ? -.62 : .62]); if (r.suck) S.push([.2575, .128, .028, 1, BF - .105, BF + .105, MOUTH.U]);
+    const on = r.pr, [gx, gz] = this.gp(r, REACH), mx = u.x + w * (gz - r.z), mz = u.z - w * (gx - r.x);
+    for (const it of this.items) {
+      if (it.kind !== 'cone' || it.st !== 'free' || it.p.y > .2 || hyp(it.p.x - r.x, it.p.z - r.z) > .62) continue; const K = it.hk && it.hk.r === r ? it.hk : null; it.hk = null; if (!S.length && !on && !K) continue;
+      const b = it.b, o = b.position, v = b.velocity, g = b.angularVelocity, P = this.conePts(it), A = b.quaternion.vmult(YAX), h = hyp(A.x, A.z) || 1; let hook = null, lift = null;
+      const J = this.brush(r, it, P, S, 90, .8, 4, (i, p, q) => { const ox = q[3] ? -n : c, oz = q[3] ? -c : -n, e = (A.x * ox + A.z * oz) / h; if (q[6] < 0) { if (i > 31 && A.y < .5 && e < -.6) lift = [ox, oz, 2] } else if (i < 16 && p[1] > .045 && e > .55) hook = [ox, oz, q[3]] });
+      // เกาะขอบฐานแล้ว ใบยางยาวและอ่อนจึงเกาะต่อจนฐานราบพื้น ตราบที่ใบพัดยังหมุนและฐานยังอยู่ใต้ใบ
+      const drag = -(mx * A.x + mz * A.z) / h; if (lift) hook = lift; else if (K && K.side === 2) { if (r.rev && K.t > this.t - .5) hook = [c, -n, 2] }
+      else if (K && K.side === 3 ? drag > -.05 && r.t3 > this.t - .1 && !r.held && !r.rel : on && on.it === it && on.base && A.y < .6 && drag > .04 && drag > .8 * hyp(mx, mz)) hook = [A.x / h, A.z / h, 3];
+      else if (on && on.it === it && on.base && A.y < .6 && hyp(mx, mz) > .04) {   // นิ้วเกี่ยวขอบฐานแต่ลากเฉียง: ปลายกรวยปัดตามไปอยู่ข้างหลังทิศที่ลาก
+        const s = hyp(mx, mz), k = (A.z * mx - A.x * mz) / h / s, [px, pz] = P.slice(0, 16).sort((a, b) => b[1] - a[1]).slice(0, 4).reduce((m, p) => [m[0] + p[0] / 4, m[1] + p[2] / 4], [0, 0]), Q = new C.Quaternion(); Q.setFromAxisAngle(YAX, clamp(s * Math.sign(k || 1) * Math.max(.25, Math.abs(k)) / .07, -7, 7) * DT);
+        const e = Q.vmult(V(o.x - px, 0, o.z - pz)); o.x = px + e.x + mx * DT; o.z = pz + e.z + mz * DT; Q.mult(b.quaternion, b.quaternion); b.quaternion.normalize(); g.set(0, 0, 0); v.set(0, 9.81 * DT, 0); b.wakeUp(); it.hk = null; continue;
+      }
+      else if (!hook && K && K.t > this.t - .7 && S.some(q => q[3] === K.side)) { const [ox, oz] = K.side ? [-n, -c] : [c, -n], near = Math.min(...P.slice(0, 16).map(p => (p[0] - r.x) * ox + (p[2] - r.z) * oz)); if (near < (K.side ? .30 : .37) && (A.x * ox + A.z * oz) / h > .3) hook = [ox, oz, K.side] }
+      if (!hook || A.y > .985) { this.shove(it, J); continue } it.hk = { r, side: hook[2], t: K ? K.t : this.t }; if (hook[2] === 3) { r.flip = this.t; if (!K || drag > .02 || r.want < r.lift - .002) r.t3 = this.t } b.wakeUp();
+      const [ox, oz, side] = hook, claw = side === 3, top = Math.max(...P.slice(0, 8).map(p => p[1])), W = (claw ? clamp(drag / Math.max(.05, top), A.y > .64 ? 3 : 0, 8) : Math.min(8, 1 + 12 * Math.acos(clamp(A.y, -1, 1)))) * DT, m = P.slice(0, 16).reduce((m, p) => p[1] < m[1] - 1e-4 ? p : m), Q = new C.Quaternion(); Q.setFromAxisAngle(V(-A.z / h, 0, A.x / h), W);
+      // กรวยลุกอยู่หน้าใบพัด ไม่ซ้อนกับแกนที่ปัดหรือตัวหุ่น: ขอบฐานไถลออกไปข้างหน้าเท่าที่จำเป็น
+      const S1 = p => (p[0] - r.x) * ox + (p[2] - r.z) * oz, need = claw ? 0 : side === 0 ? P.reduce((k, p) => p[1] > arm[1] - .045 && p[1] < arm[1] + .06 ? Math.max(k, arm[0] + .022 - S1(p)) : k, 0) : (side === 1 ? .216 : .165) - Math.min(...P.slice(0, 16).map(S1)), k = clamp(need, 0, .007), go = claw ? 0 : Math.max(0, u.x * ox + u.z * oz), a = 1 - Math.exp(-DT * 40), e = Q.vmult(V(o.x - m[0], o.y - m[1], o.z - m[2]));
+      o.x = m[0] + e.x + k * ox; o.y = Math.max(m[1], .001) + e.y; o.z = m[2] + e.z + k * oz; Q.mult(b.quaternion, b.quaternion); b.quaternion.normalize(); g.set(0, 0, 0); v.x += (go * ox - v.x) * a; v.z += (go * oz - v.z) * a; v.y = 9.81 * DT;
+    }
+  }
+  // กันกรวยจมในหุ่น: ชิ้นบาง ๆ เช่นนิ้วก้ามหรือล้อ ถ้ากรวยยังล้ำเข้าไปให้ดันออกทางที่สั้นที่สุด พร้อมหยุดความเร็วที่พุ่งเข้าหา
+  evict() {
+    for (const it of this.items) if (it.kind === 'cone' && it.st === 'free') for (const r of this.robots) {
+      if (r.off || hyp(it.p.x - r.x, it.p.z - r.z) > .5 || (r.rel === it) || (it.hk && it.hk.r === r) ) continue; const over = r.pr && r.pr.it === it, c = Math.cos(r.h), n = Math.sin(r.h), b = it.b, o = b.position, B = r.b.position, S = this.shell(r); let mx = 0, my = 0, mz = 0;
+      const T = v => [v[0] * c - v[2] * n, v[1], v[0] * n + v[2] * c]; for (const k of this.coneBox(it)) { const K = { c: T([k.c[0] + mx - B.x, k.c[1] + my, k.c[2] + mz - B.z]), h: k.h, A: k.A.map(T) }; for (const q of S) { if (q.bl || (q.g === 1 && (r.let > 0 || (!r.human && it.res === r)))) continue; const d = sink(K, q) - .003; if (d <= 0) continue; if (HN[1] < -.5) { if (q.g === 1) continue; const u = K.c[0] - q.c[0], v = K.c[2] - q.c[2], s = Math.abs(u) - q.h[0] > Math.abs(v) - q.h[2]; HN[0] = s ? Math.sign(u) : 0; HN[1] = 0; HN[2] = s ? 0 : Math.sign(v) } if ((over && q.g === 1 && q.h[1] + K.A.reduce((m, a, i) => m + Math.abs(a[1]) * K.h[i], 0) - q.c[1] + K.c[1] < .016)) continue; const m = Math.min(d, .008), f = HN[0] * m, l = HN[2] * m; mx += f * c + l * n; my += Math.max(0, HN[1] * m); mz += -f * n + l * c; K.c[0] += f; K.c[2] += l } }
+      const d = hyp(mx, my, mz); if (d < 1e-6) continue; const x = mx / d, y = my / d, z = mz / d, u = r.b.velocity, w = r.b.angularVelocity.y, v = b.velocity, a = (u.x + w * (o.z - B.z) - v.x) * x - v.y * y + (u.z - w * (o.x - B.x) - v.z) * z, e = Math.min(1, .008 / d); o.x += mx * e; o.y += my * e; o.z += mz * e; if (a > 0) { v.x += a * x; v.y += a * y; v.z += a * z } b.wakeUp(); b.aabbNeedsUpdate = true;
+    }
+  }
+  // ผิวหุ่นที่ชนกรวยได้: แขนปัด แกนใบพัด ก้าม ขาหนีบ และล้อ ตามรูปทรงที่วาดจริง (เปิดเฉพาะตอนมีกรวยอยู่ใกล้)
+  coat(r) {
+    const b = r.b, near = this.items.some(i => i.kind === 'cone' && i.st === 'free' && hyp(i.p.x - r.x, i.p.z - r.z) < .7); if (!near && !r.coated) return; r.coated = near; const pick = !r.human && this.items.some(i => i.kind === 'cone' && i.st === 'free' && i.res === r && i.p.y < .2 && hyp(i.p.x - r.x, i.p.z - r.z) < .6), S = near ? this.shell(r) : [];
+    r.cs.forEach((k, i) => { if (!k) return; const q = S[i], hide = !q || (i > 15 && i < 21 && (r.held || r.rel || r.let > 0)); b.shapes[k].collisionFilterMask = hide ? 0 : G.CONE; if (hide || ((r.pr || pick) && q.g === 1)) { b.shapes[k].collisionFilterMask = 0; return } b.shapeOffsets[k].set(...q.c); if (q.g === 3) b.shapeOrientations[k].setFromAxisAngle(ZAX, r.la) }); b.aabbNeedsUpdate = true;
   }
   sweepTick(r) {
     this.tipUp(r);
@@ -519,9 +566,9 @@ export class Sim {
     }
     if (r.sweep > 0) r.sweep -= DT; if (r.tow || !(r.sweep > 0 || (r.human && r.intake))) return; const c = Math.cos(r.h), n = Math.sin(r.h);
     for (const it of this.items) {
-      if (!this.sweepable(r, it)) continue; const N = this.touch(r, it); if (!N || N[1] > -.25) continue; if (it.st === 'fort') { const { x, y, z } = it.p; this.free(it, x, y + .001, z, it.yaw) }
-      const b = it.b, v = b.velocity, u = r.b.velocity, [f] = this.loc(r, it.p.x, it.p.z), go = (f > .225 ? .8 : .1) * -N[1]; b.wakeUp(); if (!(it.sw > this.t)) { v.y = it.kind === 'cone' ? .8 : .45 } it.sw = this.t + .4;
-      const q = 1 - Math.exp(-DT * 22), tx = u.x - go * c, tz = u.z + go * n; v.x += (tx - v.x) * q; v.z += (tz - v.z) * q; if (it.kind === 'cone') { b.angularVelocity.x += (n * 4 - b.angularVelocity.x) * q * .5; b.angularVelocity.z += (c * 4 - b.angularVelocity.z) * q * .5 }
+      if (!this.sweepable(r, it)) continue; if (it.kind === 'cone') { if (hyp(it.p.x - r.x, it.p.z - r.z) < .5) this.shove(it, this.brush(r, it, this.conePts(it), [[ARM.up.f, r.ua, ARM.R[1] + .01, 0, -.225, .181, .6, true]], 30, 1, 1)); continue } const N = this.touch(r, it); if (!N || N[1] > -.25) continue; if (it.st === 'fort') { const { x, y, z } = it.p; this.free(it, x, y + .001, z, it.yaw) }
+      const b = it.b, v = b.velocity, u = r.b.velocity, [f] = this.loc(r, it.p.x, it.p.z), go = (f > .225 ? .8 : .1) * -N[1]; b.wakeUp(); if (!(it.sw > this.t)) { v.y = .45 } it.sw = this.t + .4;
+      const q = 1 - Math.exp(-DT * 22), tx = u.x - go * c, tz = u.z + go * n; v.x += (tx - v.x) * q; v.z += (tz - v.z) * q;
     }
   }
   rodUsed(s, t) { return this.items.some(i => i.kind === 'flag' && i.own === s && i.t === t) }
@@ -590,7 +637,7 @@ export class Sim {
       if (i.st === 'gone' || i.kind === 'flag') continue; const b = isB(i), near = R.some(r => hyp(r.x - i.p.x, r.z - i.p.z) < .62), free = i.st === 'free', o = { i, b, free, rob: i.st === 'bay' || i.st === 'held' ? i.rob : null, bay: i.st === 'bay', D: [0, 0, 0], ref: null, on: free ? i.b.sleepState !== 2 || near : true };
       if (!b && i.st !== 'free' && i.st !== 'fixed') continue; if (i.st === 'anim' || (!o.on && !near)) { if (i.st === 'anim') continue }
       if (b) o.K = [{ c: [i.p.x, i.p.y, i.p.z], h: H, A: free ? quatAx(i.b.quaternion) : i.st === 'bay' ? quatAx(i.q) : yawAx(i.yaw) }];
-      else { const A = free ? quatAx(i.b.quaternion) : yawAx(i.yaw), k = (hx, hy, d) => ({ c: [i.p.x + A[1][0] * d, i.p.y + A[1][1] * d, i.p.z + A[1][2] * d], h: [hx, hy, hx], A }); o.K = i.kind === 'cone' ? [k(.059, .009, -.075), k(.030, .07, .015)] : [k(.034, .05, -.09), k(.024, .09, .05)] } L.push(o);
+      else { const A = free || (i.kind === 'cone' && i.b) ? quatAx(i.b.quaternion) : yawAx(i.yaw), k = (hx, hy, d) => ({ c: [i.p.x + A[1][0] * d, i.p.y + A[1][1] * d, i.p.z + A[1][2] * d], h: [hx, hy, hx], A }); o.K = i.kind === 'cone' ? [k(.059, .009, -.075), k(.030, .07, .015)] : [k(.034, .05, -.09), k(.024, .09, .05)] } L.push(o);
     }
     const act = L.filter(o => o.b && (o.on || o.rob)); if (!act.length) return; const W = new Map(), shift = (o, x, y, z) => { for (const k of o.K) { k.c[0] += x; k.c[1] += y; k.c[2] += z } o.D[0] += x; o.D[1] += y; o.D[2] += z };
     const push = (r, x, z) => { r.mv[0] += x; r.mv[1] += z; r.x += x; r.z += z; for (const o of L) if (o.rob === r) for (const k of o.K) { k.c[0] += x; k.c[2] += z } if (r.tow) { const t = this.fort[r.s], q = F.find(q => q.f === t); q.mv[0] += x; q.mv[1] += z; if (q.B) for (const k of q.B) { k.c[0] += x; k.c[2] += z } for (const o of L) if (o.i.st === 'fort' && o.i.fort === t) for (const k of o.K) { k.c[0] += x; k.c[2] += z } } };
@@ -632,8 +679,11 @@ export class Sim {
   }
   // กรวยที่หล่นสวมเสาเองจริง ๆ (รูครอบเสาและตั้งตรง) นับว่าเสียบแล้ว ไม่ว่าจะปล่อยจากก้ามหรือกลิ้งลงมาเอง
   thread(it) {
-    const s = Math.sign(it.p.x), t = Math.sign(it.p.z), x = s * D.postX, z = t * D.postZ, n = this.cones(s, t); if (n >= CONES || hyp(it.p.x - x, it.p.z - z) > .032 || it.p.y > D.postY - .083 || it.b.quaternion.vmult(YAX).y < .9) return;
-    const p = it.p; this.take(it); it.st = 'anim'; it.rob = null; it.post = s * 10 + t; it.a = { t: .35, from: [p.x, p.y, p.z], yaw0: it.yaw, k: { x, z, y: .127 + n * .172, fix: s * 10 + t, t } };
+    const s = Math.sign(it.p.x), t = Math.sign(it.p.z), x = s * D.postX, z = t * D.postZ, b = it.b, n = hyp(it.p.x - x, it.p.z - z) < .032 ? this.cones(s, t) : CONES, y = .127 + n * .172, v = b.velocity, w = b.angularVelocity;
+    // รูลื่นไถลลงตามเสา ผนังรูประคองให้หายแกว่ง
+    if (n < CONES && it.p.y < D.postY - .05 && it.p.y > y - .02) { if (it.p.y > y + .035) { it.lo = this.t + .02; b.material = this.mL } const e = 1 - 6 * DT; w.x *= e; w.z *= e; w.y *= 1 - 14 * DT }
+    if (n >= CONES || Math.abs(it.p.y - y) > .012 || b.quaternion.vmult(YAX).y < .97 || (b.sleepState !== 2 && (hyp(v.x, v.y, v.z) > .03 || hyp(w.x, w.y, w.z) > .4))) { it.sit = 0; return }
+    if ((it.sit = (it.sit || 0) + DT) < .25) return; it.sit = 0; it.st = 'fixed'; it.rob = null; it.post = s * 10 + t; this.stay(it, true);
   }
   sockets(r, it) {
     const s = r.s, o = [], [hx, hz] = this.gp(r, REACH);
@@ -665,7 +715,7 @@ export class Sim {
     const w = .055, q = it.hh; if (this.statics.some(a => p.x + w > a[0] && p.x - w < a[1] && p.y + q > a[2] + .006 && p.y - q < a[3] - .006 && p.z + w > a[4] && p.z - w < a[5])) { this.say('info', { txt: 'ปล่อยไม่ได้ ของค้ำโครงสนามอยู่' }); return false }
     r.held = null; this.free(it, p.x, p.y, p.z, it.yaw); it.b.velocity.set(r.b.velocity.x, 0, r.b.velocity.z); return true;
   }
-  catch(r, it) { it.q0 = new C.Quaternion(); if (it.st === 'free') it.q0.copy(it.b.quaternion); else it.q0.setFromEuler(0, it.yaw, 0); const ax = it.q0.vmult(V(1, 0, 0)); it.yaw = Math.atan2(-ax.z, ax.x); it.yo = Math.round(wrap(it.yaw - r.h) / (PI / 2)) * PI / 2; it.k = 0; it.d = null; it.sk = 0; this.take(it); it.st = 'held'; it.rob = r; it.fort = null; it.post = 0; it.done = 0; r.held = it; it.from = [it.p.x, it.p.y, it.p.z, 0]; this.say('grab', { r }) }
+  catch(r, it) { it.q0 = new C.Quaternion(); if (it.st === 'free') it.q0.copy(it.b.quaternion); else it.q0.setFromEuler(0, it.yaw, 0); const ax = it.q0.vmult(V(1, 0, 0)); it.yaw = Math.atan2(-ax.z, ax.x); it.yo = it.kind === 'cone' ? wrap(it.yaw - r.h) : Math.round(wrap(it.yaw - r.h) / (PI / 2)) * PI / 2; it.k = 0; it.d = null; it.sk = 0; this.take(it); it.st = 'held'; it.rob = r; it.fort = null; it.post = 0; it.done = 0; r.held = it; it.from = [it.p.x, it.p.y, it.p.z, 0]; this.say('grab', { r }) }
   grip(r) {
     if (r.human && this.phase !== 'auto') return this.pinch(r);
     if (!this.running || r.rel || (r.held && r.held.from[3] < .45)) return false;
@@ -800,19 +850,19 @@ export class Sim {
   postAt(x, z) { const s = Math.sign(x) || 1, t = Math.sign(z) || 1, X = s * D.postX, Z = t * D.postZ; return hyp(x - X, z - Z) < .12 ? [X, Z, this.cones(s, t)] : null }
   // กรวยพ้นก้าม: why 0 = หลุดเพราะโดนชน, 1 = ถูกดึงไถลออก, 2 = กดแรงจนดีดออก, ไม่ระบุ = ผู้เล่นอ้าก้ามเอง
   slip(r, why) {
-    const it = r.held, b = it.b, c = Math.cos(r.h), n = Math.sin(r.h); r.held = null; it.ph = null; it.st = 'free'; it.rob = null; it.done = 0; b.allowSleep = true; for (const s of b.shapes) s.collisionFilterMask = ~G.GRIP; b.wakeUp(); it.p.copy(b.position); if (why === undefined) return;
+    const it = r.held, b = it.b, c = Math.cos(r.h), n = Math.sin(r.h); r.held = null; r.let = .26; it.ph = null; it.st = 'free'; it.rob = null; it.done = 0; b.allowSleep = true; for (const s of b.shapes) s.collisionFilterMask = ~G.GRIP; b.wakeUp(); it.p.copy(b.position); if (why === undefined) return;
     if (why === 2) { const top = b.position.y > D.postY + .04 ? 2 : 1; b.velocity.x += -n * .45 * top; b.velocity.z += -c * .45 * top; b.velocity.y = .4 * top; b.angularVelocity.x += -c * 3; b.angularVelocity.z += n * 3 } this.say('info', { txt: ['กรวยหลุดจากก้าม', 'กรวยไถลหลุดจากก้าม', 'กดแรงไป กรวยหลุดจากก้าม — รูต้องตรงเสาก่อน'][why] });
   }
   // กลับเป็นของที่ติดไปกับก้าม (สลับไปให้บอตขับ)
-  stiff(it) { this.take(it); it.b.allowSleep = true; for (const s of it.b.shapes) s.collisionFilterMask = ~G.GRIP; it.ph = null; it.q0.copy(it.b.quaternion); it.from = [it.p.x, it.p.y, it.p.z, 1]; it.k = 1; it.d = [0, 0]; it.y0 = 0; it.yo = Math.round(wrap(it.yaw - (it.rob ? it.rob.h : 0)) / (PI / 2)) * PI / 2 }
+  stiff(it) { this.take(it); it.b.allowSleep = true; for (const s of it.b.shapes) s.collisionFilterMask = ~G.GRIP; it.ph = null; it.q0.copy(it.b.quaternion); it.from = [it.p.x, it.p.y, it.p.z, 1]; it.k = 1; it.d = [0, 0]; it.y0 = 0; it.yo = wrap(it.yaw - (it.rob ? it.rob.h : 0)) }
   // กรวยที่เสียบแล้วเป็นของแข็งอยู่กับที่: ใบถัดไปวางซ้อนบนยอดได้จริง
-  stay(it) {
-    const b = it.b; b.type = C.Body.STATIC; b.mass = 0; b.updateMassProperties(); if (!it.cap) { it.cap = 1; b.addShape(this.shape(new C.Box(V(.055, .002, .055)), G.PROP, G.PROP), V(0, .085, 0)) } for (const s of b.shapes) s.collisionFilterMask = G.PROP; b.velocity.setZero(); b.angularVelocity.setZero(); b.position.copy(it.p); b.quaternion.setFromEuler(0, it.yaw, 0); if (!b.world) this.w.addBody(b);
+  stay(it, asis) {
+    const b = it.b; b.type = C.Body.STATIC; b.mass = 0; b.updateMassProperties(); if (!it.cap) { it.cap = 1; b.addShape(this.shape(new C.Box(V(.055, .002, .055)), G.PROP, G.PROP), V(0, .085, 0)) } for (const s of b.shapes) s.collisionFilterMask = G.PROP; b.velocity.setZero(); b.angularVelocity.setZero(); if (!asis) { b.position.copy(it.p); b.quaternion.setFromEuler(0, it.yaw, 0) } if (!b.world) this.w.addBody(b);
   }
   // เสียบกรวย (บอต): ก้ามหนีบกรวยค้างไว้ ลิฟต์ลดลงพากรวยรูดลงตามเสาจนฐานวางสุด แล้วก้ามจึงอ้าปล่อย (ถ้าก้ามติดโครงสนามก่อนถึงพื้น ปล่อยตรงนั้นให้หล่นต่อเอง)
   lower(r, it, a) {
     const k = a.k, g = GRIP[it.kind], q = Math.min(1, a.t += DT / .16), end = k.y - g, y = Math.max(end, r.lift - LIFT_V * DT), J = y => CLAW.reduce((m, [f0, f1, y0, y1, l0, l1]) => m + this.solid(r, [GF + f0, GF + f1, y + y0, y + y1, l0, l1]), 0), hit = J(y) > J(r.lift) + 1e-5;
-    r.close = 1; r.lockZ = .05; if (!hit && q >= 1) r.lift = y; it.p.set(a.from[0] + (k.x - a.from[0]) * q, r.lift + g, a.from[2] + (k.z - a.from[2]) * q); it.yaw = a.yaw0 + wrap(Math.round(a.yaw0 / (PI / 2)) * PI / 2 - a.yaw0) * q;
+    r.close = 1; r.lockZ = .05; if (!hit && q >= 1) r.lift = y; it.p.set(a.from[0] + (k.x - a.from[0]) * q, r.lift + g, a.from[2] + (k.z - a.from[2]) * q); it.yaw = a.yaw0;
     if (q < 1 || (!hit && r.lift > end + .0005)) return; it.a = { t: it.p.y - k.y < .004 ? 1 : .35, from: [it.p.x, it.p.y, it.p.z], yaw0: it.yaw, k }; r.want = r.lift;
   }
   // ช่องว่างกลางก้ามคร่อมเสาอยู่ไหม: เสาลอดระหว่างขาหนีบได้ ใช้รูปทรงจริงของก้ามแทนกล่องกันชนรวม
@@ -845,17 +895,17 @@ export class Sim {
     b.velocity.x += dvx * m; b.velocity.z += dvz * m; b.angularVelocity.y += clamp(tw - b.angularVelocity.y, -.3, .3);
     b.pair = r.tow ? this.fort[r.s].b : null;
     // เสายก: เลือกความสูงให้เองตามสิ่งที่อยู่ตรงหน้า
-    const man = r.human && this.phase !== 'auto'; r.near = live && !man ? this.find(r) : null; r.manualLift -= DT;
+    const man = r.human && this.phase !== 'auto'; r.near = live && !man ? this.find(r) : null; r.manualLift -= DT; r.let -= DT;
     if (live && r.auto && r.manualLift <= 0) { const c = r.near || (r.lowTo === ARM.shelf ? null : this.find(r, true)); r.want = r.hi > this.t && r.held ? r.max : r.tall > this.t && !r.held ? Math.max(PARK, r.park) : c && c.do !== 'sweep' && c.do !== 'eject' ? c.y : r.held ? Math.max(.2, r.held.hh + .03) : r.park }
     if (r.pend > 0) { r.pend -= DT; if (r.near && Math.abs(r.near.y - r.lift) < .05) this.grip(r) }
     if (r.held && !man && r.held.from[3] < .8) r.want = Math.min(r.max, r.held.from[1] + (r.held.from[3] < .28 ? 0 : .035)); else if (r.held && !r.held.ph && !r.near && r.want < r.lift && this.heldHits(r, r.lift - .01)) r.want = r.lift;   // หยิบแล้วยกพ้นที่วางก่อน และไม่ลดของลงไปทะลุโครงสร้าง
-    r.lockZ = (r.lockZ || 0) - DT; if (r.lockZ <= 0) { const y = r.lift + clamp(clamp(r.want, r.held ? Math.max(.07, r.held.hh - (GRIP[r.held.kind] || 0)) : .07, r.max) - r.lift, -LIFT_V * DT, LIFT_V * DT), H = r.held && r.held.ph, J = y => man && this.slot(r) ? this.claw(r, y) : this.solid(r, [GF - .142, GF + .101, y - .051, y + .073, -.283, -.209]); if (y !== r.lift && !(H && y < r.lift && H.ey < -.010) && J(y) <= J(r.lift) + 1e-5) r.lift = y }   // ก้ามไม่กดลงหรือดันขึ้นทะลุโครงสนาม
-    b.shapeOffsets[2].y = r.lift + .012; const slot = man && this.slot(r); b.shapes[2].collisionFilterMask = slot || (r.rel && r.rel.a.by) ? G.WALL | G.FORT | G.ROB : G.WALL | G.STR | G.FORT | G.ROB; { const w = r.rel ? (r.gw || .06) + .006 : .077, op = w + ((r.gw || .06) - w) * r.close + .004; for (const i of [18, 19]) { b.shapeOffsets[i].x = GF + (i === 18 ? -op : op); b.shapeOffsets[i].y = r.lift; b.shapes[i].collisionFilterMask = (r.held || r.rel ? 0 : G.PROP) | (slot ? G.STR : 0) } } b.shapeOffsets[15].y = r.lift + .020; b.shapeOffsets[16].y = r.lift + .066; b.shapeOffsets[5].y = r.lift + (r.held ? GRIP[r.held.kind] || 0 : 0); b.shapes[5].collisionFilterMask = r.held && r.held.from[3] > .9 && !(r.near && r.near.do === 'place') ? G.WALL | (r.held.ph && r.held.ph.on ? 0 : G.STR) | G.FORT | G.ROB : 0; b.aabbNeedsUpdate = true;
+    r.lockZ = (r.lockZ || 0) - DT; if (r.lockZ <= 0) { const y = r.lift + clamp(clamp(r.want, r.held ? Math.max(.07, r.held.hh - (GRIP[r.held.kind] || 0)) : .07, r.max) - r.lift, -LIFT_V * DT, LIFT_V * DT), H = r.held && r.held.ph, J = y => man && this.slot(r) ? this.claw(r, y) : this.solid(r, [GF - .142, GF + .101, y - .051, y + .073, -.283, -.209]); if (y !== r.lift && !(H && y < r.lift && H.ey < (H.home ? -.002 : -.010)) && !(man && !r.held && !r.rel && y < r.lift && (this.t - (r.flip || -1) < .1 || (this.onCone(r, y) || { d: 0 }).d > .002)) && J(y) <= J(r.lift) + 1e-5) r.lift = y }   // ก้ามไม่กดลงหรือดันขึ้นทะลุโครงสนาม
+    b.shapeOffsets[2].y = r.lift + .012; const slot = man && this.slot(r); b.shapes[2].collisionFilterMask = slot || (r.rel && r.rel.a.by) ? G.WALL | G.FORT | G.ROB : G.WALL | G.STR | G.FORT | G.ROB; { const w = r.rel ? (r.gw || .06) + .006 : .077, op = w + ((r.gw || .06) - w) * r.close + .004; for (const i of [18, 19]) { b.shapeOffsets[i].x = GF + (i === 18 ? -op : op); b.shapeOffsets[i].y = r.lift; b.shapes[i].collisionFilterMask = (r.held || r.rel || r.pr || r.let > 0 ? 0 : G.PROP) | (slot ? G.STR : 0) } } b.shapeOffsets[15].y = r.lift + .020; b.shapeOffsets[16].y = r.lift + .066; b.shapeOffsets[5].y = r.lift + (r.held ? GRIP[r.held.kind] || 0 : 0); b.shapes[5].collisionFilterMask = r.held && r.held.from[3] > .9 && !(r.near && r.near.do === 'place') ? G.WALL | (r.held.ph && r.held.ph.on ? 0 : G.STR) | G.FORT | G.ROB : 0; b.aabbNeedsUpdate = true;
     // ป้อมปืน
     r.spin = (r.spin || 0) - DT; if (r.trig > 0) { const t = r.trig - DT; r.trig = 0; if (live && !this.shoot(r)) r.trig = t }
     const h0 = r.sol ? r.sol.hd : null; r.sol = this.solve(r); r.lead = h0 == null ? 0 : clamp(wrap(r.sol.hd - h0) / DT, -1.5, 1.5);
     this.arms(r); if (live && r.intake && !r.rev) this.pull(r); if (live) this.catchTop(r); this.lift(r, live); this.basket(r, live);
-    if (live) this.sweepTick(r); else r.sweep = 0; this.bayTick(r, live); this.hand(r);
+    if (live) this.sweepTick(r); else r.sweep = 0; this.bayTick(r, live); this.hand(r); this.press(r); this.coat(r);
     if (r.tow) { const f = this.fort[r.s], [x, z] = this.pt(r, ...r.tow.l), e = wrap(r.h + r.tow.dh - f.yaw); if (!live || hyp(x - f.x, z - f.z) > .15) r.tow = null; else { f.b.wakeUp(); const w = b.angularVelocity.y; f.b.velocity.x = b.velocity.x + w * (z - r.z) + (x - f.x) * 14; f.b.velocity.z = b.velocity.z - w * (x - r.x) + (z - f.z) * 14; f.b.angularVelocity.y = w + e * 14 } }
     // R24 ห้ามสัมผัสเครื่องหมาย X
     r.xcd = (r.xcd || 0) - DT; if (live && r.lift > .6 && r.xcd <= 0) { const [x, z] = this.gp(r, r.held ? .36 : .29); if (hyp(x, z) < .235 && r.lift < 1.0) { r.xcd = 4; this.penalty(r.s, 'R24 แตะเครื่องหมาย X'); this.xb.quaternion.set(0, 0, 0, 1); this.xb.angularVelocity.setZero() } }
@@ -871,9 +921,9 @@ export class Sim {
     for (const it of this.items) {
       if (it.ph) { it.p.copy(it.b.position); const a = it.b.quaternion.vmult(XAX); it.yaw = Math.atan2(-a.z, a.x) }
       if (it.st === 'free') { it.p.copy(it.b.position); if (it.b.sleepState !== 2 && (it.kind === 'letter' || it.kind === 'bonus')) { const q = it.b.quaternion, a = q.vmult(XAX), e = Math.abs(a.y) > .5 ? q.vmult(ZAX) : a; it.yaw = Math.atan2(-e.z, e.x); } if (Math.abs(it.p.x) > 2.45 || Math.abs(it.p.z) > 1.62 || it.p.y < -.2) { this.take(it); it.st = 'gone' } }
-      else if (it.st === 'anim' && !it.a.by) { const a = it.a, k = a.k; a.t += DT / (k.slide || (k.fix ? .48 : .32)); const e = clamp(a.t, 0, 1), xz = k.slide ? e : Math.min(1, e * (k.fix ? 3 : 1.6)), yy = k.slide ? Math.max(0, (e - .7) / .3) : k.fix ? Math.max(0, (e - .35) / .65) ** 2 : k.pin ? Math.max(0, (e - .35) / .65) : e; it.p.set(a.from[0] + (k.x - a.from[0]) * xz, a.from[1] + (k.y - a.from[1]) * yy, a.from[2] + (k.z - a.from[2]) * xz); it.yaw = a.yaw0 + wrap(Math.round(a.yaw0 / (PI / 2)) * PI / 2 - a.yaw0) * xz; if (e >= 1) { if (k.fix) { it.st = 'fixed'; it.post = k.fix; if (it.kind === 'cone') this.stay(it) } else { this.free(it, k.x, k.y, k.z, it.yaw); if (k.pin) it.done = 1; if (k.out) it.b.velocity.set(k.out[0], 0, k.out[1]) } } }
+      else if (it.st === 'anim' && !it.a.by) { const a = it.a, k = a.k; a.t += DT / (k.slide || (k.fix ? .48 : .32)); const e = clamp(a.t, 0, 1), xz = k.slide ? e : Math.min(1, e * (k.fix ? 3 : 1.6)), yy = k.slide ? Math.max(0, (e - .7) / .3) : k.fix ? Math.max(0, (e - .35) / .65) ** 2 : k.pin ? Math.max(0, (e - .35) / .65) : e; it.p.set(a.from[0] + (k.x - a.from[0]) * xz, a.from[1] + (k.y - a.from[1]) * yy, a.from[2] + (k.z - a.from[2]) * xz); if (it.kind !== 'cone') it.yaw = a.yaw0 + wrap(Math.round(a.yaw0 / (PI / 2)) * PI / 2 - a.yaw0) * xz; if (e >= 1) { if (k.fix) { it.st = 'fixed'; it.post = k.fix; if (it.kind === 'cone') this.stay(it) } else { this.free(it, k.x, k.y, k.z, it.yaw); if (k.pin) it.done = 1; if (k.out) it.b.velocity.set(k.out[0], 0, k.out[1]) } } }
     }
-    this.unsink(); this.unsinkBalls(); for (const it of this.items) if (it.kind === 'cone' && it.st === 'free' && it.b.sleepState !== 2 && Math.abs(it.p.x) > 2) this.thread(it);
+    this.unsink(); this.unsinkBalls(); this.evict(); for (const it of this.items) if (it.kind === 'cone' && it.st === 'free' && Math.abs(it.p.x) > 2) this.thread(it);
     for (const b of this.balls) if (b.st === 'in' || b.st === 'live') this.net(b);
     for (const b of this.balls) if (b.st === 'in') { if (b.p.y < D.fortTop || !this.inFort(b, b.fort, .335)) this.leave(b) } else if (b.st === 'live') {
       b.t += DT; const p = b.p; if (b.by && b.t > .3) b.b.shapes[0].collisionFilterMask = ~G.GRIP; b.b.linearDamping = p.y < .05 ? .45 : .01;
