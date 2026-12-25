@@ -286,30 +286,9 @@ export class View {
     const g = new T.Group(); g.add(K.crossBelt(this.km), K.blockIntake(this.km), K.shooter(this.km, [WHEEL[0] + DROP, WHEEL[1]]), K.battery(this.km)); return g;
   }
   // เพลาใบปัด: pos = ตำแหน่งใบตามแนวขวาง ทุกใบหันแฉกตรงกัน (ขนานกันทั้งแถว)
-  // ใบพัด TPU: ทุกแฉกที่กวาดผ่านผิวของที่ชนอยู่งอลู่ตามผิวนั้นแล้วดีดกลับเมื่อพ้น (คิดใน vertex shader, uB = [มุม, ระยะผิว] สองจุดต่อแถว)
-  tpu(m, R, pos) {
-    const G = m.geometry, p = G.attributes.position, n = pos.length; if (!G.attributes.aRow) { const a = new Float32Array(p.count); for (let i = 0; i < p.count; i++) { let b = 0; pos.forEach((z, j) => { if (Math.abs(p.getZ(i) - z) < Math.abs(p.getZ(i) - pos[b])) b = j }); a[i] = b } G.setAttribute('aRow', new T.BufferAttribute(a, 1)) }
-    const u = { uB: { value: pos.map(() => new T.Vector4(0, R, 0, R)) } }; m.userData.uB = u.uB.value; m.material = m.material.clone();
-    m.material.onBeforeCompile = s => {
-      s.uniforms.uB = u.uB; const f = x => x.toFixed(5), hub = Math.max(.0088, R * .19);
-      s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
-attribute float aRow; uniform vec4 uB[${n}]; vec3 tpuP; float tpuA;
-const float RT = ${f(R)}, HB = ${f(hub)};
-vec2 tpuLine(float s, float tb, float lag, vec2 dir, float h) {
-  float r = HB + (RT - HB) * s, a = tb + lag * s * s; vec2 q = r * vec2(cos(a), sin(a)); float o = dot(q, dir) - h;
-  if (o > 0.) q += -dir * o + vec2(-dir.y, dir.x) * o * .6 * s; return q; }
-void tpu(vec3 p) {
-  tpuP = p; tpuA = 0.; float r = length(p.xy); if (r <= HB * 1.03) return; vec4 b = uB[int(aRow + .5)]; float S = 1.0471976, tb = floor(atan(p.y, p.x) / S + .5) * S;
-  for (int k = 0; k < 2; k++) { vec2 c = k == 0 ? b.xy : b.zw; if (c.y >= RT) continue; float a = acos(clamp(c.y / RT, 0., 1.)), d = mod(tb - c.x + 3.1415927, 6.2831853) - 3.1415927; if (abs(d) >= a) continue;
-    vec2 e = vec2(cos(tb), sin(tb)), dir = vec2(cos(c.x), sin(c.x)); float s = clamp((dot(p.xy, e) - HB) / (RT - HB), 0., 1.), v = dot(p.xy, vec2(-e.y, e.x)), lag = min((a - d) * .75, 1.3), h = c.y - .0032;
-    vec2 q = tpuLine(s, tb, lag, dir, h), t = tpuLine(s + .04, tb, lag, dir, h) - tpuLine(max(s - .04, 0.), tb, lag, dir, h); t = length(t) > 1e-6 ? normalize(t) : e; tpuP.xy = q + vec2(-t.y, t.x) * v; tpuA = atan(t.y, t.x) - tb; return; }
-}`).replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
-tpu(position); { float c = cos(tpuA), q = sin(tpuA); objectNormal.xy = mat2(c, q, -q, c) * objectNormal.xy; }`).replace('#include <begin_vertex>', 'vec3 transformed = tpuP;');
-    }; m.material.customProgramCacheKey = () => 'tpu' + n + '_' + R; return m;
-  }
-  // ส่งจุดที่ใบกดอยู่ (กรอบหุ่น) ให้ shader เป็นกรอบเพลาที่กำลังหมุน
-  bend(m, tb, rot) { m.userData.uB.forEach((v, j) => v.set(tb[j * 4] - rot, tb[j * 4 + 1], tb[j * 4 + 2] - rot, tb[j * 4 + 3])) }
-  sweeper(key, R, pos, z0, z1) { return this.tpu(this.fused(key, () => { const g = new T.Group(), P = K.paddle(R, .0125); g.add(new T.Mesh(K.rodZ(.0033, z0, z1, 0, 0, 6), this.m.silver)); pos.forEach(z => g.add(new T.Mesh(P.clone().translate(0, 0, z), this.km.red))); return g }), R, pos) }
+  // ใบพัดแข็งที่หยุดเพราะชนของ: หมุนกลับจนปลายใบแค่แตะผิว ไม่จมเข้าไป (tb = [มุม, ระยะผิว] สองจุดต่อแถว)
+  rest(tb, R, rot, dt) { let j = -1, h = R - .0005; for (let i = 0; i < tb.length; i += 2) if (tb[i + 1] < h) { h = tb[i + 1]; j = i } if (j < 0) return 0; const S = PI / 3, a = Math.min(Math.acos(Math.min(1, Math.max(0, h / R))), S / 2), e = ((rot - tb[j]) % S + S) % S; return (Math.min(S - a, Math.max(a, e)) - e) * (1 - Math.exp(-dt * 16)) }
+  sweeper(key, R, pos, z0, z1) { return this.fused(key, () => { const g = new T.Group(), P = K.paddle(R, .0125); g.add(new T.Mesh(K.rodZ(.0033, z0, z1, 0, 0, 6), this.m.silver)); pos.forEach(z => g.add(new T.Mesh(P.clone().translate(0, 0, z), this.km.red))); return g }) }
   // หุ่น: โครงและกลไกจากไฟล์ Onshape ของทีม แยกกลุ่มที่ขยับได้ — ที่ปัดบนเลื่อนขึ้นลง ที่ปัดล่างหมุนรอบบานพับ
   robotMesh(r) {
     // root = พิกัดสนาม, g = ตัวโครงที่นั่งต่ำลง DROP ส่วนล้อ ก้าม และที่ปัดบนอิงความสูงจริงใน root
@@ -365,7 +344,7 @@ tpu(position); { float c = cos(tpuA), q = sin(tpuA); objectNormal.xy = mat2(c, q
       if (r.conv) { const d = r.conv * dt * (r.push > 0 ? r.vb || 0 : MOUTH.U); for (const o of R.shafts) o.rotation.y += o.userData.d * d / .0188 }
       if (r.conv && !r.held) R.jawW.rotation.y += r.conv * dt * (r.push > 0 ? r.vb || 0 : MOUTH.U) / .0225;   // ล้อที่ก้ามหมุนช่วยดึงบล็อกเข้า พร้อมล้อปากช่อง
       R.nip.forEach((o, i) => { if (r.conv) o.rotation.y += (i ? 1 : -1) * r.conv * dt * (r.push > 0 ? r.vb || 0 : MOUTH.U) / (i ? .0255 : MOUTH.star[2]) });
-      if (r.intake || r.drag || r.sweep > 0) { for (const o of [R.lowS, ...R.swp]) o.rotation.z -= dt * 15 * r.tw[0]; R.upS.rotation.z -= dt * (r.sweep > 0 ? 24 : 15) * r.tw[1] } this.bend(R.lowS, r.tb[0], r.la - PI / 2 + R.lowS.rotation.z); this.bend(R.upS, r.tb[1], R.upS.rotation.z); if (r.feed || r.load.some(o => o.at === 'lift')) for (const o of [...R.stars, R.drum, ...R.pair, ...R.link]) o.rotation.z -= dt * 20; if (r.belt) for (const o of R.cross) o.rotation.x += dt * 26; if (r.ammo || r.spin > 0) R.fly.rotation.x -= dt * 40;
+      if (r.intake || r.drag || r.sweep > 0) { for (const o of [R.lowS, ...R.swp]) o.rotation.z -= dt * 15 * r.tw[0]; R.upS.rotation.z -= dt * (r.sweep > 0 ? 24 : 15) * r.tw[1] } if (r.tw[0] < .05) { const q = this.rest(r.tb[0], ARM.R[0], r.la - PI / 2 + R.lowS.rotation.z, dt); for (const o of [R.lowS, ...R.swp]) o.rotation.z += q } if (r.tw[1] < .05) R.upS.rotation.z += this.rest(r.tb[1], ARM.R[1] * r.upR, R.upS.rotation.z, dt); R.upS.scale.set(r.upR, r.upR, 1); if (r.feed || r.load.some(o => o.at === 'lift')) for (const o of [...R.stars, R.drum, ...R.pair, ...R.link]) o.rotation.z -= dt * 20; if (r.belt) for (const o of R.cross) o.rotation.x += dt * 26; if (r.ammo || r.spin > 0) R.fly.rotation.x -= dt * 40;
     }
     // ลูกศรชี้หุ่นของผู้เล่น
     this.arrow.visible = !this.demo && this.mode !== 'chase'; this.arrow.position.set(me.x, Math.max(.78, me.lift + .3) + Math.sin(S.t * 4) * .015, me.z);
