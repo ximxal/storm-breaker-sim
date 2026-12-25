@@ -9,15 +9,16 @@ export const rodZ = (r, z0, z1, x = 0, y = 0, seg = 10) => new T.CylinderGeometr
 export const rodY = (r, y0, y1, x = 0, z = 0, seg = 14, r2 = r) => new T.CylinderGeometry(r2, r, y1 - y0, seg).translate(x, (y0 + y1) / 2, z);
 export const rodX = (r, x0, x1, y = 0, z = 0, seg = 16) => new T.CylinderGeometry(r, r, x1 - x0, seg).rotateZ(PI / 2).translate((x0 + x1) / 2, y, z);
 
-// ใบปัดยางหกแฉกแบบในคลิป: ดุมกลมรูหกเหลี่ยม แฉกเรียวปลายมน หนาตามแกนเพลา w
-export function paddle(R, w = .012, n = 6) {
-  const s = new T.Shape(), hub = Math.max(.0088, R * .19), a0 = .0034, a1 = .0025, u0 = Math.sqrt(hub * hub - a0 * a0);
-  for (let i = 0; i < n; i++) {
-    const a = i / n * 2 * PI, c = Math.cos(a), q = Math.sin(a), P = (u, v) => [u * c - v * q, u * q + v * c], tip = R - a1;
-    s[i ? 'lineTo' : 'moveTo'](...P(u0, -a0)); s.lineTo(...P(tip, -a1)); for (const t of [-.5, 0, .5]) s.lineTo(...P(tip + a1 * Math.cos(t * PI / 1.5), a1 * Math.sin(t * PI / 1.5))); s.lineTo(...P(tip, a1)); s.lineTo(...P(u0, a0));
-    const b = a + PI / n; s.lineTo(hub * Math.cos(b), hub * Math.sin(b));
-  }
-  hole(s, 0, 0, .0036, 6); return slab(s, w, 5, .0007);
+// ใบปัด TPU หกแฉกแบบในคลิป: ดุมกลมรูหกเหลี่ยม แฉกเรียวปลายมน ลบมุม หนาตามแกนเพลา w แบ่งเป็นท่อนตามยาว seg ท่อนให้งอโค้งได้
+export function paddle(R, w = .012, n = 6, seg = 9) {
+  const hub = Math.max(.0088, R * .19), a0 = .0034, a1 = .0025, u0 = Math.sqrt(hub * hub - a0 * a0) - .0006, s = new T.Shape(); for (let i = 0; i < n * 4; i++) { const a = i / n / 4 * 2 * PI; s[i ? 'lineTo' : 'moveTo'](hub * Math.cos(a), hub * Math.sin(a)) }
+  hole(s, 0, 0, .0036, 6); const H = slab(s, w, 5, .0007), g = H.index ? H.toNonIndexed() : H, P = [...g.attributes.position.array], b = .0008;
+  // หน้าตัดแปดเหลี่ยม (ลบมุม) ไล่ไปตามใบ ท่อนท้ายสอบเป็นปลายมน
+  const st = []; for (let k = 0; k <= seg; k++) st.push([u0 + (R - a1 - u0) * k / seg, a0 + (a1 - a0) * k / seg]); st.push([R - a1 * .35, a1 * .80], [R, a1 * .42]);
+  const ring = (u, v) => { const z = w / 2, c = Math.min(b, v * .4); return [[-v, -z + c], [-v + c, -z], [v - c, -z], [v, -z + c], [v, z - c], [v - c, z], [-v + c, z], [-v, z - c]].map(([y, q]) => [u, y, q]) }, L = st.map(q => ring(...q)), tri = [];
+  for (let k = 0; k + 1 < L.length; k++) for (let i = 0; i < 8; i++) { const j = (i + 1) % 8; tri.push(L[k][i], L[k + 1][j], L[k + 1][i], L[k][i], L[k][j], L[k + 1][j]) } const E = L[L.length - 1]; for (let i = 1; i < 7; i++) tri.push(E[0], E[i], E[i + 1]);
+  for (let i = 0; i < n; i++) { const c = Math.cos(i / n * 2 * PI), q = Math.sin(i / n * 2 * PI); for (const [x, y, z] of tri) P.push(x * c - y * q, x * q + y * c, z) }
+  const G = new T.BufferGeometry(); G.setAttribute('position', new T.Float32BufferAttribute(P, 3)); G.computeVertexNormals(); return G;
 }
 // จานแดงมีร่องตัว T สี่ร่องไว้เกี่ยวเส้นยาง (ขนาดตามไฟล์ Onshape)
 export function slotDisc(R, t = .003) {

@@ -1,7 +1,7 @@
 // ส่วนวาดภาพ 3 มิติ
 import * as T from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 import * as F from './field.js';
-import { GATE, gateEase, GF, BF, ARM, HOP, DRUM, WHEEL, DROP, MOUTH } from './sim.js';
+import { GATE, gateEase, GF, BF, ARM, HOP, DRUM, WHEEL, DROP, MOUTH, BLADE } from './sim.js';
 import { PARTS, MESH, DATA, UNIT, MATS } from './cad.js';
 import * as K from './parts.js';
 const { D, RED, BLUE, YEL } = F, PI = Math.PI;
@@ -286,7 +286,30 @@ export class View {
     const g = new T.Group(); g.add(K.crossBelt(this.km), K.blockIntake(this.km), K.shooter(this.km, [WHEEL[0] + DROP, WHEEL[1]]), K.battery(this.km)); return g;
   }
   // เพลาใบปัด: pos = ตำแหน่งใบตามแนวขวาง ทุกใบหันแฉกตรงกัน (ขนานกันทั้งแถว)
-  sweeper(key, R, pos, z0, z1) { return this.fused(key, () => { const g = new T.Group(), P = K.paddle(R, .0125); g.add(new T.Mesh(K.rodZ(.0033, z0, z1, 0, 0, 6), this.m.silver)); pos.forEach(z => g.add(new T.Mesh(P.clone().translate(0, 0, z), this.km.red))); return g }) }
+  // ใบพัด TPU: ทุกแฉกที่กวาดผ่านผิวของที่ชนอยู่งอลู่ตามผิวนั้นแล้วดีดกลับเมื่อพ้น (คิดใน vertex shader, uB = [มุม, ระยะผิว] สองจุดต่อแถว)
+  tpu(m, R, pos) {
+    const G = m.geometry, p = G.attributes.position, n = pos.length; if (!G.attributes.aRow) { const a = new Float32Array(p.count); for (let i = 0; i < p.count; i++) { let b = 0; pos.forEach((z, j) => { if (Math.abs(p.getZ(i) - z) < Math.abs(p.getZ(i) - pos[b])) b = j }); a[i] = b } G.setAttribute('aRow', new T.BufferAttribute(a, 1)) }
+    const u = { uB: { value: pos.map(() => new T.Vector4(0, R, 0, R)) } }; m.userData.uB = u.uB.value; m.material = m.material.clone();
+    m.material.onBeforeCompile = s => {
+      s.uniforms.uB = u.uB; const f = x => x.toFixed(5), hub = Math.max(.0088, R * .19);
+      s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
+attribute float aRow; uniform vec4 uB[${n}]; vec3 tpuP; float tpuA;
+const float RT = ${f(R)}, HB = ${f(hub)};
+vec2 tpuLine(float s, float tb, float lag, vec2 dir, float h) {
+  float r = HB + (RT - HB) * s, a = tb + lag * s * s; vec2 q = r * vec2(cos(a), sin(a)); float o = dot(q, dir) - h;
+  if (o > 0.) q += -dir * o + vec2(-dir.y, dir.x) * o * .6 * s; return q; }
+void tpu(vec3 p) {
+  tpuP = p; tpuA = 0.; float r = length(p.xy); if (r <= HB * 1.03) return; vec4 b = uB[int(aRow + .5)]; float S = 1.0471976, tb = floor(atan(p.y, p.x) / S + .5) * S;
+  for (int k = 0; k < 2; k++) { vec2 c = k == 0 ? b.xy : b.zw; if (c.y >= RT) continue; float a = acos(clamp(c.y / RT, 0., 1.)), d = mod(tb - c.x + 3.1415927, 6.2831853) - 3.1415927; if (abs(d) >= a) continue;
+    vec2 e = vec2(cos(tb), sin(tb)), dir = vec2(cos(c.x), sin(c.x)); float s = clamp((dot(p.xy, e) - HB) / (RT - HB), 0., 1.), v = dot(p.xy, vec2(-e.y, e.x)), lag = min((a - d) * .75, 1.3), h = c.y - .0032;
+    vec2 q = tpuLine(s, tb, lag, dir, h), t = tpuLine(s + .04, tb, lag, dir, h) - tpuLine(max(s - .04, 0.), tb, lag, dir, h); t = length(t) > 1e-6 ? normalize(t) : e; tpuP.xy = q + vec2(-t.y, t.x) * v; tpuA = atan(t.y, t.x) - tb; return; }
+}`).replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
+tpu(position); { float c = cos(tpuA), q = sin(tpuA); objectNormal.xy = mat2(c, q, -q, c) * objectNormal.xy; }`).replace('#include <begin_vertex>', 'vec3 transformed = tpuP;');
+    }; m.material.customProgramCacheKey = () => 'tpu' + n + '_' + R; return m;
+  }
+  // ส่งจุดที่ใบกดอยู่ (กรอบหุ่น) ให้ shader เป็นกรอบเพลาที่กำลังหมุน
+  bend(m, tb, rot) { m.userData.uB.forEach((v, j) => v.set(tb[j * 4] - rot, tb[j * 4 + 1], tb[j * 4 + 2] - rot, tb[j * 4 + 3])) }
+  sweeper(key, R, pos, z0, z1) { return this.tpu(this.fused(key, () => { const g = new T.Group(), P = K.paddle(R, .0125); g.add(new T.Mesh(K.rodZ(.0033, z0, z1, 0, 0, 6), this.m.silver)); pos.forEach(z => g.add(new T.Mesh(P.clone().translate(0, 0, z), this.km.red))); return g }), R, pos) }
   // หุ่น: โครงและกลไกจากไฟล์ Onshape ของทีม แยกกลุ่มที่ขยับได้ — ที่ปัดบนเลื่อนขึ้นลง ที่ปัดล่างหมุนรอบบานพับ
   robotMesh(r) {
     // root = พิกัดสนาม, g = ตัวโครงที่นั่งต่ำลง DROP ส่วนล้อ ก้าม และที่ปัดบนอิงความสูงจริงใน root
@@ -301,9 +324,9 @@ export class View {
     // ล้อที่ปากช่องดูดบล็อก (ซ้าย): ล้อแฉกระหว่างแผ่นประคอง ล้อยางซี่ด้านบน หมุนสวนกันดึงบล็อกเข้าท้องหุ่น
     const nip = [[MOUTH.star[0], MOUTH.star[1], 1], [MOUTH.nip[0], MOUTH.nip[1], 0]].map(([x, z, top]) => { const o = this.fused('nip' + top, () => { const o = new T.Group(), a = (q, m) => o.add(new T.Mesh(q, m)); a(K.starWheel((top ? MOUTH.star[2] : MOUTH.nip[2]) * .93, .026).translate(0, .121, 0), km.tire); a(K.rodY(.0036, .099, top ? .172 : .143, 0, 0, 6), silver); if (top) { a(K.spokeWheel(.0245, .015).translate(0, .1555, 0), km.tire); a(K.rodY(.0062, .1635, .167, 0, 0, 14), dark) } return o }); o.position.set(x, 0, z); g.add(o); return o });
     // ที่ปัดล่าง: วาดไว้ในท่าพับตั้ง จึงหมุนเพิ่มจาก 90° (เพลากับคานขวางลงร่องที่เว้นไว้บนแผ่นข้างพอดี)  |  ที่ปัดบน: ทั้งชุดเลื่อนตามราง
-    const low = new T.Group(); low.position.set(ARM.low[0], ARM.low[1], 0); cad('low', low).position.set(0, 0, 0); const lowS = this.sweeper('lowS', ARM.R[0], [-.158, -.093, -.056, -.019, .019, .056, .093, .1335], -.170, .146); lowS.position.set(0, ARM.low[2], 0); low.add(lowS); root.add(low);
+    const low = new T.Group(); low.position.set(ARM.low[0], ARM.low[1], 0); cad('low', low).position.set(0, 0, 0); const lowS = this.sweeper('lowS', ARM.R[0], BLADE[0], -.170, .146); lowS.position.set(0, ARM.low[2], 0); low.add(lowS); root.add(low);
     const swp = [0, ARM.low[2]].map(y => { const o = this.fused('swp', () => K.sweepPulley(km)); o.position.set(0, y, K.SWEEP.z); low.add(o); return o }); low.add(this.fused('swb', () => { const o = new T.Group(); o.add(K.sweepBelt(km, ARM.low[2])); return o }));   // รอกและสายพานของที่ปัดล่าง
-    const up = new T.Group(); cad('up', up).position.set(0, 0, 0); const upS = this.sweeper('upS', ARM.R[1], [-.2225, -.174, -.132, -.090, -.048, -.006, .036, .078, .120, .1785], -.230, .186); upS.position.set(ARM.up.f, 0, 0); up.add(upS); root.add(up);
+    const up = new T.Group(); cad('up', up).position.set(0, 0, 0); const upS = this.sweeper('upS', ARM.R[1], BLADE[1], -.230, .186); upS.position.set(ARM.up.f, 0, 0); up.add(upS); root.add(up);
     // สายพานสีเรียบ: เขียวดูดบล็อก (เพลาหกต้นหมุน), ดำขวางตะกร้าพาบอลไปชุดยิง, ดำคล้องรอกคู่ของชุดฟีด และรอกเชื่อม intake ล่างกับบน
     g.add(this.fused('belts', () => { const o = new T.Group(); o.add(K.intakeBelts(km), K.sideBelts(km)); return o }), K.crossRibs()); const shafts = K.RAIL.flatMap((q, i) => [q.z0, q.idle, q.z1].map(z => { const o = this.fused('ishaft', () => K.intakeShaft(km)); o.position.set(q.x, 0, z); o.userData.d = i ? 1 : -1; g.add(o); return o })), link = K.LINK.map(([x, y], i) => { const o = this.fused('link' + i, () => K.linkPulley(km, i)); o.position.set(x, y, 0); g.add(o); return o });
     // ที่กันบล็อกข้างขวา: ตั้งขวางไว้ หมุนไปข้างหน้าลงนอน 90° ตอนปล่อยบล็อก
@@ -337,12 +360,12 @@ export class View {
     for (const s of [-1, 1]) { const f = S.fort[s]; this.forts[s].position.set(f.x, 0, f.z); this.forts[s].rotation.y = f.yaw; this.roll(f, this.forts[s].userData.cast, dt) } this.x.rotation.y = S.xYaw; S.gates.forEach((g, i) => { const m = this.gateM[i]; m.position.z = g.t * (D.resZ + GATE.travel * gateEase(g.slide)) });
     for (const R of this.robots) {
       const r = R.r; R.g.position.set(r.b.position.x, 0, r.b.position.z); R.g.rotation.y = r.h; const v = r.b.velocity, c = Math.cos(r.h), q = Math.sin(r.h), vf = v.x * c - v.z * q, vl = v.x * q + v.z * c, w = r.b.angularVelocity.y;
-      R.wheels.forEach((o, i) => { const d = i % 2 ? 1 : -1, e = i < 2 ? -1 : 1; o.rotation.z -= (vf + d * e * vl * .9 + d * w * .2) * dt / .040 }); const cy = r.lift; R.cy = cy; if (Math.abs(cy - R.cy) < .012) R.cy = cy; R.car.position.y = R.cy; R.low.rotation.z = r.la - PI / 2; R.up.position.y = r.ua; R.upS.scale.set(r.flex, r.flex, 1);
+      R.wheels.forEach((o, i) => { const d = i % 2 ? 1 : -1, e = i < 2 ? -1 : 1; o.rotation.z -= (vf + d * e * vl * .9 + d * w * .2) * dt / .040 }); const cy = r.lift; R.cy = cy; if (Math.abs(cy - R.cy) < .012) R.cy = cy; R.car.position.y = R.cy; R.low.rotation.z = r.la - PI / 2; R.up.position.y = r.ua;
       const wide = r.rel ? (r.gw || .06) + .006 : .077, to = wide + ((r.gw || .06) - wide) * r.close, op = R.op + Math.max(-dt * .16, Math.min(dt * .16, to - R.op)), tw = (R.op - op) / K.LEAD * 2 * PI; R.op = op; R.scr.rotation.x += tw; R.mot.rotation.x += tw; R.fing.forEach((f, i) => f.position.x = i ? GF + op - .229 : GF - op - .199); R.gate.rotation.z = -PI / 2 * r.gate;
       if (r.conv) { const d = r.conv * dt * (r.push > 0 ? r.vb || 0 : MOUTH.U); for (const o of R.shafts) o.rotation.y += o.userData.d * d / .0188 }
       if (r.conv && !r.held) R.jawW.rotation.y += r.conv * dt * (r.push > 0 ? r.vb || 0 : MOUTH.U) / .0225;   // ล้อที่ก้ามหมุนช่วยดึงบล็อกเข้า พร้อมล้อปากช่อง
       R.nip.forEach((o, i) => { if (r.conv) o.rotation.y += (i ? 1 : -1) * r.conv * dt * (r.push > 0 ? r.vb || 0 : MOUTH.U) / (i ? .0255 : MOUTH.star[2]) });
-      if (r.intake || r.drag || r.sweep > 0) { for (const o of [R.lowS, ...R.swp]) o.rotation.z -= dt * 15; R.upS.rotation.z -= dt * (r.sweep > 0 ? 24 : 15) } if (r.feed || r.load.some(o => o.at === 'lift')) for (const o of [...R.stars, R.drum, ...R.pair, ...R.link]) o.rotation.z -= dt * 20; if (r.belt) for (const o of R.cross) o.rotation.x += dt * 26; if (r.ammo || r.spin > 0) R.fly.rotation.x -= dt * 40;
+      if (r.intake || r.drag || r.sweep > 0) { for (const o of [R.lowS, ...R.swp]) o.rotation.z -= dt * 15 * r.tw[0]; R.upS.rotation.z -= dt * (r.sweep > 0 ? 24 : 15) * r.tw[1] } this.bend(R.lowS, r.tb[0], r.la - PI / 2 + R.lowS.rotation.z); this.bend(R.upS, r.tb[1], R.upS.rotation.z); if (r.feed || r.load.some(o => o.at === 'lift')) for (const o of [...R.stars, R.drum, ...R.pair, ...R.link]) o.rotation.z -= dt * 20; if (r.belt) for (const o of R.cross) o.rotation.x += dt * 26; if (r.ammo || r.spin > 0) R.fly.rotation.x -= dt * 40;
     }
     // ลูกศรชี้หุ่นของผู้เล่น
     this.arrow.visible = !this.demo && this.mode !== 'chase'; this.arrow.position.set(me.x, Math.max(.78, me.lift + .3) + Math.sin(S.t * 4) * .015, me.z);
