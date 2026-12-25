@@ -15,9 +15,10 @@ export const TASKS = { bonus: 'ปัดบล็อกฝั่งตัวเ�
 // ช่วง z ที่หุ่นหันหน้าเข้าโต๊ะกลางแล้วชิดได้สุด (g = +1 หันไป +x): ด้านในติดเสาหอกลาง ด้านนอกติดขาปลายโต๊ะ
 export const TABZ = (z, g) => g * (z * g < 0 ? clamp(z * g, -.99, -.505) : clamp(z * g, .60, 1.06));
 const STIFF = 11;   // ความหนืดล้อตะกร้าตอนไม่มีใครลาก (ต่อวินาที)
-export const SPEED = { run: 1.25, tow: .58, turn: 3.4, acc: 8 };   // ความเร็วสูงสุดของหุ่นทุกตัวในสนาม ผู้เล่น เพื่อน และคู่แข่งทุกระดับใช้ชุดเดียวกัน (ม./วิ, เรเดียน/วิ, ม./วิ²)
+export const SPEED = { run: 1.25, tow: .65, turn: 3.4, spin: .85, acc: 8 };   // spin = หมุนตัวตอนลากตะกร้าอยู่
+// ความเร็วสูงสุดของหุ่นทุกตัวในสนาม ผู้เล่น เพื่อน และคู่แข่งทุกระดับใช้ชุดเดียวกัน (ม./วิ, เรเดียน/วิ, ม./วิ²)
 // คู่แข่งสองระดับบน: run = วิ่ง, tow = ลากป้อม (ม./วิ), acc = อัตราเร่ง, err = ความคลาดของลูกยิง, lead = ยิงดักป้อมที่กำลังเลื่อน, plan = เล่นตามแผนแบ่งหน้าที่ตัวยิง/ตัวลาก, x = เริ่มแย่งป้าย X คืนตอนเหลือกี่วินาที — โหมดยากมากเร็วกว่านี้ตั้งแต่ช่วงอัตโนมัติ
-const BUMP = { from: .38, m: 10, M: 38, e: .5, daze: .16, soft: .55 };   // หุ่นวิ่งกระแทกตะกร้า: แรงกระทำ = แรงปฏิกิริยา (M = มวลตะกร้ารวมแรงฝืดล้อและลูกบอล, daze = ล้อลื่นคุมไม่อยู่กี่วิ, soft = ค่อย ๆ เร่งใหม่กี่วิ)
+const BUMP = { from: .38, m: 38, M: 10, e: .5, gap: .3, J: .75, spin: 1.6 };   // หุ่นวิ่งกระแทกตะกร้า: แรงกระทำ = แรงปฏิกิริยา แต่หุ่นหนักกว่า (m = มวลหุ่น, M = มวลตะกร้า) ตะกร้าจึงเป็นฝ่ายกระเด็น (gap = ต้องห่างกันกี่วิถึงนับว่าชนใหม่, J = แรงเฉื่อยการหมุนของตะกร้า, spin = หมุนเร็วสุดหลังโดนชน)
 export const HOME = 50;   // แต้มต่อหุ่นหนึ่งตัวที่อยู่ในเขตเริ่มต้นตอนหมดช่วงบังคับเอง
 export const LATE = 24;   // โหมดยากมาก: ตัวลากป้อมเก็บลูกไว้ยิงรวดเดียวตอนเหลือกี่วินาที
 const WHEELS = [-.155, .120].flatMap(f => [-.1895, .1895].flatMap(l => [[f, l], [f - .04, l - .015], [f - .04, l + .015], [f + .04, l - .015], [f + .04, l + .015]]));   // กลางล้อและมุมทั้งสี่ของล้อมองจากด้านบน
@@ -1083,9 +1084,9 @@ export class Sim {
     if (r.push > 0) { r.cmd.vx *= .15; r.cmd.vz *= .15; r.cmd.w *= .15 }   // กำลังหนีบ/วาง: เคลื่อนช้า และถอยเองถ้าชิดเกิน
     r.auto = !r.human || this.phase === 'auto'; r.lock = !r.human || this.cfg.lock;   // auto: เสายก, lock: ล็อกเป้ายิง
     const cap = r.tow ? SPEED.tow : SPEED.run, L = hyp(r.cmd.vx, r.cmd.vz) || 1, k = Math.min(1, cap / L); let tx = r.cmd.vx * k, tz = r.cmd.vz * k, tw = clamp(this.steer(r, live), -SPEED.turn, SPEED.turn);
-    if (r.tow) { const f = this.fort[r.s], [x, z] = this.pt(r, ...r.tow.l), dx = x - f.x, dz = z - f.z, ox = x - r.x, oz = z - r.z; tx -= dx * 16; tz -= dz * 16; tw = tw * .5 - (oz * dx - ox * dz) / (ox * ox + oz * oz) * 8 - wrap(r.h + r.tow.dh - f.yaw) * 8 }   // จับป้อมอยู่ = ก้อนเดียวกัน: ป้อมติดอะไร หุ่นก็ติดด้วย ไม่ไถลจมเข้าหาป้อม
+    if (r.tow) { const f = this.fort[r.s], [x, z] = this.pt(r, ...r.tow.l), dx = x - f.x, dz = z - f.z, ox = x - r.x, oz = z - r.z; tx -= dx * 16; tz -= dz * 16; tw = clamp(tw * .5, -SPEED.spin, SPEED.spin) - (oz * dx - ox * dz) / (ox * ox + oz * oz) * 8 - wrap(r.h + r.tow.dh - f.yaw) * 8 }   // จับป้อมอยู่ = ก้อนเดียวกัน: ป้อมติดอะไร หุ่นก็ติดด้วย ไม่ไถลจมเข้าหาป้อม
     r.tv = [tx, tz]; if (r.al) { tw += r.al; if (Math.abs(r.al) > .02) r.hold = r.h }
-    const dvx = tx - b.velocity.x, dvz = tz - b.velocity.z, dl = hyp(dvx, dvz) || 1, bt = this.t - (r.bump ?? -9), m = Math.min(1, SPEED.acc * (bt < BUMP.daze ? .08 : bt < BUMP.soft ? .3 : 1) * DT / dl);
+    const dvx = tx - b.velocity.x, dvz = tz - b.velocity.z, dl = hyp(dvx, dvz) || 1, m = Math.min(1, SPEED.acc * DT / dl);
     b.velocity.x += dvx * m; b.velocity.z += dvz * m; b.angularVelocity.y += clamp(tw - b.angularVelocity.y, -.3, .3);
     b.pair = r.tow ? this.fort[r.s].b : null; if (r.tow) for (const o of [b, b.pair]) { const v = o.velocity, k = SPEED.tow / (hyp(v.x, v.z) || 1); if (k < 1) { v.x *= k; v.z *= k } }   // แรงดีดตอนจับป้อมต้องไม่ทำให้ลากเร็วเกินเพดาน
     // เสายก: เลือกความสูงให้เองตามสิ่งที่อยู่ตรงหน้า
@@ -1104,12 +1105,12 @@ export class Sim {
     // R24 ห้ามสัมผัสเครื่องหมาย X
     r.xcd = (r.xcd || 0) - DT; if (live && r.lift > .6 && r.xcd <= 0) { const [x, z] = this.gp(r, r.held ? .36 : .29); if (hyp(x, z) < .235 && r.lift < 1.0) { r.xcd = 4; this.penalty(r.s, 'R24 แตะเครื่องหมาย X'); this.xb.quaternion.set(0, 0, 0, 1); this.xb.angularVelocity.setZero() } }
   }
-  // หุ่นกระแทกตะกร้าที่ไม่ได้ลากอยู่: ทั้งคู่รับแรงดลเท่ากันแต่สวนทางกัน ตะกร้าหนักกว่าจึงขยับนิดเดียว หุ่นเบากว่าเด้งกลับ
+  // หุ่นกระแทกตะกร้าที่ไม่ได้ลากอยู่: ทั้งคู่รับแรงดลเท่ากันแต่สวนทางกัน หุ่นหนักกว่าจึงแค่ช้าลงแล้ววิ่งต่อ ตะกร้าเบากว่ากระเด็นออกไป โดนเยื้องข้างก็หมุนด้วย
   crash() {
-    const S = new Map(); for (const e of this.w.contacts) for (const r of this.robots) { const a = e.bi === r.b, o = a ? e.bj : e.bj === r.b ? e.bi : null, f = o && [this.fort[-1], this.fort[1]].find(f => f.b === o); if (!f || (r.tow && r.s === f.s)) continue; const g = a ? 1 : -1, nx = e.ni.x * g, nz = e.ni.z * g, L = hyp(nx, nz); if (L < .5) continue; const v = ((r.v0[0] - f.v0[0]) * nx + (r.v0[1] - f.v0[1]) * nz) / L, k = S.get(r); if (!k || v > k.v) S.set(r, { v, f, nx: nx / L, nz: nz / L }) }
-    for (const [r, { v, f, nx, nz }] of S) {
-      if (v < BUMP.from || this.t - (r.bump ?? -9) < BUMP.daze) continue; const { m, M } = BUMP, e = BUMP.e * Math.min(1, v), J = (1 + e) * v / (1 / m + 1 / M), t = this.robots.find(o => o.tow && o.s === f.s); r.bump = this.t;
-      const set = (b, u0, d) => { const u = b.velocity, w = u0[0] * nx + u0[1] * nz + d, c = u.x * nx + u.z * nz; u.x += (w - c) * nx; u.z += (w - c) * nz }; set(r.b, r.v0, -J / m); set(f.b, f.v0, J / M); if (t) set(t.b, t.v0, J / M); f.b.wakeUp(); const w = f.b.angularVelocity; w.y = clamp(w.y, -.9, .9); this.say('bump', { r, v });
+    const S = new Map(); for (const e of this.w.contacts) for (const r of this.robots) { const a = e.bi === r.b, o = a ? e.bj : e.bj === r.b ? e.bi : null, f = o && [this.fort[-1], this.fort[1]].find(f => f.b === o); if (!f || (r.tow && r.s === f.s)) continue; const g = a ? 1 : -1, nx = e.ni.x * g, nz = e.ni.z * g, L = hyp(nx, nz); if (L < .5) continue; const v = ((r.v0[0] - f.v0[0]) * nx + (r.v0[1] - f.v0[1]) * nz) / L, k = S.get(r), q = a ? e.rj : e.ri; if (!k || v > k.v) S.set(r, { v, f, nx: nx / L, nz: nz / L, qx: q.x, qz: q.z }) }
+    for (const [r, { v, f, nx, nz, qx, qz }] of S) { const near = this.t - (r.rub ?? -9) < BUMP.gap; r.rub = this.t;
+      if (v < BUMP.from || near) continue; const t = this.robots.find(o => o.tow && o.s === f.s), m = BUMP.m, M = BUMP.M + (t ? m : 0), e = BUMP.e * Math.min(1, v), J = (1 + e) * v / (1 / m + 1 / M);   // มีหุ่นจับตะกร้าอยู่ = หนักรวมกัน
+      const set = (b, u0, d) => { const u = b.velocity, w = u0[0] * nx + u0[1] * nz + d, c = u.x * nx + u.z * nz; u.x += (w - c) * nx; u.z += (w - c) * nz }; set(r.b, r.v0, -J / m); set(f.b, f.v0, J / M); if (t) set(t.b, t.v0, J / M); f.b.wakeUp(); const w = f.b.angularVelocity; w.y = t ? clamp(w.y, -.9, .9) : clamp((qz * nx - qx * nz) * J / BUMP.J, -BUMP.spin, BUMP.spin); this.say('bump', { r, v });
     }
   }
   /* ---------- วงรอบหลัก ---------- */
@@ -1544,7 +1545,7 @@ export class Sim {
       while (true) { const n = g.next(); if (n.done) { ok = n.value; break } if (o.inn && this.inStart(r) && m && this.inStart(m)) { ok = true; break } if ((w -= DT) < 0) { w = .4; if (swap()) { sw = true; break } } yield }
       if (sw) { yield; continue }
       if (this.inStart(r) && (ok || this.left < 2)) { while (this.phase === 'manual' && this.inStart(r) && !(o.inn && m && !this.inStart(m) && swap())) { const x = o.x - r.x, z = o.z - r.z, L = hyp(x, z), v = o.inn || L < .004 ? 0 : Math.min(.35, L * 6 + .03) / L; this.drive(r, x * v, z * v, v ? clamp(wrap(o.h - r.h) * 5, -2, 2) : 0); yield } yield; continue }
-      ban[o.t] = this.t + 1.5; const d = m ? hyp(r.x - m.x, r.z - m.z) : 9, c = this.clear(r), a = d < .62 ? [(r.x - m.x) / d, (r.z - m.z) / d] : [c[1], c[2]]; for (let t = 0; t < .35; t += DT) { this.drive(r, a[0] * .8, a[1] * .8, 0); yield } yield;
+      ban[o.t] = this.t + 3.5; const d = m ? hyp(r.x - m.x, r.z - m.z) : 9, c = this.clear(r), a = d < .62 ? [(r.x - m.x) / d, (r.z - m.z) / d] : [c[1], c[2]]; for (let t = 0; t < .35; t += DT) { this.drive(r, a[0] * .8, a[1] * .8, 0); yield } yield;
     }
   }
   // ตัวยิง: ของค้างบนโต๊ะกลางรีบปัดมาก่อน → ยิงจนลูกในตัวและในตะกร้าบนชั้นของตัวเองหมด → คีบกรวย → เก็บบอลตามพื้นจนหมดเวลา
