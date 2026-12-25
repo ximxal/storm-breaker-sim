@@ -144,7 +144,7 @@ const tipHint = (r, i) => { const [f, l] = sim.loc(r, i.p.x, i.p.z), q = i.b.qua
 const IT = i => i.kind === 'letter' ? 'ตัว ' + i.ch : i.kind === 'bonus' ? 'โบนัส ×' + i.val : i.kind === 'cone' ? 'กรวย' : 'หมุด';
 let hud = 0; function drawHud(dt) {
   for (const e of sim.ev) {
-    if (view.demo) continue; if (e.type === 'score') { toast(e.txt, e.s < 0 ? 'r' : 'u'); if (e.s === sim.me.s) beep(880, .09) } if (e.type === 'pen') { toast(e.txt, 'w'); beep(160, .4) } if (e.type === 'info') toast(e.txt, 'w'); if (e.type === 'bump' && e.r === sim.me) beep(95, .07, Math.min(.06, e.v * .05)); if (e.type === 'phase' && e.p === 'modify') keep();
+    if (view.demo) continue; if (e.type === 'score') { toast(e.txt, e.s < 0 ? 'r' : 'u'); if (e.s === sim.me.s) beep(880, .09) } if (e.type === 'pen') { toast(e.txt, 'w'); beep(160, .4) } if (e.type === 'info') toast(e.txt, 'w'); if (e.type === 'phase' && e.p === 'modify') keep();
     if (e.type === 'shot' && e.r === sim.me) beep(240, .05, .03); if (e.type === 'grab' && e.r === sim.me) beep(520, .05);
     if (e.type === 'phase') { beep(e.p === 'done' ? 330 : 660, .35); if (e.p === 'final') toast('รอบสุดท้าย: เก็บแต้มที่เหลือให้ครบ', 'w'); if (e.p === 'modify') toast('ช่วงปรับแต่งหุ่น: ลิฟต์คันนี้มีชั้นเดียว ความสูงเท่าเดิม', 'w'); if (e.p === 'done') finish() }
   } sim.ev = []; if (view.demo || (hud -= dt) > 0) return; hud = .08;
