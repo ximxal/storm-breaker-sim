@@ -137,7 +137,7 @@ let hud = 0; function drawHud(dt) {
   if (sim.phase === 'manual' && L !== drawHud.l) { if (L === 15) toast('อีก 15 วินาที: ใกล้หมดช่วงบังคับเอง', 'w'); if (L <= 5 && L) beep(440, .08) } drawHud.l = L;
   if (!$('mis').hidden) $('mis').innerHTML = table(s);
   let a = ''; const BAYS = r.bay.filter(b => sim.inBay(b)), at = Math.abs(r.x) < .62 && Math.abs(r.z) < .42 && r.lift > .02 && r.lift < .36;
-  if (sim.phase === 'auto') a = 'อัตโนมัติ: ' + ({ race: 'ปัดบล็อกฝั่งตัวเองลงจากโต๊ะ', bonus: 'ลากบล็อกไปโซนโบนัส' }[r.job] || TASKS[r.job] || 'รอให้เพื่อนทำงานเสร็จก่อน'); else if (!sim.running) a = { modify: `กด ${kn('KeyN')} เพื่อข้ามช่วงปรับแต่ง`, done: '' }[sim.phase] ?? 'เตรียมพร้อม';
+  if (sim.phase === 'auto') { const P = r.prog || [], p = P[r.pc]; a = p ? `โปรแกรมอัตโนมัติ ขั้น ${r.pc + 1}/${P.length}: ${p.txt}` : 'โปรแกรมอัตโนมัติจบแล้ว จอดรออยู่ตรงนี้' } else if (!sim.running) a = { modify: `กด ${kn('KeyN')} เพื่อข้ามช่วงปรับแต่ง`, done: '' }[sim.phase] ?? 'เตรียมพร้อม';
   else if (r.tow) a = `กำลังลากป้อม — ${kn('KeyX')} เพื่อปล่อย`; else if (at && !r.held) a = `ก้ามติดชั้นหอกลาง — ${kn('KeyR')} ยกให้พ้นก่อน`;
   else if (Math.abs(r.x) < .62 && Math.abs(r.x) > .3 && Math.abs(r.z) > .4 && Math.abs(r.z) < 1.2 && Math.abs(Math.cos(r.h)) > .97 && Math.cos(r.h) * r.x < 0 && Math.abs(TABZ(r.z, Math.sign(Math.cos(r.h))) - r.z) > .015) { const g = Math.sign(Math.cos(r.h)), d = (TABZ(r.z, g) - r.z) * g; a = `ชิดโต๊ะไม่สุด ติด${Math.abs(r.z) < .7 ? 'เสาหอกลาง' : 'ขาโต๊ะ'} — ${kn(d > 0 ? 'KeyD' : 'KeyA')} สไลด์${d > 0 ? 'ขวา' : 'ซ้าย'} ${Math.ceil(Math.abs(d) * 100)} ซม.` }
   else if (r.held && r.held.kind === 'cone' && (sim.overPost(r) || [9])[0] < .6) a = postHint(r);
