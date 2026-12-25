@@ -90,13 +90,13 @@ const slice = (P, Y) => { const o = []; for (const [i, j] of EDGE) { const a = P
 const near = (Q, f, l, R) => { let best = 9, bx, by, inside = true, ox, oy; for (let i = 0; i < Q.length; i++) { const a = Q[i], b = Q[(i + 1) % Q.length], ex = b[0] - a[0], ey = b[1] - a[1], L = ex * ex + ey * ey; if (L < 1e-10) continue; if (ex * (l - a[1]) - ey * (f - a[0]) < 0) inside = false; const k = clamp(((f - a[0]) * ex + (l - a[1]) * ey) / L, 0, 1), x = a[0] + ex * k, y = a[1] + ey * k, d = hyp(f - x, l - y); if (d < best) { best = d; bx = x; by = y; ox = ey / Math.sqrt(L); oy = -ex / Math.sqrt(L) } } if (best === 9 || (!inside && best >= R)) return null; if (inside) return [R + best, -ox, -oy, bx, by]; return best > 1e-7 ? [R - best, (bx - f) / best, (by - l) / best, bx, by] : [R, -ox, -oy, bx, by] };
 // พิกัดโปรแกรม auto ที่ซ้อมไว้แล้ว: การ์ด/ฝั่ง/ช่องเริ่ม → [แต้มบล็อกที่จะลาก, จุดจอดปัดที่ 1, ที่ 2 (z), จุดเกี่ยวบล็อก x, z, องศาที่เอียงจากหน้าโต๊ะ]
 export const AUTO_RUNS = {
-  '1/-1/-1': [12, -0.62, -0.87, -0.485, -0.439, 0], '1/-1/1': [9, 1, 0.66, -0.511, 1.056, 0], '1/1/-1': [3, -1, -0.66, 0.525, -1.119, 15],
-  '1/1/1': [6, 0.62, 0.93, 0.52, 0.432, 0], '2/-1/-1': [12, -0.99, -0.505, -0.502, -0.633, 0], '2/-1/1': [6, 1.06, 0.6, -0.517, 0.986, 0],
-  '2/1/-1': [12, -1.06, -0.72, 0.51, -0.691, 0], '2/1/1': [9, 0.505, 0.87, 0.47, 0.817, 0], '3/-1/-1': [9, -0.62, -0.87, -0.485, -0.469, 0],
-  '3/-1/1': [12, 1.06, 0.6, -0.522, 1.056, 0], '3/1/-1': [6, -0.94, -0.6, 0.504, -0.91, 0], '3/1/1': [3, 0.87, 0.62, 0.487, 0.689, 0],
-  '4/-1/1': [12, 1, 0.66, -0.521, 1.062, 0], '4/1/1': [9, 0.56, 0.87, 0.493, 0.462, 0], '5/-1/-1': [12, -0.56, -0.93, -0.504, -0.464, 0],
-  '5/1/-1': [9, -1.06, -0.72, 0.517, -1.055, 0], '6/-1/-1': [6, -0.505, -0.99, -0.537, -0.738, 0], '6/-1/1': [12, 0.94, 0.72, -0.47, 0.896, 0],
-  '6/1/-1': [9, -1, -0.66, 0.525, -1.119, 15], '6/1/1': [3, 0.62, 0.93, 0.52, 0.477, 0]
+  '1/-1/-1': [12, -0.505, -0.99, -0.51, -0.358, 15], '1/1/-1': [3, -1, -0.66, 0.525, -1.119, 15], '1/-1/1': [9, 1.06, 0.72, -0.522, 1.056, 0],
+  '1/1/1': [6, 0.56, 0.87, 0.5, 0.464, 0], '2/-1/-1': [12, -0.87, -0.56, -0.488, -0.657, 0], '2/1/-1': [3, -1, -0.6, 0.52, -0.982, 0],
+  '2/-1/1': [9, 1.06, 0.66, -0.501, 0.695, 0], '2/1/1': [6, 0.99, 0.62, 0.808, 0.956, 0], '3/-1/-1': [9, -0.56, -0.87, -0.51, -0.469, 0],
+  '3/1/-1': [6, -0.94, -0.6, 0.504, -0.91, 0], '3/-1/1': [12, 1.06, 0.6, -0.522, 1.056, 0], '3/1/1': [3, 0.87, 0.62, 0.487, 0.689, 0],
+  '4/-1/1': [12, 1, 0.72, -0.503, 1.062, 0], '4/1/1': [9, 0.93, 0.505, 0.526, 0.383, 0], '5/-1/-1': [12, -0.5, -0.87, -0.505, -0.45, 0],
+  '5/1/-1': [9, -1.06, -0.72, 0.517, -1.055, 0], '6/-1/-1': [6, -0.87, -0.505, -0.47, -0.536, 0], '6/1/-1': [9, -1, -0.6, 0.525, -1.119, 15],
+  '6/-1/1': [12, 0.94, 0.6, -0.499, 1.014, 15], '6/1/1': [3, 0.62, 0.93, 0.52, 0.477, 0]
 };
 export class Sim {
   constructor(cfg) {
@@ -1220,13 +1220,43 @@ export class Sim {
     const [val, z1, z2, x, z, dg] = G || [0, t * .60, t * .99]; if (ball && A.first === 'balls') { suck(); if (G || r.fast) add('ถอยจากหอกลาง', 'line', out, 0, F, .8) }
     if (G || r.fast) for (const q of [z1, z2]) { add('ไปหน้าโต๊ะกลาง', 'go', out, q, F); add('ปัดลงจากโต๊ะ', 'sweep', s * .30, q, F, A.block, out) }   // ครึ่งที่มีแต่กรวย: โหมดยากมากปัดกรวยลงมาฝั่งตัวเองด้วย
     if (G) {
-      const h = F + dg * PI / 180, c = Math.cos(h), n = -Math.sin(h), X = s * D.exch.x; add('ไปหาบล็อก ' + val, 'go', x - c * .24, z - n * .24, h); add('เกี่ยวบล็อก ' + val, 'hook', x, z, h);
-      add('ลากออกจากโต๊ะ', 'line', x - c * .40, z - n * .40, h, .6); add('หันเข้าโซนโบนัส', 'go', X, t * .76, W); add('ลากเข้าโซนโบนัส', 'line', X, t * (D.exch.z - .235), W, .5);
+      const h = F + dg * PI / 180, c = Math.cos(h), n = -Math.sin(h), X = s * D.exch.x; if (dg) add('ไปหาบล็อก ' + val, 'go', x - c * .24, z - n * .24, h); else add('ไปหาบล็อก ' + val, 'go', out, z, h);   // หน้าตรง: สไลด์จากหน้าโต๊ะไปตรงบล็อกได้เลย
+      add('เกี่ยวบล็อก ' + val, 'hook', x, z, h); if (dg) add('ลากออกจากโต๊ะ', 'line', x - c * .40, z - n * .40, h, .6); else add('ลากออกจากโต๊ะ', 'line', X, z, h, .6); add('หันเข้าโซนโบนัส', 'go', X, t * .76, W); add('ลากเข้าโซนโบนัส', 'line', X, t * (D.exch.z - .235), W, .5);
       if (ball && A.first !== 'balls') { add('ยกที่ปัด', 'lift', .5); add('ถอยพ้นบล็อก', 'line', X, t * .72, W, .9) }
     }
-    if (ball && A.first !== 'balls') suck(); return P;
+    if (ball && A.first !== 'balls') suck(); return this.split(r, P);
   }
-  // วิ่งไปพิกัดที่เขียนไว้ตรง ๆ ถึงแล้วหรือดันอะไรจนไม่ขยับก็ทำขั้นต่อไป
+  // แตกทุกขั้นเป็นท่าที่หุ่นล้อแมคคานัมเขียนโปรแกรมจริง: เดินหน้า ถอยหลัง สไลด์ข้าง หรือหมุนอยู่กับที่ ทีละท่า คิดจากจุดเริ่มต้นไว้ล่วงหน้าทั้งโปรแกรม
+  split(r, P) {
+    const out = [], n = v => Math.round(Math.abs(v) * 100); let p = [r.home.x, r.home.z, r.home.h];
+    const put = (txt, q, v) => { for (const [k, a, x, z, h] of this.moves(r, p, q)) out.push({ txt: (k === 'turn' ? `หมุน${a > 0 ? 'ซ้าย' : 'ขวา'} ${Math.round(Math.abs(a) * 180 / PI)}°` : (k === 'f' ? a > 0 ? 'เดินหน้า' : 'ถอยหลัง' : a > 0 ? 'สไลด์ขวา' : 'สไลด์ซ้าย') + ` ${n(a)} ซม.`) + ' · ' + txt, k, a, q: [k === 'turn' ? 'turn' : 'move', x, z, h, v] }); p = q };
+    // ท่าเดิมทิศเดิมต่อกันรวมเป็นท่าเดียว ไม่ต้องหยุดคั่น
+    const put2 = (...a) => { const i = out.length; put(...a); const A = out[i - 1], B = out[i]; if (A && B && A.k && A.k !== 'turn' && A.k === B.k && A.a * B.a > 0 && Math.abs((A.q[4] || SPEED.run) - (B.q[4] || SPEED.run)) < .5) { const d = A.a + B.a; B.a = d; B.q[4] = undefined; B.txt = B.txt.replace(/\d+ ซม\./, n(d) + ' ซม.'); out.splice(i - 1, 1) } };
+    for (const o of P) { const [op, x, z, h, a, b] = o.q; if (op === 'go') put2(o.txt, [x, z, h]); else if (op === 'line') put2(o.txt, [x, z, h], a); else { out.push(o); if (op !== 'lift') p = op === 'sweep' ? [b, z, h] : [x, z, h] } } return out;
+  }
+  // ลองทุกลำดับท่าจากจุดหนึ่งไปอีกจุด (หมุนก่อน หมุนหลัง หรือหมุนคั่นกลาง) เลือกที่ไม่ชนสนามกับป้อมและใช้ท่าน้อย เดินหน้าก่อนสไลด์
+  moves(r, [x0, z0, h0], [x1, z1, h1]) {
+    const e = wrap(h1 - h0), dx = x1 - x0, dz = z1 - z0, F = h => [Math.cos(h), -Math.sin(h)], R = h => [Math.sin(h), Math.cos(h)], q = Object.create(r), T = Math.abs(e) < .02 ? [] : [['turn', e]]; let best = null, bc = 1e9;
+    const hit = () => { const c = this.clear(q)[0], s = this.solid(q, [-.17, .345, .03, .34, -.285, .215]); return (c < .01 ? .02 - c : 0) + (s > .008 ? s : 0) + Math.max(0, Math.abs(q.x) - 2.08, Math.abs(q.z) - 1.28) };
+    const test = L => {
+      let c = 0, x = x0, z = z0, h = h0; const o = []; L = L.filter(a => a[0] === 'turn' || Math.abs(a[1]) > .012);
+      for (const [k, a] of L) { const N = Math.ceil(Math.abs(a) / (k === 'turn' ? .15 : .06)), u = k === 'f' ? F(h) : k === 'r' ? R(h) : [0, 0]; for (let i = 1; i <= N; i++) { q.x = x + u[0] * a * i / N; q.z = z + u[1] * a * i / N; q.h = h + (k === 'turn' ? a * i / N : 0); c += hit() * 60 } x += u[0] * a; z += u[1] * a; if (k === 'turn') h += a; c += k === 'turn' ? .3 + Math.abs(a) / 3 : .35 + Math.abs(a) * (k === 'r' ? 1.25 : a < 0 ? 1.1 : 1); o.push([k, a, x, z, h]) }
+      if (c < bc) { bc = c; best = o }
+    };
+    const on = (h, a) => { const f = F(h), s = R(h), A = ['f', dx * f[0] + dz * f[1]], B = ['r', dx * s[0] + dz * s[1]]; for (const L of [[A, B], [B, A]]) test(a ? [...L, ...T] : [...T, ...L]) }; on(h0, 1); on(h1, 0);
+    if (T.length) for (const [k, U] of [['f', F(h0)], ['r', R(h0)]]) for (const [j, V] of [['f', F(h1)], ['r', R(h1)]]) { const d = U[0] * V[1] - U[1] * V[0]; if (Math.abs(d) > .2) test([[k, (dx * V[1] - dz * V[0]) / d], ...T, [j, (U[0] * dz - U[1] * dx) / d]]) }
+    return best || [];
+  }
+  // หนึ่งท่าของโปรแกรม: ออกตัวเร่ง วิ่งตรงแกนล้อ แล้วเบรกจนหยุดตรงระยะที่เขียนไว้ ถ้าดันอะไรจนไม่ขยับก็ทำท่าต่อไป
+  *move(r, x, z, h, v, max = 5) {
+    let u = 0; const A = r.drag ? 1.8 : 3.2; for (let t = 0, still = 0; t < max; t += DT) { const d = hyp(x - r.x, z - r.z), e = wrap(h - r.h); if (d < .008) break; if (t > .3 && hyp(r.b.velocity.x, r.b.velocity.z) < .02) { if ((still += DT) > .3) break } else still = 0; u = Math.min(v, u + A * DT, Math.sqrt(2 * A * d) * .92 + .015); this.drive(r, (x - r.x) / d * u, (z - r.z) / d * u, clamp(e * 6, -1, 1)); yield }
+    yield* this.wait(.06);
+  }
+  *spinTo(r, x, z, h, max = 4) {
+    let u = 0; const W = r.drag ? 1.7 : 3, B = r.drag ? 6 : 12; for (let t = 0, still = 0; t < max; t += DT) { const e = wrap(h - r.h), a = Math.abs(e); if (a < .012) break; if (t > .3 && Math.abs(r.b.angularVelocity.y) < .04) { if ((still += DT) > .3) break } else still = 0; u = Math.min(W, u + B * DT, Math.sqrt(2 * B * a) * .85 + .03); this.drive(r, clamp((x - r.x) * 4, -.2, .2), clamp((z - r.z) * 4, -.2, .2), Math.sign(e) * u); yield }
+    yield* this.wait(.06);
+  }
+  // ขยับเข้าออกช้า ๆ ตรงหน้าโต๊ะ บล็อก หรือหอกลาง
   *leg(r, x, z, h, v, max = 5) {
     for (let t = 0, still = 0; t < max; t += DT) { const d = hyp(x - r.x, z - r.z), e = wrap(h - r.h); if (d < .012 && Math.abs(e) < .04) return; if (t > .3 && hyp(r.b.velocity.x, r.b.velocity.z) < .02 && Math.abs(r.b.angularVelocity.y) < .05) { if ((still += DT) > .3) return } else still = 0; const u = Math.min(v, d * 6 + .02) / (d || 1), w = r.drag ? 1.8 : 3; this.drive(r, (x - r.x) * u, (z - r.z) * u, clamp(e * 6, -w, w)); yield }
   }
@@ -1234,8 +1264,8 @@ export class Sim {
     const P = r.prog = this.program(r), run = (r.fast ? SPEED.run : 1.2) * r.k; r.intake = false;
     for (r.pc = 0; r.pc < P.length; r.pc++) {
       const [op, x, z, h, a, b] = P[r.pc].q; r.quick = r.fast;
-      if (op === 'go') yield* this.leg(r, x, z, h, r.drag ? .75 : run);
-      if (op === 'line') yield* this.leg(r, x, z, h, a, 2.5);
+      if (op === 'move') yield* this.move(r, x, z, h, a || (r.drag ? .75 : run));
+      if (op === 'turn') yield* this.spinTo(r, x, z, h);
       if (op === 'lift') { r.drag = null; yield* this.wait(x) }
       if (op === 'sweep') { yield* this.leg(r, x, z, h, .6, 1.6); r.sweep = a + 1.6; yield* this.wait(a); yield* this.leg(r, b, z, h, .38, 1.7); r.sweep = 0 }
       if (op === 'hook') { yield* this.leg(r, x, z, h, .4, 1.4); r.drag = true; yield* this.wait(.9) }
