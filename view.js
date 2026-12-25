@@ -31,19 +31,33 @@ export class View {
   // เสาหกเหลี่ยม: w = ระยะระหว่างด้านขนาน ด้านเรียบหันตามแกน X (turn = หันตามแกน Z)
   hx(g, m, x, z, y0, y1, w = .04, turn = false) { if (this.slim && w > .025) w *= 2 / 3; const b = new T.Mesh(this.geo.hex, m); b.scale.set(w, y1 - y0, w); b.position.set(x, (y0 + y1) / 2, z); if (turn) b.rotation.y = PI / 2; b.castShadow = b.receiveShadow = true; g.add(b); return b }
   load(sim) {
-    if (this.sc) this.sc.traverse(o => { if (o.isInstancedMesh) o.dispose() });
-    this.sim = sim; const S = this.sc = new T.Scene(); S.background = new T.Color('#dfe2e5'); S.fog = new T.Fog('#dfe2e5', 10, 22);
+    // สนามนิ่งสร้างครั้งเดียว แมตช์ใหม่เปลี่ยนแค่ของบนสนามกับหุ่น
+    this.sim = sim; this.party(0); if (this.sc) { for (const g of this.items.values()) this.sc.remove(g); for (const R of this.robots) { this.sc.remove(R.g); R.g.traverse(o => { if (o.userData.own) { o.material.map.dispose(); o.material.dispose() } }) } this.stock(); return }
+    const S = this.sc = new T.Scene(); S.background = new T.Color('#dfe2e5'); S.fog = new T.Fog('#dfe2e5', 10, 22);
     S.add(new T.HemisphereLight('#ffffff', '#8b8f98', 2.1)); const L = new T.DirectionalLight('#fff6e6', 2.6); L.position.set(-2.6, 5.5, 3.2); L.castShadow = true; L.shadow.mapSize.set(2048, 2048); Object.assign(L.shadow.camera, { left: -3.4, right: 3.4, top: 3, bottom: -3, near: 1, far: 12 }); L.shadow.bias = -.0004; L.shadow.normalBias = .01; S.add(L);
     const hall = new T.Mesh(new T.CircleGeometry(20, 48), new T.MeshStandardMaterial({ color: '#d3d6da', roughness: 1 })); hall.rotation.x = -PI / 2; hall.position.y = -.012; hall.receiveShadow = true; S.add(hall);
     this.ft = this.ft || this.tex(F.floorCanvas()); const fl = new T.Mesh(new T.PlaneGeometry(D.hx * 2, D.hz * 2), new T.MeshStandardMaterial({ map: this.ft, roughness: .75 })); fl.rotation.x = -PI / 2; fl.receiveShadow = true; S.add(fl);
     const st = new T.Group(); S.add(st); this.slim = true; this.arena(st); this.slim = false; this.merge(st);
-    this.items = new Map(); for (const i of sim.items) this.addItem(i);
     this.m.bm = this.m.bm || new T.MeshStandardMaterial({ map: this.tex(F.ballCanvas()), roughness: .8 }); this.balls = new T.InstancedMesh(this.geo.ball, this.m.bm, 160); this.balls.castShadow = this.balls.receiveShadow = true; this.balls.frustumCulled = false; S.add(this.balls);
     this.forts = {}; for (const s of [-1, 1]) { this.slim = true; S.add(this.forts[s] = this.fortMesh(s)); this.slim = false } S.add(this.x = this.xMesh()); this.gateM = sim.gates.map(g => this.gateMesh(g));
-    this.robots = sim.robots.map(r => this.robotMesh(r));
-
-    const me = this.arrow = new T.Mesh(new T.ConeGeometry(.05, .09, 4), new T.MeshBasicMaterial({ color: YEL, toneMapped: false })); me.rotation.x = PI; S.add(me);
+    const me = this.arrow = new T.Mesh(new T.ConeGeometry(.05, .09, 4), new T.MeshBasicMaterial({ color: YEL, toneMapped: false })); me.rotation.x = PI; S.add(me); this.stock();
   }
+  stock() { this.items = new Map(); for (const i of this.sim.items) this.addItem(i); this.robots = this.sim.robots.map(r => this.robotMesh(r)) }
+  // ป้ายลำดับบนสนามสำหรับดูแผน auto: L = [[x, y, z, กว้าง x, สูง, กว้าง z, เลข, สถานะ 0 รอ 1 กำลังทำ 2 เสร็จ]]
+  marks(L) {
+    const g = this.mk = this.mk || new T.Group(); this.sc.add(g); const key = JSON.stringify(L); if (this.mkey === key) return; this.mkey = key; for (const o of [...g.children]) { g.remove(o); if (o.material.map) o.material.map.dispose(); o.material.dispose() }
+    for (const [x, y, z, w, h, d, n, st] of L) {
+      const c = document.createElement('canvas'); c.width = c.height = 128; const q = c.getContext('2d'); q.fillStyle = st === 1 ? YEL : st ? '#6b6f78' : '#121318'; q.beginPath(); q.arc(64, 64, 58, 0, 7); q.fill(); q.lineWidth = 7; q.strokeStyle = '#fff'; q.stroke(); q.fillStyle = st === 1 ? '#121318' : '#fff'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.font = `700 ${String(n).length > 1 ? 50 : 78}px "Chakra Petch",sans-serif`; q.fillText(n, 64, 69);
+      const s = new T.Sprite(new T.SpriteMaterial({ map: this.tex(c), depthTest: false, toneMapped: false })); s.scale.setScalar(st === 1 ? .25 : .2); s.position.set(x, y + h / 2 + .17, z); s.renderOrder = 9; g.add(s);
+      if (st < 2) { const b = new T.Mesh(this.geo.box, new T.MeshBasicMaterial({ color: YEL, transparent: true, opacity: st === 1 ? .42 : .16, depthWrite: false, toneMapped: false })); b.scale.set(w, h, d); b.position.set(x, y, z); g.add(b) }
+    }
+  }
+  // กระดาษสีโปรยเหนือฝั่งผู้ชนะ (s = 0 เก็บออก)
+  party(s) {
+    if (this.pt) { this.sc.remove(this.pt.m); this.pt.m.dispose(); this.pt = null } if (!s) return; const n = 260, m = new T.InstancedMesh(this.geo.leaf = this.geo.leaf || new T.PlaneGeometry(.035, .055), this.m.leaf = this.m.leaf || new T.MeshStandardMaterial({ side: 2, roughness: .5 }), n), C = [s < 0 ? RED : BLUE, YEL, '#ffffff', s < 0 ? '#ff8a8e' : '#8cc8f5'].map(c => new T.Color(c)), R = Math.random;
+    this.pt = { m, a: Array.from({ length: n }, (_, i) => { m.setColorAt(i, C[i % 4]); return [s * (.2 + R() * 2.1), 1.6 + R() * 3.6, R() * 3 - 1.5, R() * 7, .5 + R() * .5, 2 + R() * 5] }) }; m.frustumCulled = false; this.sc.add(m);
+  }
+  fall(dt) { const O = this.po = this.po || new T.Object3D(); this.pt.a.forEach((p, i) => { if (p[1] > .02) { p[1] -= p[4] * dt; p[3] += p[5] * dt; O.position.set(p[0] + Math.sin(p[3] * .6) * .07, Math.max(.012, p[1]), p[2]); if (p[1] > .02) O.rotation.set(p[3], p[3] * .7, 0); else O.rotation.set(PI / 2, 0, p[3]); O.updateMatrix(); this.pt.m.setMatrixAt(i, O.matrix) } }); this.pt.m.instanceMatrix.needsUpdate = true }
   // รวมกล่องนิ่งเป็น InstancedMesh ต่อวัสดุ ลดจำนวนครั้งที่ต้องวาด
   merge(g) { const by = new Map(); for (const o of [...g.children]) if (o.geometry === this.geo.box || o.geometry === this.geo.hex) { const k = o.geometry.uuid + o.material.uuid; if (!by.has(k)) by.set(k, []); by.get(k).push(o); g.remove(o) } for (const a of by.values()) { const m = a[0].material, I = new T.InstancedMesh(a[0].geometry, m, a.length); a.forEach((o, i) => { o.updateMatrix(); I.setMatrixAt(i, o.matrix) }); I.castShadow = m !== this.m.glass; I.receiveShadow = true; I.frustumCulled = false; g.add(I) } }
   mesh(g, w, h, x, y, z, ry) { w += .014; h += .02; this.gt = this.gt || F.meshCanvas(); const t = this.tex(this.gt, [w / .05, h / .05]), m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshStandardMaterial({ map: t, transparent: true, side: 2, depthWrite: false })); m.position.set(x, y, z); m.rotation.y = ry; g.add(m) }
@@ -329,7 +343,7 @@ export class View {
       x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = `700 46px ${F}`; x.save(); x.translate(61, 116); x.rotate(-PI / 2); x.fillText('MAKEX', 0, 2); x.restore(); put(no, 70, 76); put(name, 160, 92); t.needsUpdate = true;
     };
     const me = r === this.sim.me, k = r.n + (r.s === this.sim.me.s ? 1 : 3); draw(me && this.sim.cfg.tag || ['CH00' + k, 'TEAM' + k]); if (me) this.rename = draw;
-    this.bx(g, this.m.dark, -.1640, -.1605, .2105, .2935, -.099, .099); const m = new T.Mesh(new T.PlaneGeometry(.192, .192 * 232 / 560), new T.MeshStandardMaterial({ map: t, roughness: .5 })); m.position.set(-.1645, .252, 0); m.rotation.y = -PI / 2; g.add(m);
+    this.bx(g, this.m.dark, -.1640, -.1605, .2105, .2935, -.099, .099); const m = new T.Mesh(new T.PlaneGeometry(.192, .192 * 232 / 560), new T.MeshStandardMaterial({ map: t, roughness: .5 })); m.position.set(-.1645, .252, 0); m.rotation.y = -PI / 2; m.userData.own = 1; g.add(m);
   }
   size() { const w = innerWidth, h = innerHeight; if (this.w === w && this.h === h) return; this.w = w; this.h = h; this.r.setPixelRatio(Math.min(devicePixelRatio, w < 800 ? 1.5 : 2)); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix() }
   draw(dt, off = [0, 0]) {
@@ -348,14 +362,14 @@ export class View {
     }
     // ลูกศรชี้หุ่นของผู้เล่น
     this.arrow.visible = !this.demo && this.mode !== 'chase'; this.arrow.position.set(me.x, Math.max(.78, me.lift + .3) + Math.sin(S.t * 4) * .015, me.z);
-    this.camera(dt, me, off); this.r.render(this.sc, this.cam);
+    if (this.pt) this.fall(dt); if (this.mk && !this.show) this.marks([]); this.camera(dt, me, off); this.r.render(this.sc, this.cam);
   }
   camera(dt, me, off) {
     const P = new T.Vector3(), L = new T.Vector3(), z = this.zoom, asp = Math.max(1, 1.25 / this.cam.aspect); let ease = 1 - Math.exp(-dt * 9);
     if (this.mode === 'chase') { this.side = (this.side || 0) + ((this.aim ? -1.3 : 0) - (this.side || 0)) * (1 - Math.exp(-dt * 6)); const a = me.h + this.yaw + this.side, d = 1.55 * z * Math.min(asp, 1.5), h = Math.max(.35, 1.42 + this.pit) * z; P.set(me.x - Math.cos(a) * d, h, me.z + Math.sin(a) * d); L.set(me.x + Math.cos(a) * .55, .30, me.z - Math.sin(a) * .55) }
     else if (this.mode === 'driver') { P.set(me.s * 3.7 * z * asp, 2.0 * z * asp + this.pit, this.yaw * 2); L.set(me.s * .35, .1, 0) }
     else if (this.mode === 'top') { P.set(0, 4.1 * z * Math.max(1, 1.75 / this.cam.aspect), .001 - me.s * 0); L.set(0, 0, 0) }
-    else { const [a, e, d] = this.orb, r = d * z * asp; P.set(Math.sin(a) * Math.cos(e) * r, Math.sin(e) * r, Math.cos(a) * Math.cos(e) * r); L.set(0, .2, 0); ease = 1 }
+    else { const [a, e, d] = this.orb, r = d * z * asp, f = this.foc || [0, .2, 0]; P.set(f[0] + Math.sin(a) * Math.cos(e) * r, (this.foc ? f[1] : 0) + Math.sin(e) * r, f[2] + Math.cos(a) * Math.cos(e) * r); L.set(...f); ease = this.glide ? 1 - Math.exp(-dt * 3) : 1 }
     if (this.snap) { ease = 1; this.snap = 0 } this.p.lerp(P, ease); this.l.lerp(L, ease); this.cam.position.copy(this.p); this.cam.up.set(0, 1, 0); this.cam.lookAt(this.l); const fd = this.p.length(); this.sc.fog.near = fd + 5; this.sc.fog.far = fd + 17; this.cam.setViewOffset(this.w, this.h, off[0], off[1], this.w, this.h);
   }
 }

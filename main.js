@@ -2,7 +2,7 @@
 import { Sim, TABZ, DT, TASKS, AUTO, PHASES, LOW, SPEED, recall, calm } from './sim.js';
 import { View } from './view.js';
 import { CARDS, D } from './field.js';
-import { VERSION, LOG } from './version.js';
+import { VERSION, NAME, LOG, ver } from './version.js';
 const $ = i => document.getElementById(i), esc = s => String(s).replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';');
 const PH = { ready: 'เตรียมตัว', auto: 'อัตโนมัติ', exchange: 'แลกโบนัส', pre1: 'เตรียมบังคับเอง', manual: 'บังคับเอง', modify: 'ปรับแต่งหุ่น', pre2: 'เตรียมรอบสุดท้าย', final: 'รอบสุดท้าย', settle: 'นับคะแนน', done: 'จบแมตช์', practice: 'ซ้อมอิสระ' };
 const MIS = [['ball', 'ขว้างแม่นยำ (ลูกละ 10)'], ['letter', 'ลูกบาศก์ตัวอักษร (30)'], ['make', 'เรียง MAKE (ด้านละ 50)'], ['pin', 'หมุด (10 / 20 / 30)'], ['cone', 'กรวย (30)'], ['x', 'เครื่องหมาย X (30)'], ['flag', 'ธงทีม (50)'], ['home', 'เข้า start area (ตัวละ 50)'], ['pen', 'โทษ']];
@@ -33,16 +33,26 @@ function capture(e) { // รับปุ่มใหม่ ถ้าซ้ำก
 }
 drawKeys(); drawTog();
 $('cards').innerHTML = [0, 1, 2, 3, 4, 5, 6].map(i => `<label><input type="radio" name="card" value="${i}" ${i ? '' : 'checked'}>${i || 'สุ่ม'}</label>`).join('');
-$('prog').innerHTML = `<div class="seg">${Object.entries(TASKS).map(([k, v]) => `<label><input type="radio" name="afirst" value="${k}">${v} ก่อน</label>`).join('')}</div>` + [['tblock', 'ปัดบล็อกบนโต๊ะ ครั้งละ', .3, 3, .1], ['tballs', 'ปัดบอลที่หอกลาง นาน', 1, 15, .5]].map(([i, v, a, b, s]) => `<label for="${i}">${v}<input type="range" id="${i}" min="${a}" max="${b}" step="${s}"><output id="${i}o"></output></label>`).join('') + '<p class="fine">หุ่นเพื่อนร่วมทีมทำอีกงานหนึ่งเสมอ แล้วสลับงานกันเมื่องานนั้นว่าง</p>';
-let cfg = { mode: 'match', side: -1, card: 0, opp: 'normal', ally: true, learn: true, assist: true, lock: false, no: '', team: '', auto: { ...AUTO } };
-try { cfg = { ...cfg, ...JSON.parse(localStorage.getItem('sb3d') || '{}') } } catch { }
-delete cfg.prog; cfg.auto = { ...AUTO, ...cfg.auto }; if (!TASKS[cfg.auto.first]) cfg.auto.first = AUTO.first;
+// แผน auto สำเร็จรูป (null = แนะนำตามการ์ด) และป้ายงานสามอย่างที่ผู้เล่นแตะเรียงลำดับเอง
+const PRE = [['แนะนำ', null], ['กลางก่อน', ['in', 'out', 'ball']], ['ริมก่อน', ['out', 'in', 'ball']], ['บอลก่อน', ['ball', 'in', 'out']]], same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+$('apre').innerHTML = PRE.map(([n], i) => `<label><input type="radio" name="apre" value="${i}">${n}</label>`).join(''); $('seq').innerHTML = Object.entries(TASKS).map(([k, v]) => `<button type="button" data-t="${k}"><i>1</i>${v}</button>`).join('');
+let cfg = { mode: 'match', side: -1, card: 0, opp: 'normal', ally: true, learn: true, assist: true, lock: false, hint: true, no: '', team: '', auto: { ...AUTO } }, played = false;
+try { const o = JSON.parse(localStorage.getItem('sb3d') || 'null'); if (o) { cfg = { ...cfg, ...o }; played = true } } catch { }
+delete cfg.prog; if (cfg.auto && cfg.auto.first === 'balls') cfg.auto.seq = ['ball', 'in', 'out']; cfg.auto = { ...AUTO, ...cfg.auto }; delete cfg.auto.first; if (!Array.isArray(cfg.auto.seq) || !cfg.auto.seq.length) cfg.auto.seq = null;
 const pickR = (n, v) => { const e = document.querySelector(`[name=${n}][value="${v}"]`); if (e) e.checked = true }, getR = n => document.querySelector(`[name=${n}]:checked`).value;
 const digits = v => String(v || '').replace(/\D/g, '').slice(0, 4);   // เลขทีม: พิมพ์ CH001 หรือ 1 ก็ได้ เก็บเฉพาะตัวเลข
-for (const n of ['mode', 'side', 'card', 'opp']) pickR(n, cfg[n]); $('ally').checked = cfg.ally; $('learn').checked = cfg.learn !== false; $('assist').checked = cfg.assist; $('lock').checked = cfg.lock; $('tno').value = digits(cfg.no); $('team').value = String(cfg.team || '').slice(0, 14); pickR('afirst', cfg.auto.first); $('tblock').value = cfg.auto.block; $('tballs').value = cfg.auto.balls;
+for (const n of ['side', 'card', 'opp']) pickR(n, cfg[n]); for (const n of ['ally', 'learn', 'assist', 'lock', 'hint']) $(n).checked = cfg[n] !== false; $('tno').value = digits(cfg.no); $('team').value = String(cfg.team || '').slice(0, 14); pickR('half', cfg.auto.half); $('tblock').value = cfg.auto.block; $('tballs').value = cfg.auto.balls;
 const tagOf = () => ['CH' + (cfg.no || '1').padStart(3, '0'), cfg.team || 'TEAM1'];   // เว้นว่าง = CH001 TEAM1
-const readCfg = () => cfg = { mode: getR('mode'), side: +getR('side'), card: +getR('card'), opp: getR('opp'), ally: $('ally').checked, learn: $('learn').checked, assist: $('assist').checked, lock: $('lock').checked, no: digits($('tno').value), team: $('team').value.trim(), auto: { first: getR('afirst'), block: +$('tblock').value, balls: +$('tballs').value } };
-const menuSync = () => { readCfg(); cfg.tag = tagOf(); for (const i of ['tblock', 'tballs']) $(i + 'o').textContent = (+$(i).value).toFixed(1) + ' วิ'; $('fprog').hidden = cfg.mode !== 'match'; mindBox(); const c = CARDS[cfg.card - 1]; $('prev').innerHTML = (c || Array(8).fill('?')).map((v, i) => (i === 4 ? '<i class="g"></i>' : '') + `<i class="${v === 'c' ? 'c' : ''}">${v === 'c' ? 'กรวย' : v === '?' ? '?' : '×' + v}</i>`).join('') };
+const readCfg = () => cfg = { mode: cfg.mode, side: +getR('side'), card: +getR('card'), opp: getR('opp'), ally: $('ally').checked, learn: $('learn').checked, assist: $('assist').checked, lock: $('lock').checked, hint: $('hint').checked, no: digits($('tno').value), team: $('team').value.trim(), auto: { half: +getR('half'), seq: cfg.auto.seq, block: +$('tblock').value, balls: +$('tballs').value } };
+const save = () => { try { localStorage.setItem('sb3d', JSON.stringify(cfg)) } catch { } };
+const OPPN = { off: 'ไม่มีคู่แข่ง', easy: 'ง่าย', normal: 'ปกติ', hard: 'ยาก', max: 'ยากมาก' }, MODE = { match: 'แข่งเต็มแมตช์', practice: 'ซ้อมอิสระ' }, SIDE = s => s < 0 ? 'แดง' : 'น้ำเงิน';
+const seqTxt = () => cfg.auto.seq ? cfg.auto.seq.map(k => TASKS[k]).join(' → ') : 'แนะนำตามการ์ด';
+const menuSync = () => {
+  readCfg(); cfg.tag = tagOf(); for (const i of ['tblock', 'tballs']) $(i + 'o').textContent = (+$(i).value).toFixed(1) + ' วิ'; mindBox();
+  $('sh').textContent = MODE[cfg.mode]; $('aplan').hidden = cfg.mode !== 'match'; $('atxt').textContent = seqTxt(); $('quick').hidden = !played; $('qtxt').textContent = [MODE[cfg.mode], cfg.opp === 'off' ? OPPN.off : 'คู่แข่ง' + OPPN[cfg.opp], 'ฝั่ง' + SIDE(cfg.side)].join(' · ');
+  const c = CARDS[cfg.card - 1]; $('prev').innerHTML = (c || Array(8).fill('?')).map((v, i) => (i === 4 ? '<i class="g"></i>' : '') + `<i class="${v === 'c' ? 'c' : ''}">${v === 'c' ? 'กรวย' : v === '?' ? '?' : '×' + v}</i>`).join('');
+  document.querySelectorAll('[name=apre]').forEach((e, i) => e.checked = same(PRE[i][1], cfg.auto.seq)); drawSeq();
+};
 const padOk = {}; let sim, acc = 0, paused = false, sound = null; const view = new View($('c')), keys = new Set(), touch = { x: 0, y: 0 };
 const CAMS = { chase: 'ตามหุ่น', driver: 'ผู้ขับข้างสนาม', top: 'ด้านบน', orbit: 'หมุนอิสระ' };
 const MAC = /Mac|iP(hone|ad|od)/.test(navigator.platform || navigator.userAgent), wake = () => { if (sound && sound.state !== 'running' && sound.resume) sound.resume().catch(() => { }) };   // iOS พักเสียงเมื่อสลับแอป
@@ -51,7 +61,7 @@ const beep = (f, d = .12, v = .05) => { if (!sound) return; const o = sound.crea
 const toast = (txt, c = '') => { const p = document.createElement('p'); p.textContent = txt; p.className = c; $('toast').append(p); while ($('toast').children.length > 3) $('toast').firstChild.remove(); setTimeout(() => p.remove(), c === 'w' ? 4200 : 2200) };
 const rot = (dx, dy) => { if (view.mode === 'orbit') { view.orb[0] -= dx * .006; view.orb[1] = Math.max(.08, Math.min(1.5, view.orb[1] + dy * .006)) } else { view.yaw -= dx * .006; view.pit = Math.max(-.7, Math.min(1.5, view.pit + dy * .006)) } }, setZoom = z => view.zoom = Math.max(.4, Math.min(2.2, z));
 const camHome = () => { if (view.demo) return; view.yaw = view.pit = 0; view.zoom = 1; if (view.mode === 'orbit') view.orb = [-.9, .75, 6.2] };
-const setCam = m => { view.mode = m; view.yaw = view.pit = 0; view.zoom = 1; $('bcam').textContent = 'มุมกล้อง: ' + CAMS[m] };
+const setCam = m => { view.mode = m; view.yaw = view.pit = 0; view.zoom = 1 };
 /* คู่แข่งเรียนรู้จากผู้เล่น: ความจำอยู่ในเบราว์เซอร์เครื่องนี้เท่านั้น */
 let mind = null, armed = 0; try { mind = JSON.parse(localStorage.getItem('sb3d-mind')) } catch { } if (!mind || mind.v !== 1 || !recall(mind).n) mind = null;
 const keep = () => { const m = sim && !view.demo && sim.mind && sim.learn(); if (!m) return false; mind = m; try { localStorage.setItem('sb3d-mind', JSON.stringify(m)) } catch { } return true };
@@ -64,29 +74,59 @@ function habits(m) { // [นิสัยผู้เล่น, สิ่งท�
   if (F >= 4 && m.fire[0] + m.fire[1] > .1 * F) o.push([`ยิง ${pc((m.fire[0] + m.fire[1]) / F)} ในช่วง 20 วิสุดท้าย`, 'ลากหลบนานขึ้นก่อนกลับ start area']);
   const [L, q] = calm(m); if (T < .1) o.push(['แทบไม่ลากตะกร้าหนี', 'ยิงใส่ทันทีที่มีบอล']); else o.push([`ลากตะกร้า ${pc(T)} ของเวลา`, 'จำทางที่เคยลากหนีไว้ยิงดัก']); if (T >= .1 && q < T * .7) o.push([`ตะกร้ามักนิ่งช่วงเหลือ ${L - 9}–${L} วิ`, 'เก็บลูกไว้รัวตอนนั้น']); return o;
 }
-const mindBox = () => { const on = $('learn').checked, f = getR('mode') === 'match' && getR('opp') !== 'off'; $('mbox').hidden = !on || !f; $('mclr').hidden = !mind; $('mclr').textContent = 'ล้างความจำคู่แข่ง'; armed = 0; $('mtxt').textContent = mind ? `คู่แข่งจำคุณได้จาก ${mind.n} แมตช์: ${habits(mind).map(h => h[0]).join(', ')}` : 'ยังไม่มีความจำ เล่นจบช่วงบังคับเองหนึ่งครั้ง คู่แข่งจะเริ่มจำวิธีเล่นของคุณ' };
+const mindBox = () => { const on = $('learn').checked; $('mbox').hidden = !on; $('mclr').hidden = !mind; $('mclr').textContent = 'ล้างความจำคู่แข่ง'; armed = 0; $('mtxt').textContent = mind ? `คู่แข่งจำคุณได้จาก ${mind.n} แมตช์: ${habits(mind).map(h => h[0]).join(', ')}` : 'ยังไม่มีความจำ เล่นจบช่วงบังคับเองหนึ่งครั้ง คู่แข่งจะเริ่มจำวิธีเล่นของคุณ' };
 $('mclr').onclick = () => { if (!armed) { armed = 1; $('mclr').textContent = 'กดอีกครั้งเพื่อล้าง'; return } mind = null; try { localStorage.removeItem('sb3d-mind') } catch { } mindBox() };
-function demo() { // ฉากหลังเมนู: บอตเล่นกันเอง
-  if (keep()) mindBox();
+/* เมนูทีละหน้า: หน้าแรก > โหมด > ตั้งค่าแมตช์ > แผน auto */
+const UPTO = { mode: 'home', setup: 'mode', auto: 'setup', opts: 'home' }; let scr = 'home';
+function go(s, key) {
+  const was = scr; scr = s; $('menu').dataset.s = s; for (const e of $('menu').querySelectorAll('section')) e.hidden = e.dataset.s !== s; $('menu').scrollTop = 0; menuSync(); if (s === 'auto') preview(); else if (was === 'auto') bg();
+  if (key) $('menu').querySelector('section:not([hidden]) :is(button,input):not([hidden])')?.focus({ preventScroll: true });
+}
+const back = key => { if (UPTO[scr]) go(UPTO[scr], key) };
+const HUDS = ['bar', 'tools'], POPS = ['end', 'help', 'ver', 'pause'];
+function clean() { for (const i of ['fr', 'fb', 'toast', 'call']) $(i).innerHTML = ''; $('tip').hidden = true }
+function bg() { // ฉากหลังเมนู: บอตเล่นกันเอง
+  if (keep()) mindBox(); pv = null; view.show = 0; view.foc = null; view.glide = 0;
   sim = new Sim({ ...cfg, mode: 'practice', opp: 'normal', ally: true, card: cfg.card || 2 }); sim.me.human = false; view.demo = true; view.load(sim); setCam('orbit'); view.orb = [-.75, .66, 6.7];
-  document.body.classList.remove('play'); for (const i of ['bar', 'tools', 'st', 'end', 'help', 'ver']) $(i).hidden = true; $('menu').hidden = false; $('toast').innerHTML = '';
 }
+function home(s = 'home') { paused = false; bg(); document.body.classList.remove('play'); for (const i of [...HUDS, ...POPS]) $(i).hidden = true; clean(); $('menu').hidden = false; go(s) }
+/* ดูแผน auto เป็นภาพ 3 มิติ: หุ่นวิ่งโปรแกรมจริงในสนามจริง เร็วสองเท่า จบแล้ววนใหม่ (การ์ดสุ่ม = เปลี่ยนการ์ดทุกรอบ) */
+let pv = null; function preview(next) {
+  const card = cfg.card || (next && pv ? pv.card % 6 + 1 : pv ? pv.card : 1), first = !pv; sim = new Sim({ ...cfg, mode: 'match', opp: 'off', card, learn: false }); sim.me.human = false; sim.skip(); pv = { card, end: 0, t: 0 }; view.demo = true; view.show = 1; view.load(sim); if (first) { view.snap = 1; setCam('orbit'); view.orb = [cfg.side * 1.3, .92, 3.5]; view.glide = 1 } view.foc = [cfg.side * .45, .12, sim.me.t * .42];
+}
+// ลำดับงานจริงในโปรแกรมที่หุ่นเขียนไว้: [งาน, ขั้นที่]
+const jobs = P => P.map((p, i) => [p.q[0] === 'sweep' ? Math.abs(p.q[2]) < .8 ? 'in' : 'out' : p.q[0] === 'feed' ? 'ball' : p.q[0] === 'hook' ? 'drag' : '', i]).filter(j => j[0]);
+function pvTick(dt) {
+  const r = sim.me, P = r.prog; if (!P) return; const over = r.pc >= P.length || sim.phase !== 'auto', J = jobs(P), at = J.findIndex(([, i]) => i >= r.pc), t = r.t; if (!over) pv.t = 30 - sim.left;
+  let c = 0; view.marks(J.map(([k, i], n) => [...(k === 'in' ? [0, .34, t * .58, .3, .16, .4] : k === 'out' ? [0, .34, t * 1.02, .3, .16, .4] : k === 'ball' ? [0, .36, 0, .28, .6, .6] : [cfg.side * D.exch.x, .05, t * D.exch.z, D.exch.w, .1, D.exch.d]), k === 'drag' ? '×' + P[i].txt.match(/\d+/)[0] : ++c, over || i < r.pc ? 2 : n === at ? 1 : 0]));
+  const got = sim.items.find(i => sim.inEx(i, r.s, t)), key = J.map(j => j[0]).join() + at + over; if (key !== pv.key) { pv.key = key; drawSeq(J, over ? -1 : at) }
+  const p = P[Math.min(r.pc, P.length - 1)], tx = over ? r.pc < P.length ? 'ทำไม่ทันใน 30 วิ' : got ? `จบแผน ได้โบนัส ×${got.val}` : 'จบแผน' : p.txt; $('ast').innerHTML = `<b>${pv.t.toFixed(1)}</b> / 30 วิ · การ์ด ${pv.card}<br>${tx}`;
+  if (over && (pv.end += dt) > 2.2) preview(1);
+}
+function drawSeq(J, at) { // เลขบนป้าย = ลำดับที่หุ่นทำจริง
+  const o = cfg.auto.seq || (J ? J.map(j => j[0]).filter(k => k !== 'drag') : []), now = J && at >= 0 && J[at] ? J[at][0] : ''; for (const b of $('seq').children) { const n = o.indexOf(b.dataset.t); b.className = (n < 0 ? '' : 'on') + (now === b.dataset.t ? ' now' : ''); b.firstChild.textContent = n < 0 ? '+' : n + 1; b.setAttribute('aria-pressed', n >= 0) }
+}
+const replan = seq => { if (seq !== undefined) cfg.auto.seq = seq; menuSync(); save(); preview() };
+$('seq').onclick = e => { const b = e.target.closest('button'); if (!b) return; const k = b.dataset.t, q = cfg.auto.seq || []; replan(q.includes(k) ? q.length > 1 ? q.filter(x => x !== k) : null : [...q, k]) };
 function start() {
-  readCfg(); try { localStorage.setItem('sb3d', JSON.stringify(cfg)) } catch { } cfg.tag = tagOf(); $('tno').value = cfg.no && cfg.tag[0].slice(2); try { sound = sound || new (window.AudioContext || window.webkitAudioContext)() } catch { }
-  keep(); sim = new Sim({ ...cfg, mind }); lockUi(); view.demo = false; view.load(sim); view.snap = 1; setCam('chase'); paused = false; keys.clear(); unlatch(); document.body.classList.add('play');
-  for (const i of ['menu', 'end', 'help']) $(i).hidden = true; for (const i of ['bar', 'tools', 'st']) $(i).hidden = false; if (innerWidth < 760 || innerHeight < 620) mis(false); document.activeElement.blur(); window.sim = sim; if (!tipped) { tipped = 1; toast(TIP()) } if (sim.mind && sim.mind.n) toast(`คู่แข่งจำวิธีเล่นของคุณได้จาก ${sim.mind.n} แมตช์`);
+  readCfg(); cfg.tag = tagOf(); $('tno').value = cfg.no && cfg.tag[0].slice(2); { const { tag, ...o } = cfg; try { localStorage.setItem('sb3d', JSON.stringify(o)) } catch { } } played = true; try { sound = sound || new (window.AudioContext || window.webkitAudioContext)() } catch { }
+  keep(); pv = null; view.show = 0; view.foc = null; view.glide = 0; sim = new Sim({ ...cfg, mind }); lockUi(); view.demo = false; view.load(sim); view.snap = 1; setCam('chase'); paused = false; keys.clear(); unlatch(); clean(); hold = null; was = null; document.body.classList.add('play');
+  for (const i of ['menu', ...POPS]) $(i).hidden = true; for (const i of HUDS) $(i).hidden = false; const us = cfg.tag.join(' '), them = OPPN[cfg.opp] === OPPN.off ? OPPN.off : 'คู่แข่ง' + OPPN[cfg.opp]; $('nr').textContent = cfg.side < 0 ? us : them; $('nb').textContent = cfg.side > 0 ? us : them;
+  document.activeElement.blur(); window.sim = sim; if (!tipped) { tipped = 1; toast(TIP()) } if (sim.mind && sim.mind.n) toast(`คู่แข่งจำวิธีเล่นของคุณได้จาก ${sim.mind.n} แมตช์`);
 }
+// พักเกม
+const pause = on => { if (sim.phase === 'done' || view.demo) return; letGo(); $('pause').hidden = !on; paused = on; if (on) $('presume').focus() };
 // เวอร์ชัน: เลขที่เล่นอยู่ รายการแก้ไข และเช็กกับเว็บว่ามีตัวใหม่กว่าหรือยัง (vnew = ข้อมูลตัวใหม่, vmsg = ผลเช็กล่าสุด)
 let vnew = null, vmsg = 'กำลังเช็กเวอร์ชันใหม่…', vtold = 0, vlast = 0, vseen = 0; try { vseen = +localStorage.getItem('sb3d-seen') || 0 } catch { }
 const vday = d => new Date(d + 'T12:00').toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' });
 function drawVer() {
-  $('vchip').innerHTML = `<b>เวอร์ชัน ${VERSION}</b><span>${esc(LOG[0].t)}</span><i>${vseen < VERSION ? 'ใหม่' : 'ดูที่แก้'}</i>`; $('vup').hidden = !vnew; if (vnew) $('vup').textContent = `มีเวอร์ชัน ${vnew.VERSION} แล้ว: ${vnew.LOG[0].t} — กดเพื่ออัปเดต`;
-  $('vtag').textContent = 'v' + VERSION + (vnew ? ` · มี v${vnew.VERSION} ใหม่ อัปเดตที่เมนู` : ''); $('vtag').className = vnew ? 'w' : ''; $('vst').textContent = vmsg; $('vchk').textContent = vnew ? `อัปเดตเป็นเวอร์ชัน ${vnew.VERSION}` : 'เช็กเวอร์ชันใหม่';
+  $('vchip').innerHTML = `<b>v${NAME}</b><span>${esc(LOG[0].t)}</span>${vseen < VERSION ? '<i>ใหม่</i>' : ''}`; $('vup').hidden = !vnew; if (vnew) $('vup').textContent = `อัปเดตเป็น v${ver(vnew.LOG[0])}: ${vnew.LOG[0].t}`;
+  $('vtag').textContent = 'v' + NAME + (vnew ? ` · มี v${ver(vnew.LOG[0])} ใหม่ อัปเดตที่หน้าแรก` : ''); $('vtag').className = vnew ? 'w' : ''; $('vst').textContent = vmsg; $('vchk').textContent = vnew ? `อัปเดตเป็น v${ver(vnew.LOG[0])}` : 'เช็กเวอร์ชันใหม่';
 }
-const drawLog = () => { $('vlog').innerHTML = (vnew ? vnew.LOG : LOG).map((e, i) => `<details${i < 3 ? ' open' : ''}${e.v === VERSION ? ' class="cur"' : ''}><summary><b>เวอร์ชัน ${+e.v}</b><span>${esc(e.t)}${e.v === VERSION ? ' (กำลังเล่น)' : ''}</span><time datetime="${esc(e.d)}">${vday(e.d)}</time></summary><ul>${e.n.map(t => `<li>${esc(t)}</li>`).join('')}</ul></details>`).join('') };
+const drawLog = () => { $('vlog').innerHTML = (vnew ? vnew.LOG : LOG).map((e, i) => `<details${i < 3 ? ' open' : ''}${e.v === VERSION ? ' class="cur"' : ''}><summary><b>${esc(ver(e))}</b><span>${esc(e.t)}${e.v === VERSION ? ' (กำลังเล่น)' : ''}</span><time datetime="${esc(e.d)}">${vday(e.d)}</time></summary><ul>${e.n.map(t => `<li>${esc(t)}</li>`).join('')}</ul></details>`).join('') };
 async function checkVer() {
-  vlast = Date.now(); const had = vnew && vnew.VERSION; try { const m = await import('./version.js?t=' + vlast); vnew = m.VERSION > VERSION ? m : null; vmsg = vnew ? `คุณเล่นเวอร์ชัน ${VERSION} อยู่ มีเวอร์ชัน ${m.VERSION} แล้ว` : `เวอร์ชัน ${VERSION} เป็นตัวล่าสุดแล้ว` } catch { vmsg = `คุณเล่นเวอร์ชัน ${VERSION} อยู่ (เช็กตัวใหม่ไม่ได้ ลองดูอินเทอร์เน็ต)` }
-  drawVer(); if ((vnew && vnew.VERSION) !== had) drawLog(); if (vnew && vtold !== vnew.VERSION && !view.demo) { vtold = vnew.VERSION; toast(`มีเวอร์ชัน ${vtold} แล้ว กลับเมนูเพื่ออัปเดต`, 'w') }
+  vlast = Date.now(); const had = vnew && vnew.VERSION; try { const m = await import('./version.js?t=' + vlast); vnew = m.VERSION > VERSION ? m : null; vmsg = vnew ? `คุณเล่น v${NAME} อยู่ มี v${ver(m.LOG[0])} แล้ว` : `v${NAME} เป็นตัวล่าสุดแล้ว` } catch { vmsg = `คุณเล่น v${NAME} อยู่ (เช็กตัวใหม่ไม่ได้ ลองดูอินเทอร์เน็ต)` }
+  drawVer(); if ((vnew && vnew.VERSION) !== had) drawLog(); if (vnew && vtold !== vnew.VERSION && !view.demo) { vtold = vnew.VERSION; toast(`มี v${ver(vnew.LOG[0])} แล้ว กลับหน้าแรกเพื่ออัปเดต`, 'w') }
 }
 // โหลดไฟล์ชุดใหม่ทับแคชก่อน แล้วค่อยเปิดหน้าใหม่ จึงไม่ต้องล้างแคชเอง
 async function update() {
@@ -97,14 +137,14 @@ $('vup').onclick = update; $('vchk').onclick = () => { if (vnew) return update()
 $('vchip').onclick = () => { drawLog(); $('ver').hidden = false; $('ver').scrollTop = 0; $('vclose').focus({ preventScroll: true }) }; $('vclose').onclick = () => { $('ver').hidden = true; vseen = VERSION; try { localStorage.setItem('sb3d-seen', VERSION) } catch { } drawVer(); $('vchip').focus() };
 drawVer(); setInterval(() => { if (!document.hidden) checkVer() }, 6e5); document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - vlast > 6e4) checkVer() });
 const lockUi = () => document.body.classList.toggle('lock', sim.cfg.lock);
-const mis = v => { $('mis').hidden = !v; $('bmis').textContent = document.body.classList.contains('touch') ? 'คะแนน' : v ? 'ซ่อนคะแนนรายภารกิจ' : 'คะแนนรายภารกิจ'; $('bmis').setAttribute('aria-expanded', v) };
-const table = s => `<table><tr><th>ภารกิจ<th class="r">แดง<th class="u">น้ำเงิน</tr>${MIS.map(([k, n]) => `<tr><td>${n}<td class="r">${s[-1][k]}<td class="u">${s[1][k]}</tr>`).join('')}</table>`;
+const mis = v => { $('mis').hidden = !v; $('bmis').setAttribute('aria-expanded', v) };
+const table = s => `<table><tr><th>ภารกิจ<th>แดง<th>น้ำเงิน</tr>${MIS.map(([k, n]) => `<tr><td>${n}<td>${s[-1][k]}<td>${s[1][k]}</tr>`).join('')}</table>`;
 function press(k) {
   const r = sim.me; if (view.demo) return;
   if (k === 'Digit0') camHome(); if (k === 'KeyG') sim.phase === 'auto' || sim.grip(r); if (k === 'KeyT') { if (sim.cfg.lock) r.aim = r.aim === 'fort' ? 'x' : 'fort'; else toast('ล็อกเป้าปิดอยู่ — กด ' + kn('KeyC') + ' เพื่อเปิด') } if (k === 'KeyX') sim.phase === 'auto' || sim.towGrab(r);
   if (k === 'KeyB') { const t = Math.sign(r.z) || 1; if (!['manual', 'final', 'practice'].includes(sim.phase)) toast('ปล่อยลูกบอลได้หลังช่วงอัตโนมัติ'); else if (!sim.gate(r.s, t) && !sim.gate(r.s, -t)) toast('ดึงแผงกั้นครบทั้งสองจุดแล้ว') }
   if (k === 'KeyC') { sim.cfg.lock = !sim.cfg.lock; lockUi(); toast('ล็อกเป้ายิง: ' + (sim.cfg.lock ? 'เปิด' : 'ปิด')) } if (k === 'KeyN') sim.skip();
-  if (k === 'KeyV') { const a = Object.keys(CAMS); setCam(a[(a.indexOf(view.mode) + 1) % 4]) }
+  if (k === 'KeyV') { const a = Object.keys(CAMS); setCam(a[(a.indexOf(view.mode) + 1) % 4]); toast('กล้อง: ' + CAMS[view.mode]) }
   if (k === 'Tab') { unlatch(); const o = sim.robots.find(o => o.s === r.s && o !== r); if (o) { r.human = false; r.gen = null; o.human = true; o.gen = sim.phase === 'auto' ? o.gen : null; sim.me = o; toast('ขับหุ่น ' + (o.n + 1)) } else toast('ไม่มีหุ่นเพื่อนร่วมทีม') }
 }
 let padWas = [], turn = 0, aimT = 0;   // aimT: เวลาที่กล้องยังหันมองทางหัวยิง (ข้างขวา)
@@ -142,37 +182,59 @@ const tipHint = (r, i) => { const [f, l] = sim.loc(r, i.p.x, i.p.z), q = i.b.qua
   if (Math.abs(af) > .75 && Math.hypot(i.p.x - gx, i.p.z - gz) < .13) return `กรวยล้มอยู่ใต้ก้าม — ค้าง ${kn('KeyF')} กดก้ามทับ แล้ว${back} กรวยจะพลิกตั้ง`;
   if (af > .55) return `กรวยล้ม ฐานหันหาหน้าหุ่น — ${Math.abs(l) > .1 ? 'ขยับให้ตรงแล้ว' : ''}เดินหน้าช้า ๆ ให้ที่ปัดล่างกดขอบฐาน กรวยจะตั้ง`; if (af < -.6) return `กรวยล้ม ปลายหันหาหน้าหุ่น — อ้อมไปทางฐานแล้วเดินหน้าให้ที่ปัดล่างกดขอบฐาน หรือเอาก้ามไปทับ กด ${kn('KeyF')} แล้วถอย`; if (al < -.55 && l < 0) return `กรวยล้ม ฐานหันหาข้างซ้าย — ค้าง ${kn('KeyK')} แล้วสไลด์ซ้าย ล้อจะดึงฐานลงให้กรวยตั้ง`; return `กรวยล้ม — หันหน้าหุ่นเข้าหาฐานกรวยแล้วใช้ที่ปัดล่างตั้ง หรือเอาก้ามไปทับ กด ${kn('KeyF')} แล้วถอย` };
 const IT = i => i.kind === 'letter' ? 'ตัว ' + i.ch : i.kind === 'bonus' ? 'โบนัส ×' + i.val : i.kind === 'cone' ? 'กรวย' : 'หมุด';
-let hud = 0; function drawHud(dt) {
+// แถบคะแนน: เลขเด้งตอนได้แต้ม ใต้แถบบอกว่าได้จากอะไร เส้นใต้แถบ = ใครนำอยู่แค่ไหน
+let hud = 0, was = null, hold = null; const SHORT = { ball: 'บอลเข้าป้อม', letter: 'บล็อกตัวอักษร', make: 'เรียง MAKE', pin: 'หมุด', cone: 'กรวย', x: 'เครื่องหมาย X', flag: 'ธงทีม', home: 'start area', pen: 'โทษ' }, chips = {};
+function chip(s, k, d) { const id = s + k, o = chips[id], now = performance.now(), box = $(s < 0 ? 'fr' : 'fb'); if (o && now - o.t < 1100 && o.p.isConnected) { o.d += d; o.t = now } else { const p = document.createElement('p'); chips[id] = { d, t: now, p }; box.append(p); while (box.children.length > 3) box.firstChild.remove() } const c = chips[id]; c.p.innerHTML = `<b>${c.d > 0 ? '+' : '−'}${Math.abs(c.d)}</b>${SHORT[k]}`; c.p.className = c.d < 0 ? 'm' : ''; clearTimeout(c.x); if (!c.d) c.p.remove(); c.x = setTimeout(() => c.p.remove(), 2400) }
+function setScore(s) { for (const [t, i] of [[-1, 'vr'], [1, 'vb']]) { const e = $(i), v = String(s[t].total); if (e.textContent === v) continue; const up = +v > +e.textContent; e.textContent = v; if (up) { e.classList.remove('up'); void e.offsetWidth; e.classList.add('up') } if (was) for (const [k] of MIS) { const d = s[t][k] - was[t][k]; if (d) { chip(t, k, d); if (d > 0 && t === sim.me.s) beep(880, .09) } } } was = { '-1': { ...s[-1] }, 1: { ...s[1] } }; const a = Math.max(0, s[-1].total) + 15, b = Math.max(0, s[1].total) + 15; $('lead').children[0].style.flexGrow = a / (a + b) * 2; $('lead').children[1].style.flexGrow = b / (a + b) * 2 }
+let callT = 0; const call = (t, n) => { $('call').className = n ? 'n' : ''; $('call').innerHTML = `<b>${t}</b>`; clearTimeout(callT); callT = setTimeout(() => $('call').innerHTML = '', n ? 850 : 1500) };
+const CALL = { auto: 'อัตโนมัติ', manual: 'บังคับเอง', modify: 'ปรับแต่งหุ่น', final: 'รอบสุดท้าย', settle: 'หมดเวลา' };
+// คำแนะนำสั้นล่างจอ ขึ้นเฉพาะตอนที่ต้องทำอะไรต่อ (soft = บอกครั้งเดียวแล้วหายเอง)
+function tip(a, soft) { if (!cfg.hint) a = ''; const now = performance.now(); if (soft && a) { if (!hold || hold.a !== a) hold = { a, t: now }; if (now - hold.t > 4500) a = '' } else if (!a && hold && now - hold.t > 9000) hold = null; if ($('tip').textContent !== a) $('tip').textContent = a; $('tip').hidden = !a }
+function drawHud(dt) {
   for (const e of sim.ev) {
-    if (view.demo) continue; if (e.type === 'score') { toast(e.txt, e.s < 0 ? 'r' : 'u'); if (e.s === sim.me.s) beep(880, .09) } if (e.type === 'pen') { toast(e.txt, 'w'); beep(160, .4) } if (e.type === 'info') toast(e.txt, 'w'); if (e.type === 'phase' && e.p === 'modify') keep();
+    if (view.demo) continue; if (e.type === 'score' && /แลก/.test(e.txt)) toast(`${SIDE(e.s)}${e.txt}`); if (e.type === 'pen') { toast(e.txt, 'w'); beep(160, .4) } if (e.type === 'info') toast(e.txt, 'w'); if (e.type === 'phase' && e.p === 'modify') keep();
     if (e.type === 'shot' && e.r === sim.me) beep(240, .05, .03); if (e.type === 'grab' && e.r === sim.me) beep(520, .05);
-    if (e.type === 'phase') { beep(e.p === 'done' ? 330 : 660, .35); if (e.p === 'final') toast('รอบสุดท้าย: เก็บแต้มที่เหลือให้ครบ', 'w'); if (e.p === 'modify') toast('ช่วงปรับแต่งหุ่น: ลิฟต์คันนี้มีชั้นเดียว ความสูงเท่าเดิม', 'w'); if (e.p === 'done') finish() }
-  } sim.ev = []; if (view.demo || (hud -= dt) > 0) return; hud = .08;
-  const s = sim.scores, r = sim.me, L = Math.max(0, Math.ceil(sim.left)); $('vr').textContent = s[-1].total; $('vb').textContent = s[1].total; $('ph').textContent = PH[sim.phase]; $('clock').textContent = sim.phase === 'practice' ? Math.floor(sim.t / 60) + ':' + String(Math.floor(sim.t % 60)).padStart(2, '0') : Math.floor(L / 60) + ':' + String(L % 60).padStart(2, '0'); $('clock').className = sim.running && sim.phase !== 'practice' && L <= 10 ? 'hot' : '';
-  if (sim.phase === 'manual' && L !== drawHud.l) { if (L === 15) toast('อีก 15 วินาที: ใกล้หมดช่วงบังคับเอง', 'w'); if (L <= 5 && L) beep(440, .08) } drawHud.l = L;
+    if (e.type === 'phase') { beep(e.p === 'done' ? 330 : 660, .35); if (CALL[e.p]) call(CALL[e.p]); if (e.p === 'done') finish() }
+  } sim.ev = []; if (pv) pvTick(dt); if (view.demo || sim.phase === 'done' || (hud -= dt) > 0) return; hud = .08;
+  const s = sim.scores, r = sim.me, L = Math.max(0, Math.ceil(sim.left)), P = sim.phase, put = (i, t) => { if ($(i).textContent !== t) $(i).textContent = t }; setScore(s); put('ph', PH[P]); put('clock', P === 'practice' ? Math.floor(sim.t / 60) + ':' + String(Math.floor(sim.t % 60)).padStart(2, '0') : Math.floor(L / 60) + ':' + String(L % 60).padStart(2, '0')); $('clock').className = sim.running && P !== 'practice' && L <= 10 ? 'hot' : '';
+  if (L !== drawHud.l) { if (P === 'manual' && L === 15) toast('อีก 15 วินาที ใกล้หมดช่วงบังคับเอง', 'w'); if (['ready', 'pre1', 'pre2'].includes(P) && L && L <= 3) { call(L, 1); beep(440, .08) } if (sim.running && P !== 'practice' && L <= 5 && L) beep(440, .08) } drawHud.l = L;
   if (!$('mis').hidden) $('mis').innerHTML = table(s);
-  let a = ''; const BAYS = r.bay.filter(b => sim.inBay(b)), at = Math.abs(r.x) < .62 && Math.abs(r.z) < .42 && r.lift > .02 && r.lift < .36;
-  if (sim.phase === 'auto') { const P = r.prog || [], p = P[r.pc]; a = p ? `โปรแกรมอัตโนมัติ ขั้น ${r.pc + 1}/${P.length}: ${p.txt}` : 'โปรแกรมอัตโนมัติจบแล้ว จอดรออยู่ตรงนี้' } else if (!sim.running) a = { modify: `กด ${kn('KeyN')} เพื่อข้ามช่วงปรับแต่ง`, done: '' }[sim.phase] ?? 'เตรียมพร้อม';
-  else if (r.tow) a = `กำลังลากป้อม — ${kn('KeyX')} เพื่อปล่อย`; else if (at && !r.held) a = `ก้ามติดชั้นหอกลาง — ${kn('KeyR')} ยกให้พ้นก่อน`;
+  let a = '', soft = 0; const BAYS = r.bay.filter(b => sim.inBay(b)), at = Math.abs(r.x) < .62 && Math.abs(r.z) < .42 && r.lift > .02 && r.lift < .36, touchy = document.body.classList.contains('touch');
+  if (!sim.running || P === 'auto') { if (P === 'modify') a = touchy ? 'แตะ “ข้าม” เพื่อเริ่มรอบสุดท้ายเลย' : `กด ${kn('KeyN')} เพื่อเริ่มรอบสุดท้ายเลย` }
+  else if (r.tow) { a = `กำลังลากป้อม — ${kn('KeyX')} เพื่อปล่อย`; soft = 1 } else if (at && !r.held) a = `ก้ามติดชั้นหอกลาง — ${kn('KeyR')} ยกให้พ้นก่อน`;
   else if (Math.abs(r.x) < .62 && Math.abs(r.x) > .3 && Math.abs(r.z) > .4 && Math.abs(r.z) < 1.2 && Math.abs(Math.cos(r.h)) > .97 && Math.cos(r.h) * r.x < 0 && Math.abs(TABZ(r.z, Math.sign(Math.cos(r.h))) - r.z) > .015) { const g = Math.sign(Math.cos(r.h)), d = (TABZ(r.z, g) - r.z) * g; a = `ชิดโต๊ะไม่สุด ติด${Math.abs(r.z) < .7 ? 'เสาหอกลาง' : 'ขาโต๊ะ'} — ${kn(d > 0 ? 'KeyD' : 'KeyA')} สไลด์${d > 0 ? 'ขวา' : 'ซ้าย'} ${Math.ceil(Math.abs(d) * 100)} ซม.` }
   else if (r.held && r.held.kind === 'cone' && (sim.overPost(r) || [9])[0] < .6) a = postHint(r);
-  else if (r.held) a = `ถือ${IT(r.held)} — ${kn('KeyR')} ${kn('KeyF')} ยก/ลด ${kn('KeyG')} ปล่อย`; else if (r.stuck) a = `ที่กันปิดไม่ได้ มีบล็อกบังอยู่ — ค้าง ${kn('KeyH')} ปล่อยออกต่อ หรือค้าง ${kn('KeyK')} ดูดกลับเข้ามา`;
-  else if (!r.held && !BAYS.length && fallen(r)) a = tipHint(r, fallen(r)); else if (r.bay.length > BAYS.length && r.suck && BAYS.length < 3 && r.bay.some(b => !sim.inBay(b) && Math.abs(b.vl) < .03)) a = `บล็อกค้างที่ปากช่อง — สไลด์ซ้ายดันเข้าไปอีกนิด`; else if (!r.suck && BAYS.length < 3 && (r.bay.length > BAYS.length || sim.nearIn(r))) a = `บล็อกอยู่หน้าปากช่อง — ค้าง ${kn('KeyK')} ดูด แล้วสไลด์ซ้าย`; else if (BAYS.some(b => Math.abs(b.sk || 0) > .1 && Math.abs(b.vl) < .03)) a = `บล็อกเข้าเบี้ยว ลงช่องไม่ได้ — ค้าง ${kn('KeyH')} ปล่อยออก แล้วดูดใหม่`;
-  else if (BAYS.length) a = `มีบล็อกในท้อง ${BAYS.length} ก้อน — ค้าง ${kn('KeyH')} เปิดที่กั้น ปล่อยออกข้างขวา`; else if (r.ammo) a = reach(r, 1); else a = 'หน้าหุ่นชนหอกลาง หรือจอดใต้กล่องบนชั้นเพื่อรับบอล';
-  $('act').textContent = a; $('balls').textContent = r.ammo; $('d1').textContent = r.held ? IT(r.held) : 'ว่าง'; $('d4').textContent = BAYS.length ? BAYS.map(b => b.ch || '×' + b.val).reverse().join(' ') : 'ว่าง'; $('d2').textContent = Math.round(r.lift * 1000) + ' มม.'; $('d3').textContent = reach(r);
+  else if (r.held) { a = `ถือ${IT(r.held)} — ${kn('KeyR')} ${kn('KeyF')} ยก/ลด ${kn('KeyG')} ปล่อย`; soft = 1 } else if (r.stuck) a = `ที่กันปิดไม่ได้ มีบล็อกบังอยู่ — ค้าง ${kn('KeyH')} ปล่อยออกต่อ หรือค้าง ${kn('KeyK')} ดูดกลับเข้ามา`;
+  else if (!r.held && !BAYS.length && fallen(r)) a = tipHint(r, fallen(r)); else if (r.bay.length > BAYS.length && r.suck && BAYS.length < 3 && r.bay.some(b => !sim.inBay(b) && Math.abs(b.vl) < .03)) a = `บล็อกค้างที่ปากช่อง — สไลด์ซ้ายดันเข้าไปอีกนิด`; else if (!r.suck && BAYS.length < 3 && (r.bay.length > BAYS.length || sim.nearIn(r))) { a = `บล็อกอยู่หน้าปากช่อง — ค้าง ${kn('KeyK')} ดูด แล้วสไลด์ซ้าย`; soft = 1 } else if (BAYS.some(b => Math.abs(b.sk || 0) > .1 && Math.abs(b.vl) < .03)) a = `บล็อกเข้าเบี้ยว ลงช่องไม่ได้ — ค้าง ${kn('KeyH')} ปล่อยออก แล้วดูดใหม่`;
+  else if (aimT > 0) a = r.ammo ? `บอล ${r.ammo} ลูก · ${reach(r, 1)}` : 'ไม่มีบอล — หน้าหุ่นชนหอกลาง หรือจอดใต้กล่องบนชั้นเพื่อรับบอล'; else if (BAYS.length) { a = `มีบล็อกในท้อง ${BAYS.length} ก้อน — ค้าง ${kn('KeyH')} ปล่อยออกข้างขวา`; soft = 1 }
+  tip(a, soft);
 }
-function finish() { const lr = keep(), s = sim.scores, a = s[-1].total, b = s[1].total; $('et').textContent = a === b ? `เสมอ ${a} ต่อ ${b}` : `${a > b ? 'แดง' : 'น้ำเงิน'}ชนะ ${Math.max(a, b)} ต่อ ${Math.min(a, b)}`; const t = sim.stat[sim.me.s]; $('eb').innerHTML = table(s) + `<p>ทีมเรายิง ${t.shot} ลูก เข้าป้อม ${t.hit} ลูก การ์ดหมายเลข ${sim.card}</p>` + sim.pen[sim.me.s].map(p => `<p>${esc(p.txt)} −${p.v}</p>`).join('') + (lr ? `<h3>คู่แข่งเรียนรู้จากคุณ (${mind.n} แมตช์)</h3><ul class="lr">${habits(mind).map(h => `<li>${h[0]} <span>→ ${h[1]}</span></li>`).join('')}</ul>` : ''); $('end').hidden = false; document.body.classList.remove('play') }
+/* ประกาศผล: นับทีละภารกิจให้คะแนนวิ่ง แล้วแถบสีผู้ชนะกวาดเต็มจอ คลิกเพื่อข้ามการนับ */
+let tally = null; function finish() {
+  const lr = keep(), s = sim.scores, me = sim.me.s, a = s[-1].total, b = s[1].total, w = a === b ? 0 : a > b ? -1 : 1, R = MIS.filter(([k]) => s[-1][k] || s[1][k]), top = Math.max(1, ...R.flatMap(([k]) => [Math.abs(s[-1][k]), Math.abs(s[1][k])])), t = sim.stat[me], E = $('end'); let n = 0, x = 0, y = 0;
+  clean(); for (const i of [...HUDS, 'pause', 'help']) $(i).hidden = true; document.body.classList.remove('play'); E.className = 'sheet'; E.dataset.w = w < 0 ? 'r' : w ? 'u' : 'd'; E.hidden = false; $('rows').innerHTML = ''; $('eb').scrollTop = 0; $('et').textContent = 'กำลังนับคะแนน'; $('es').textContent = ''; $('er').textContent = $('eu').textContent = 0;
+  $('est').innerHTML = `<span>ยิงเข้าป้อม <b>${t.hit} จาก ${t.shot} ลูก</b></span><span>การ์ด <b>${sim.card}</b></span>` + sim.pen[me].map(p => `<span>โทษ: ${esc(p.txt)} <b>−${p.v}</b></span>`).join('');
+  $('elr').innerHTML = lr ? `<details><summary>คู่แข่งเรียนรู้อะไรจากคุณ (${mind.n} แมตช์)</summary><ul class="lr">${habits(mind).map(h => `<li>${h[0]} <span>→ ${h[1]}</span></li>`).join('')}</ul></details>` : '';
+  view.demo = true; view.yaw = view.pit = 0; view.zoom = 1; view.mode = 'orbit'; view.glide = 1; view.snap = 1; view.foc = [0, .2, 0]; view.orb = [w * .5, .62, 5.6]; paused = true;
+  const row = () => { const [k, nm] = R[n++], p = s[-1][k], q = s[1][k], li = document.createElement('li'); li.innerHTML = `<b class="num">${p}</b><i style="--p:${Math.abs(p) / top * 100}%"></i><span>${SHORT[k]}</span><i style="--p:${Math.abs(q) / top * 100}%"></i><b class="num">${q}</b>`; li.title = nm; $('rows').append(li); $('er').textContent = x += p; $('eu').textContent = y += q };
+  const won = () => {
+    E.classList.add('won'); $('er').textContent = a; $('eu').textContent = b; $('et').textContent = w ? SIDE(w) + 'ชนะ' : 'เสมอ'; $('es').textContent = !w ? 'คะแนนเท่ากันพอดี' : cfg.opp === 'off' ? `นำอยู่ ${Math.abs(a - b)} คะแนน` : (w === me ? 'คุณชนะ' : 'คุณแพ้') + ` ห่างกัน ${Math.abs(a - b)} คะแนน`;
+    if (w) { const h = w === me ? sim.me : sim.robots.find(r => r.s === w), g = h ? [h.x, h.z] : [w * 1.4, .6]; view.party(w); view.foc = [g[0], .3, g[1]]; view.orb = [Math.atan2(-g[0], -g[1]) - .5, .42, 1.7] }   // กล้องวนรอบหุ่นผู้ชนะ [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => beep(w === me || !w ? f : 392 - i * 45, .18), i * 130)); tally = null; $('again').focus({ preventScroll: true });
+  };
+  const step = all => { clearTimeout(tally?.x); if (still || all) { while (n < R.length) row(); won(); return } if (n < R.length) { row(); beep(440 + n * 40, .07); tally = { step, x: setTimeout(step, 420) } } else tally = { step, x: setTimeout(won, 450) } }; tally = { step, x: setTimeout(step, 700) };
+}
 /* เหตุการณ์ */
-$('menu').addEventListener('input', e => { menuSync(); if (e.target.id === 'tno' || e.target.id === 'team') { if (e.target.id === 'tno' && /\D/.test(e.target.value)) e.target.value = cfg.no; view.rename(cfg.tag) } if (e.target.name === 'side' || e.target.name === 'card') demo() }); $('menu').addEventListener('submit', e => { e.preventDefault(); start() });
-$('bcam').onclick = () => press('KeyV'); $('brec').onclick = camHome; $('bhelp').onclick = () => { $('help').hidden = false; paused = sim.phase !== 'done' }; $('hclose').onclick = () => { wait = null; drawKeys(); $('help').hidden = true; paused = false }; $('mkeys').onclick = () => { $('help').hidden = false }; $('bmenu').onclick = $('tomenu').onclick = demo; $('again').onclick = start; $('bmis').onclick = () => mis($('mis').hidden);
+$('menu').addEventListener('input', e => { if (e.target.name === 'apre') { cfg.auto.seq = PRE[+e.target.value][1]; } menuSync(); save(); if (pv) preview(); if (e.target.id === 'tno' || e.target.id === 'team') { if (e.target.id === 'tno' && /\D/.test(e.target.value)) e.target.value = cfg.no; view.rename(cfg.tag) } if (e.target.name === 'side' || e.target.name === 'card') bg() }); $('menu').addEventListener('submit', e => { e.preventDefault(); if (scr === 'setup') start(); else document.activeElement.blur() });
+$('menu').addEventListener('click', e => { const b = e.target.closest('button'), key = !e.detail; if (!b) return; if (b.dataset.go) go(b.dataset.go, key); if (b.dataset.mode) { cfg.mode = b.dataset.mode; go('setup', key) } if ('back' in b.dataset) back(key) }); $('quick').onclick = start;
+$('bcam').onclick = () => press('KeyV'); $('brec').onclick = camHome; $('bhelp').onclick = $('mkeys').onclick = () => { $('help').hidden = false }; $('hclose').onclick = () => { wait = null; drawKeys(); $('help').hidden = true }; $('bmenu').onclick = () => pause(true); $('presume').onclick = () => { pause(false); document.activeElement.blur() }; $('phome').onclick = $('tomenu').onclick = () => home(); $('again').onclick = $('pagain').onclick = start; $('band').onclick = () => tally && tally.step(1); $('bmis').onclick = () => mis($('mis').hidden);
 // กันปุ่มค้าง: บางครั้งเบราว์เซอร์ไม่ส่งสัญญาณปล่อยปุ่มมา (สลับภาษา สลับหน้าต่าง) หุ่นจะเดินเองไม่หยุด
 // ปุ่มทิศตรงข้ามที่กดทีหลังชนะและปลดปุ่มเดิม ส่วนปุ่มที่เคยส่งสัญญาณกดซ้ำแล้วเงียบไปถือว่าปล่อยแล้ว
 const OPP = { KeyW: 'KeyS', KeyS: 'KeyW', KeyA: 'KeyD', KeyD: 'KeyA', KeyQ: 'KeyE', KeyE: 'KeyQ', ArrowLeft: 'ArrowRight', ArrowRight: 'ArrowLeft', ArrowUp: 'ArrowDown', ArrowDown: 'ArrowUp' }; let lastKey = null;
 function letGo() { keys.clear(); unlatch(); lastKey = null; touch.x = touch.y = 0; const i = $('pad').firstChild; if (i && i.style) i.style.transform = '' }
 setInterval(() => { if (lastKey && lastKey.n > 2 && performance.now() - lastKey.t > 700) { keys.delete(lastKey.k); lastKey = null } }, 100);
 addEventListener('keydown', e => {
-  if (wait) return capture(e); if (e.code === 'Escape' && !$('help').hidden) { $('hclose').click(); return } if (e.code === 'Escape' && !$('ver').hidden) { $('vclose').click(); return } if (e.metaKey || e.ctrlKey || e.altKey) letGo(); if (view.demo || e.metaKey || e.ctrlKey) return;
-  const k = act(e.code); if (!k || !$('end').hidden || !$('help').hidden) return; e.preventDefault(); wake(); document.body.classList.remove('touch'); const t = keyT = performance.now(); lastKey = { k, t, n: e.repeat && lastKey && lastKey.k === k ? lastKey.n + 1 : 0 }; if (tog.has(k)) { if (!e.repeat && !paused) flip(k) } else keys.add(k); keys.delete(OPP[k]); if (!e.repeat && !paused) press(k)
+  if (wait) return capture(e); if (e.code === 'Escape' && !$('help').hidden) { $('hclose').click(); return } if (e.code === 'Escape' && !$('ver').hidden) { $('vclose').click(); return } if (e.code === 'Escape' && !$('menu').hidden) { back(1); return } if (e.code === 'Escape' && document.body.classList.contains('play')) { pause($('pause').hidden); return } if (tally && (e.code === 'Space' || e.code === 'Enter')) { e.preventDefault(); if (!e.repeat) tally.step(1); return } if (e.metaKey || e.ctrlKey || e.altKey) letGo(); if (view.demo || e.metaKey || e.ctrlKey) return;
+  const k = act(e.code); if (!k || !$('end').hidden || !$('help').hidden || !$('pause').hidden) return; e.preventDefault(); wake(); document.body.classList.remove('touch'); const t = keyT = performance.now(); lastKey = { k, t, n: e.repeat && lastKey && lastKey.k === k ? lastKey.n + 1 : 0 }; if (tog.has(k)) { if (!e.repeat && !paused) flip(k) } else keys.add(k); keys.delete(OPP[k]); if (!e.repeat && !paused) press(k)
 }); addEventListener('keyup', e => { lastKey = null; const k = act(e.code); if (k) keys.delete(k); if (/^(Alt|Meta|Control)/.test(e.code)) letGo() });
 for (const n of ['blur', 'pagehide']) addEventListener(n, letGo); addEventListener('contextmenu', e => { if (e.target.closest && e.target.closest('#c,#pad,#btns')) e.preventDefault(); else letGo() }); document.addEventListener('visibilitychange', letGo);
 if (matchMedia('(pointer:coarse)').matches) document.body.classList.add('touch');
@@ -192,9 +254,9 @@ const camKeys = dt => { const h = k => keys.has(k) ? 1 : 0, x = h('ArrowRight') 
 let last = 0; const still = matchMedia('(prefers-reduced-motion:reduce)').matches;
 function frame(t) {
   requestAnimationFrame(frame); const dt = Math.min(.05, (t - last) / 1000 || .016); last = t;
-  if (!paused && sim.phase !== 'done') { acc += dt; const lim = performance.now() + 24; while (acc >= DT) { input(); sim.tick(); acc -= DT; if (performance.now() > lim) { acc = 0; break } } }
+  if (!paused && sim.phase !== 'done') { acc += pv ? dt * 2 : dt; const lim = performance.now() + 24; while (acc >= DT) { input(); sim.tick(); acc -= DT; if (performance.now() > lim) { acc = 0; break } } }
   if (!view.demo) { camKeys(dt); $('brec').hidden = !(Math.abs(view.yaw) > .02 || Math.abs(view.pit) > .02 || Math.abs(view.zoom - 1) > .02) }
-  if (view.demo && !still) view.orb[0] += dt * .05; drawHud(dt); aimT = Math.max(0, aimT - dt); view.aim = !view.demo && aimT > 0 && sim.running && sim.phase !== 'auto'; view.draw(dt, view.demo ? (innerWidth > 760 ? [-220, 0] : [0, innerHeight * .3]) : document.body.classList.contains('touch') && innerHeight > innerWidth ? [0, innerHeight * .07] : [0, 0]);
+  if (view.demo && !still && !pts.size) view.orb[0] += dt * (pv ? .02 : tally || !$('end').hidden ? .12 : .05); drawHud(dt); aimT = Math.max(0, aimT - dt); view.aim = !view.demo && aimT > 0 && sim.running && sim.phase !== 'auto'; view.draw(dt, !$('end').hidden ? [0, innerHeight * .25] : view.demo ? (innerWidth > 760 ? [-210, 0] : [0, innerHeight * .3]) : document.body.classList.contains('touch') && innerHeight > innerWidth ? [0, innerHeight * .07] : [0, 0]);
 }
 await Promise.race([Promise.all(['700 40px "Chakra Petch"', '600 16px "IBM Plex Sans Thai"'].map(f => document.fonts.load(f, 'MAKE ก'))), new Promise(r => setTimeout(r, 2500))]).catch(() => { });
-menuSync(); demo(); $('load').remove(); requestAnimationFrame(frame); checkVer();
+home(); $('load').remove(); requestAnimationFrame(frame); checkVer();
