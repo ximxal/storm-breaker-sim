@@ -1137,7 +1137,9 @@ export class Sim {
     r.tv = [tx, tz]; if (r.al) { tw += r.al; if (Math.abs(r.al) > .02) r.hold = r.h }
     const dvx = tx - b.velocity.x, dvz = tz - b.velocity.z, dl = hyp(dvx, dvz) || 1, m = Math.min(1, SPEED.acc * DT / dl);
     b.velocity.x += dvx * m; b.velocity.z += dvz * m; b.angularVelocity.y += clamp(tw - b.angularVelocity.y, -.3, .3);
-    b.pair = r.tow ? this.fort[r.s].b : null; if (r.tow) for (const o of [b, b.pair]) { const v = o.velocity, k = SPEED.tow / (hyp(v.x, v.z) || 1); if (k < 1) { v.x *= k; v.z *= k } }   // แรงดีดตอนจับป้อมต้องไม่ทำให้ลากเร็วเกินเพดาน
+    // เพิ่งปล่อยตะกร้าแล้วกำลังถอยออก: หัวก้ามที่แนบอยู่ข้างเสาตะกร้าต้องไม่เกี่ยวตะกร้าติดมาด้วย
+    if (r.tow) r.slip = this.t + .9; const own = this.fort[r.s], off = !r.tow && r.slip > this.t && Math.abs(tw) < 1 && tx * (r.x - own.x) + tz * (r.z - own.z) > -.02 * hyp(r.x - own.x, r.z - own.z); if (!r.tow && !off) r.slip = 0;
+    b.pair = r.tow || off ? own.b : null; if (r.tow) for (const o of [b, b.pair]) { const v = o.velocity, k = SPEED.tow / (hyp(v.x, v.z) || 1); if (k < 1) { v.x *= k; v.z *= k } }   // แรงดีดตอนจับป้อมต้องไม่ทำให้ลากเร็วเกินเพดาน
     // เสายก: เลือกความสูงให้เองตามสิ่งที่อยู่ตรงหน้า
     const man = r.human && this.phase !== 'auto'; r.near = live && !man ? this.find(r) : null; r.manualLift -= DT; r.let -= DT;
     if (live && r.auto && r.manualLift <= 0) { const c = r.near || (r.lowTo === ARM.shelf ? null : this.find(r, true)); r.want = r.hi > this.t && r.held ? r.max : r.tall > this.t && !r.held ? Math.max(PARK, r.park) : c && c.do !== 'sweep' && c.do !== 'eject' ? c.y : r.held ? Math.max(.2, r.held.hh + .03) : r.park }
@@ -1598,6 +1600,7 @@ export class Sim {
   // ใกล้หมดเวลา: เข้าพื้นที่เริ่มต้นพร้อมกันทั้งสองตัว ไปไม่ถึงให้ถอยออกจากเพื่อนหรือป้อมแล้วเปลี่ยนเขต
   *tHome(r) {
     const ban = {}, m = this.robots.find(o => o !== r && o.s === r.s), f = this.fort[r.s]; r.quick = r.hm = true;   // hm = กำลังเข้าจอด: จอดชิดเพื่อนได้ ไม่ต้องหลบให้กัน
+    if (Math.abs(f.z) > .3 && r.z * f.z > 0 && Math.abs(r.z) > Math.abs(f.z) && this.towGrab(r)) { for (let t = 0; t < 1.6 && r.tow && Math.abs(f.z) > .15; t += DT) { this.drive(r, clamp((r.s * 1.2 - f.x) * 3, -.5, .5), -Math.sign(f.z) * SPEED.tow, 0); yield } r.tow = null; yield }   // โดนตะกร้าตัวเองขังไว้มุมสนาม: ลากพาออกมากลางฝั่ง
     for (let t = 0; t < .6 && this.clear(r)[0] < .05; t += DT) { const x = r.x - f.x, z = r.z - f.z, L = hyp(x, z); if (L > .78) break; this.drive(r, x / L, z / L, 0); yield }   // ยังชิดตะกร้าอยู่: ถอยให้พ้นก่อน ไม่งั้นลากครูดตะกร้าไปตลอดทางจนกลับไม่ทัน
     while (this.phase === 'manual') {
       const o = this.homeBy(r, ban), g = this.go(r, o.x, o.z, o.h, 4, o.inn ? .02 : .05); let ok = false;
@@ -1620,7 +1623,8 @@ export class Sim {
   }
   // ตัวลาก: เอาลูกจากตะกร้าบนชั้นของตัวเองมาอมไว้ แล้วลากป้อมหลบไปมา ยิงรวดเดียวตอนใกล้หมดเวลา (ไม่ยุ่งกับบอลหอกลาง)
   *planTow(r) {
-    yield* this.tGate(r); while (true) { if (this.left < 16 && r.ammo && !r.tow) yield* this.tHunt(r); if (!(yield* this.tDodge(r))) yield* this.wait(.1); yield }
+    yield* this.tGate(r); while (true) { if (this.left < 16 && this.left > 10 && !r.tow && Math.abs(this.fort[r.s].z) > .3) yield* this.tCenter(r);   // หลุดมือไปกองอยู่ริมสนาม: ลากกลับมากลางฝั่งก่อน ไม่งั้นขวางทางกลับเขต
+      if (this.left < 16 && r.ammo && !r.tow) yield* this.tHunt(r); if (!(yield* this.tDodge(r))) yield* this.wait(.1); yield }
   }
   // ไล่ยิงป้อมที่กำลังหนี: เดินเข้าระยะของจุดที่ทายไว้ไปเรื่อย ๆ ได้ระยะเมื่อไรหยุดยิงทันที ถ้าป้อมส่ายจนทายไม่ถูกให้รอจังหวะก่อนแป๊บหนึ่ง
   *tHunt(r, max = 22, idle = 99) {   // idle = ไม่มีจังหวะยิงเลยนานเท่านี้ให้เลิกไปทำอย่างอื่นก่อน เก็บลูกไว้
