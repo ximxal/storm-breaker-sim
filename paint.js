@@ -2,7 +2,7 @@
 import * as T from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 export const SLOTS = [['plate', 'ตัวหุ่น'], ['frame', 'โครง'], ['print', 'ใบปัด'], ['wheel', 'ล้อ']];
 // ระดับ: [ชื่อ, โอกาสออก, สีประจำระดับ]
-export const RANK = [['ธรรมดา', .60, '#aab0ba'], ['หายาก', .27, '#2f9bff'], ['พิเศษ', .10, '#b45cff'], ['ตำนาน', .03, '#ffb300']], COST = 3, PRIZE = { easy: 1, normal: 2, hard: 3, max: 5 };
+export const RANK = [['ธรรมดา', .60, '#aab0ba'], ['หายาก', .27, '#2f9bff'], ['พิเศษ', .10, '#b45cff'], ['ตำนาน', .03, '#ffb300']], COST = 3, PRIZE = { normal: 2, hard: 3, max: 5 }, WALLET = 9999999;
 // สี: [รหัส, ชื่อ, ระดับ (-1 = มีให้ตั้งแต่แรก), สีหลัก, สีรอง, โลหะ, ด้าน, ลูกเล่น 0 เรียบ 1 เปลี่ยนสีตามมุมมอง 2 รุ้ง 3 ลาวา 4 นีออน 5 กาแล็กซี]
 export const PAINTS = [
   ['org', 'สีเดิม', -1, '#3a3d44', '#c9371f', .2, .5, 0], ['blk', 'ดำ', -1, '#1b1c20', '#1b1c20', .2, .45, 0], ['wht', 'ขาว', -1, '#eceef0', '#eceef0', .05, .5, 0], ['gry', 'เทา', -1, '#8c9098', '#8c9098', .1, .5, 0],
@@ -61,3 +61,9 @@ export class Coat {
 }
 // ตัวอย่างสีบนปุ่มในเมนู (CSS)
 export const swatch = p => p.id === 'org' ? 'conic-gradient(#2f7ad8 0 33%, #e0341c 0 66%, #3a3d44 0)' : p.f === 2 ? 'conic-gradient(#ff3b6b,#ffd23b,#3bff8a,#3bd1ff,#a03bff,#ff3b6b)' : p.f === 3 ? `radial-gradient(circle at 35% 30%,#ffc23a 0 8%,${p.b} 22%,${p.a} 60%)` : p.f === 4 ? `linear-gradient(135deg,${p.a} 35%,${p.b} 47% 53%,${p.a} 65%)` : p.f ? `linear-gradient(135deg,${p.a},${p.b})` : p.m > .5 ? `linear-gradient(135deg,color-mix(in srgb,${p.a},#000 30%),${p.a} 38%,color-mix(in srgb,${p.a},#fff 70%) 50%,${p.a} 62%,color-mix(in srgb,${p.a},#000 35%))` : p.a;
+// โค้ดรับเหรียญ: เก็บเป็นค่าแฮช ไม่เก็บตัวโค้ดตรง ๆ ใช้ได้เครื่องละหนึ่งครั้งต่อโค้ด (เว็บนี้ไม่มีเซิร์ฟเวอร์ จึงนับข้ามเครื่องไม่ได้)
+const CODES = { '690ee127584c14a3068cc0e3a00ea9b0f093109ca7d74ae3f5433f9911bd86c8': 10, 'a1efca93b18cfcc5420252a1e791c253dbaab73d009b3e200783a0c989a88b1e': 1000000 };
+export async function redeem(txt, used) {
+  const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('sb3d:' + txt.trim().toLowerCase())))].map(b => b.toString(16).padStart(2, '0')).join(''), n = CODES[h];
+  return !n ? { no: 'wrong' } : used.includes(h.slice(0, 12)) ? { no: 'used' } : { n, id: h.slice(0, 12) };
+}

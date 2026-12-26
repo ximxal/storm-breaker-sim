@@ -2,7 +2,7 @@
 import { Sim, TABZ, DT, TASKS, AUTO, PHASES, LOW, SPEED, recall, calm } from './sim.js';
 import { View } from './view.js';
 import { CARDS, D } from './field.js';
-import { SLOTS, PAINTS, RANK, COST, PRIZE, paintOf, roll, swatch } from './paint.js';
+import { SLOTS, PAINTS, RANK, COST, PRIZE, WALLET, redeem, paintOf, roll, swatch } from './paint.js';
 import { VERSION, NAME, LOG, ver } from './version.js';
 const $ = i => document.getElementById(i), esc = s => String(s).replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';');
 const PH = { ready: 'เตรียมตัว', auto: 'อัตโนมัติ', exchange: 'แลกโบนัส', pre1: 'เตรียมบังคับเอง', manual: 'บังคับเอง', modify: 'ปรับแต่งหุ่น', pre2: 'เตรียมรอบสุดท้าย', final: 'รอบสุดท้าย', settle: 'นับคะแนน', done: 'จบแมตช์', practice: 'ซ้อมอิสระ' };
@@ -39,14 +39,14 @@ const PRE = [['แนะนำ', null], ['คู่ใน', ['in', 'out', 'ball'
 $('apre').innerHTML = PRE.map(([n], i) => `<label><input type="radio" name="apre" value="${i}">${n}</label>`).join(''); const ROW = { in: [1, 2], mid: [2, 3], out: [3, 4] }; $('seq').innerHTML = Object.entries(TASKS).map(([k, v]) => `<button type="button" data-t="${k}"><i>1</i><span>${v}${ROW[k] ? `<small aria-label="อันที่ ${ROW[k].join(' กับ ')}">${[1, 2, 3, 4].map(n => `<b${ROW[k].includes(n) ? ' class="y"' : ''}>${n}</b>`).join('')}</small>` : ''}</span></button>`).join('');
 let cfg = { mode: 'match', side: -1, card: 0, opp: 'normal', ally: true, learn: true, assist: true, lock: false, hint: true, no: '', team: '', auto: { ...AUTO } }, played = false;
 try { const o = JSON.parse(localStorage.getItem('sb3d') || 'null'); if (o) { cfg = { ...cfg, ...o }; played = true } } catch { }
-delete cfg.prog; if (cfg.auto && cfg.auto.first === 'balls') cfg.auto.seq = ['ball', 'in', 'out']; cfg.auto = { ...AUTO, ...cfg.auto }; delete cfg.auto.first; if (!Array.isArray(cfg.auto.seq) || !cfg.auto.seq.length) cfg.auto.seq = null;
+delete cfg.prog; if (!['off', 'normal', 'hard', 'max'].includes(cfg.opp)) cfg.opp = 'normal'; if (cfg.auto && cfg.auto.first === 'balls') cfg.auto.seq = ['ball', 'in', 'out']; cfg.auto = { ...AUTO, ...cfg.auto }; delete cfg.auto.first; if (!Array.isArray(cfg.auto.seq) || !cfg.auto.seq.length) cfg.auto.seq = null;
 const pickR = (n, v) => { const e = document.querySelector(`[name=${n}][value="${v}"]`); if (e) e.checked = true }, getR = n => document.querySelector(`[name=${n}]:checked`).value;
 const digits = v => String(v || '').replace(/\D/g, '').slice(0, 4);   // เลขทีม: พิมพ์ CH001 หรือ 1 ก็ได้ เก็บเฉพาะตัวเลข
 for (const n of ['side', 'card', 'opp']) pickR(n, cfg[n]); for (const n of ['ally', 'learn', 'assist', 'lock', 'hint']) $(n).checked = cfg[n] !== false; $('tno').value = digits(cfg.no); $('team').value = String(cfg.team || '').slice(0, 14); pickR('half', cfg.auto.half); $('tblock').value = cfg.auto.block; $('tballs').value = cfg.auto.balls;
 const tagOf = () => ['CH' + (cfg.no || '1').padStart(3, '0'), cfg.team || 'TEAM1'];   // เว้นว่าง = CH001 TEAM1
 const readCfg = () => cfg = { mode: cfg.mode, side: +getR('side'), card: +getR('card'), opp: getR('opp'), ally: $('ally').checked, learn: $('learn').checked, assist: $('assist').checked, lock: $('lock').checked, hint: $('hint').checked, no: digits($('tno').value), team: $('team').value.trim(), auto: { half: +getR('half'), seq: cfg.auto.seq, block: +$('tblock').value, balls: +$('tballs').value } };
 const save = () => { try { localStorage.setItem('sb3d', JSON.stringify(cfg)) } catch { } };
-const OPPN = { off: 'ไม่มีคู่แข่ง', easy: 'ง่าย', normal: 'ปกติ', hard: 'ยาก', max: 'ยากมาก' }, MODE = { match: 'แข่งเต็มแมตช์', practice: 'ซ้อมอิสระ' }, SIDE = s => s < 0 ? 'แดง' : 'น้ำเงิน';
+const OPPN = { off: 'ไม่มีคู่แข่ง', normal: 'ง่าย', hard: 'ปกติ', max: 'ยาก' }, MODE = { match: 'แข่งเต็มแมตช์', practice: 'ซ้อมอิสระ' }, SIDE = s => s < 0 ? 'แดง' : 'น้ำเงิน';
 const seqTxt = () => cfg.auto.seq ? cfg.auto.seq.map(k => TASKS[k]).join(' → ') : 'แนะนำตามการ์ด';
 const menuSync = () => {
   readCfg(); cfg.tag = tagOf(); for (const i of ['tblock', 'tballs']) $(i + 'o').textContent = (+$(i).value).toFixed(1) + ' วิ'; mindBox();
@@ -77,13 +77,13 @@ function habits(m) { // [นิสัยผู้เล่น, สิ่งท�
 }
 const mindBox = () => { const on = $('learn').checked; $('mbox').hidden = !on; $('mclr').hidden = !mind; $('mclr').textContent = 'ล้างความจำคู่แข่ง'; armed = 0; $('mtxt').textContent = mind ? `คู่แข่งจำคุณได้จาก ${mind.n} แมตช์: ${habits(mind).map(h => h[0]).join(', ')}` : 'ยังไม่มีความจำ เล่นจบช่วงบังคับเองหนึ่งครั้ง คู่แข่งจะเริ่มจำวิธีเล่นของคุณ' };
 $('mclr').onclick = () => { if (!armed) { armed = 1; $('mclr').textContent = 'กดอีกครั้งเพื่อล้าง'; return } mind = null; try { localStorage.removeItem('sb3d-mind') } catch { } mindBox() };
-/* เหรียญ สีหุ่น และกล่องสุ่ม: เก็บในเบราว์เซอร์เครื่องนี้ เหรียญได้จากการชนะเท่านั้น */
-let bag = { coins: 0, own: [], paint: {} }, slot = 'plate', trying = null, fresh = null; try { const o = JSON.parse(localStorage.getItem('sb3d-bag')); if (o) bag = { coins: Math.max(0, Math.min(9999, o.coins | 0)), own: (Array.isArray(o.own) ? o.own : []).filter((k, i, a) => PAINTS.some(p => p.id === k && p.q >= 0) && a.indexOf(k) === i), paint: Object.fromEntries(SLOTS.map(([k]) => [k, o.paint && o.paint[k]]).filter(([, v]) => PAINTS.some(p => p.id === v))) } } catch { }
+/* เหรียญ สีหุ่น และกล่องสุ่ม: เก็บในเบราว์เซอร์เครื่องนี้ เหรียญได้จากการชนะและโค้ด */
+let bag = { coins: 0, own: [], paint: {}, codes: [] }, slot = 'plate', trying = null, fresh = null; try { const o = JSON.parse(localStorage.getItem('sb3d-bag')); if (o) bag = { coins: Math.max(0, Math.min(WALLET, o.coins | 0)), codes: (Array.isArray(o.codes) ? o.codes : []).filter(k => typeof k === 'string').slice(0, 50), own: (Array.isArray(o.own) ? o.own : []).filter((k, i, a) => PAINTS.some(p => p.id === k && p.q >= 0) && a.indexOf(k) === i), paint: Object.fromEntries(SLOTS.map(([k]) => [k, o.paint && o.paint[k]]).filter(([, v]) => PAINTS.some(p => p.id === v))) } } catch { }
 const has = id => paintOf(id).q < 0 || bag.own.includes(id), ALL = PAINTS.filter(p => p.q >= 0), keepBag = () => { try { localStorage.setItem('sb3d-bag', JSON.stringify(bag)) } catch { } drawBag() };
 for (const [k] of SLOTS) if (bag.paint[k] && !has(bag.paint[k])) delete bag.paint[k]; view.dress(bag.paint);
 $('slots').innerHTML = SLOTS.map(([k, n]) => `<label><input type="radio" name="slot" value="${k}" ${k === slot ? 'checked' : ''}>${n}</label>`).join('');
 function drawBag() {
-  document.querySelectorAll('.coins').forEach(e => e.textContent = bag.coins); const cur = trying || bag.paint[slot] || 'org', p = paintOf(cur), left = ALL.length - bag.own.length;
+  document.querySelectorAll('.coins').forEach(e => e.textContent = bag.coins.toLocaleString('en-US')); const cur = trying || bag.paint[slot] || 'org', p = paintOf(cur), left = ALL.length - bag.own.length;
   $('sws').innerHTML = [...PAINTS].sort((a, b) => has(b.id) - has(a.id)).map(p => `<button type="button" data-p="${p.id}" class="${has(p.id) ? '' : 'no'}${p.id === cur ? ' on' : ''}" style="--c:${swatch(p)}" title="${p.n}" aria-label="${p.n}${has(p.id) ? '' : ' ยังไม่มี'}" aria-pressed="${p.id === cur}"></button>`).join('');
   $('swn').innerHTML = `<b>${p.n}</b>` + (p.q < 0 ? '' : `<i class="rk" style="--q:${RANK[p.q][2]}"></i>${RANK[p.q][0]}`) + (has(cur) ? '' : ' · ลองดูได้ แต่ต้องได้จากกล่องก่อน'); $('gtxt').textContent = `เก็บได้ ${bag.own.length} จาก ${ALL.length} สี`;
   $('bopen').textContent = left ? `เปิดกล่อง ${COST} เหรียญ` : 'เก็บครบทุกสีแล้ว'; $('bopen').disabled = !left || bag.coins < COST; $('bmsg').textContent = !left ? '' : bag.coins < COST ? `ขาดอีก ${COST - bag.coins} เหรียญ ชนะแมตช์แล้วกลับมาเปิดได้` : 'ได้สีใหม่ทุกครั้ง ไม่ออกซ้ำ';
@@ -93,7 +93,13 @@ function room(s) { trying = null; view.dress(bag.paint); view.orb = [.75, .28, 1
 $('sws').onclick = e => { const b = e.target.closest('button'); if (!b) return; const id = b.dataset.p; if (has(id)) { trying = null; bag.paint[slot] = id; keepBag() } else { trying = id; drawBag() } view.dress({ ...bag.paint, ...(trying && { [slot]: trying }) }); beep(520, .05) };
 const CUE = { drop: () => beep(90, .12, .09), shake0: () => beep(220, .08), shake1: () => beep(294, .08), shake2: () => beep(392, .1), open: q => { beep(70, .3, .1); [0, 4, 7, 12, 16, 19].slice(0, 3 + q).forEach((n, i) => setTimeout(() => beep(523 * 2 ** (n / 12), .16), 60 + i * 85)) }, show: () => showPrize() };
 function openBox() { if (bag.coins < COST) return; const p = roll(bag.own); if (!p) return; try { sound = sound || new (window.AudioContext || window.webkitAudioContext)() } catch { } wake(); bag.coins -= COST; bag.own.push(p.id); fresh = p; keepBag(); $('prize').hidden = true; document.body.classList.add('show'); view.stage.open(p, (k, q) => CUE[k] && CUE[k](q)); if (still) view.stage.skip() }
-function showPrize() { const p = fresh; $('prize').style.setProperty('--q', RANK[p.q][2]); $('pq').textContent = RANK[p.q][0]; $('pn').textContent = p.n; $('pwear').textContent = `ใส่ที่${SLOTS.find(([k]) => k === slot)[1]}`; $('pmore').hidden = bag.coins < COST || bag.own.length >= ALL.length; $('pmore').textContent = `เปิดอีกกล่อง (มี ${bag.coins} เหรียญ)`; $('prize').hidden = false; $('pwear').focus({ preventScroll: true }) }
+function showPrize() { const p = fresh; $('prize').style.setProperty('--q', RANK[p.q][2]); $('pq').textContent = RANK[p.q][0]; $('pn').textContent = p.n; $('pwear').textContent = `ใส่ที่${SLOTS.find(([k]) => k === slot)[1]}`; $('pmore').hidden = bag.coins < COST || bag.own.length >= ALL.length; $('pmore').textContent = `เปิดอีกกล่อง (มี ${bag.coins.toLocaleString('en-US')} เหรียญ)`; $('prize').hidden = false; $('pwear').focus({ preventScroll: true }) }
+const useCode = async () => {
+  const E = $('code'), M = $('cmsg'); if (!E.value.trim()) { M.textContent = 'พิมพ์โค้ดก่อน'; E.focus(); return } const o = await redeem(E.value, bag.codes);
+  if (bag.codes.includes(o.id)) return; if (o.no) { M.textContent = o.no === 'used' ? 'เครื่องนี้ใช้โค้ดนี้ไปแล้ว' : 'ไม่มีโค้ดนี้ ลองเช็กตัวสะกดอีกที'; E.select(); return }
+  bag.codes.push(o.id); bag.coins = Math.min(WALLET, bag.coins + o.n); keepBag(); E.value = ''; E.blur(); M.textContent = `ได้ ${o.n.toLocaleString('en-US')} เหรียญแล้ว`; beep(784, .1); setTimeout(() => beep(1047, .16), 90);
+};
+$('cgo').onclick = useCode; $('code').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); useCode() } };
 const endBox = s => { $('prize').hidden = true; document.body.classList.remove('show'); go(s) };
 $('bopen').onclick = $('pmore').onclick = openBox; $('pkeep').onclick = () => endBox('box'); $('pwear').onclick = () => { bag.paint[slot] = fresh.id; keepBag(); endBox('garage') };
 /* เมนูทีละหน้า: หน้าแรก > โหมด > ตั้งค่าแมตช์ > แผน auto */
@@ -236,7 +242,7 @@ let tally = null; function finish() {
   clean(); for (const i of [...HUDS, 'pause', 'help']) $(i).hidden = true; document.body.classList.remove('play'); E.className = 'sheet'; E.dataset.w = w < 0 ? 'r' : w ? 'u' : 'd'; E.hidden = false; $('rows').innerHTML = ''; $('eb').scrollTop = 0; $('et').textContent = 'กำลังนับคะแนน'; $('es').textContent = ''; $('er').textContent = $('eu').textContent = 0;
   $('est').innerHTML = `<span>ยิงเข้าป้อม <b>${t.hit} จาก ${t.shot} ลูก</b></span><span>การ์ด <b>${sim.card}</b></span>` + sim.pen[me].map(p => `<span>โทษ: ${esc(p.txt)} <b>−${p.v}</b></span>`).join('');
   $('elr').innerHTML = lr ? `<details><summary>คู่แข่งเรียนรู้อะไรจากคุณ (${mind.n} แมตช์)</summary><ul class="lr">${habits(mind).map(h => `<li>${h[0]} <span>→ ${h[1]}</span></li>`).join('')}</ul></details>` : '';
-  const pay = w === me && cfg.mode === 'match' && PRIZE[cfg.opp] || 0; if (pay) { bag.coins += pay; keepBag() } $('tobox').hidden = bag.coins < COST || bag.own.length >= ALL.length;
+  const pay = w === me && cfg.mode === 'match' && PRIZE[cfg.opp] || 0; if (pay) { bag.coins = Math.min(WALLET, bag.coins + pay); keepBag() } $('tobox').hidden = bag.coins < COST || bag.own.length >= ALL.length;
   view.demo = true; view.yaw = view.pit = 0; view.zoom = 1; view.mode = 'orbit'; view.glide = 1; view.snap = 1; view.foc = [0, .2, 0]; view.orb = [w * .5, .62, 5.6]; paused = true;
   const row = () => { const [k, nm] = R[n++], p = s[-1][k], q = s[1][k], li = document.createElement('li'); li.innerHTML = `<b class="num">${p}</b><i style="--p:${Math.abs(p) / top * 100}%"></i><span>${SHORT[k]}</span><i style="--p:${Math.abs(q) / top * 100}%"></i><b class="num">${q}</b>`; li.title = nm; $('rows').append(li); $('er').textContent = x += p; $('eu').textContent = y += q };
   const won = () => {
