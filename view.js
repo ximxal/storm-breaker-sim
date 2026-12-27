@@ -115,9 +115,10 @@ export class View {
         bar('x', Zf, a * (R - .157), a * (R + .157), top); b(this.m.board, a * (R - .160), a * (R + .160), Y - .0047, yb, Zf - bt, Zf + bt); this.m.sheet = this.m.sheet || new T.MeshStandardMaterial({ color: '#26282c' }); b(this.m.sheet, a * (R - .1674), a * (R + .1674), Y + .0002, top - .0502, s * (D.guardZ - .0025), s * (D.guardZ + .0025)); b(this.m.sheet, a * (R - .1624), a * (R + .1624), top - .0502, top - .0040, s * (D.guardZ - .0025), s * (D.guardZ + .0025)); b(this.m.sheet, a * (R - .1624), a * (R + .1624), D.resY + .0035, Y + .0002, s * (D.guardZ - .0025), s * (D.guardZ + .0025)); b(this.m.sheet, a * (R - .1662), a * (R + .1662), top - .0148, top - .0102, s * (D.guardZ + .0025), Z - s * .0075); b(this.m.sheet, a * (R - .1565), a * (R + .1565), top - .0148, top - .0102, Z - s * .0075, Z - s * .0038);
         // แท่งเอียงค้ำใต้คานข้างทั้งสองปลายชั้น และแท่งฐานยื่นเข้าสนามจากโคนเสาด้านนอก
         for (const x of [xa, xb]) { const q = this.put(g, this.geo.brace, this.m.bar, a * x, BR.y, s * BR.z); q.rotation.set(BR.a, s < 0 ? PI : 0, 0, 'YXZ'); for (const k of [-.042, .049]) for (const e of [-1, 1]) this.screw(g, a * x + e * .0075, BR.y - .0306 * BR.c - k * BR.n, s * (BR.z - .0306 * BR.n + k * BR.c), e, 0) }
-        bar('z', a * xb, s * D.footZ, s * 1.4875, .05, { sc: [null, null], cap: -s }); for (const e of [-1, 1]) this.screw(g, a * xb + e * .0075, .0194, s * 1.455, e, 0);
+        bar('z', a * xb, s * (D.footZ + .003), s * 1.4875, .05, { sc: [null, null], cap: -s }); for (const e of [-1, 1]) this.screw(g, a * xb + e * .0075, .0194, s * 1.455, e, 0);
         // ที่วางกรวย: เสากรวยกับเสาค้ำมุมชั้น ต่อกันด้วยคานติดพื้นเส้นเดียว เสาเรียว 27 มม.
         const Xp = a * D.postX; pole(Xp, s * .511, 0, D.pinY + .0132, true, .0267); pole(Xp, s * D.postZ, 0, D.postY, true, .0267); bar('z', Xp, s * .5243, s * (D.postZ - .0133), .027, { k: .54, sc: [.03, .03] });
+        for (const y of [.05, D.pinY + .0102]) bar('x', s * .505, a * 2.1173, a * 2.2875, y, { sc: [.03, .03] }); b(plate, a * 2.1173, a * 2.2875, D.pinY - .0046, D.pinY, s * .4975, s * .5012);   // แท่งข้างจากเสามุมชั้นถึงเสากำแพง: เสมอขอบชั้นหนึ่งเส้น ติดพื้นหนึ่งเส้น
         { const q = this.hx(g, al, a * (D.rodX + 2.3) / 2, s * D.rodZ, D.rodY - .0175 - (2.3 - D.rodX) / 2, D.rodY - .0175 + (2.3 - D.rodX) / 2, .035); q.rotation.set(0, PI / 2, PI / 2) }
         // โครงกล่องโปร่งปลายโต๊ะกลาง
         for (const x of [.0875, .285]) pole(a * x, s * 1.30, 0, D.tableY); for (const y of [.05, D.tableY - .006]) { bar('x', s * 1.30, a * .1075, a * .265, y); bar('z', a * .285, s * 1.32, s * 1.50, y) }
@@ -306,6 +307,7 @@ export class View {
         for (let r = 0; r < 3; r++) { const a = q[1 + r * 4], b = q[2 + r * 4], d = q[3 + r * 4]; pos[k + r] = a * x + b * y + d * z + q[4 + r * 4]; nor[k + r] = a * u + b * v + d * w } col[k] = c.r; col[k + 1] = c.g; col[k + 2] = c.b }
       if (key === 'jawW') for (const j of [0, 2]) { let a = 9, b = -9; for (let k = j; k < pos.length; k += 3) { a = Math.min(a, pos[k]); b = Math.max(b, pos[k]) } for (let k = j; k < pos.length; k += 3) pos[k] -= (a + b) / 2; this.jw = [...(this.jw || []), (a + b) / 2] }   // ล้อที่ก้ามหมุนรอบแกนตัวเอง
       if (key === 'base') [pos, nor, col] = this.notch(L, pos, nor, col);
+      if (key === 'base') for (let k = 0; k < pos.length; k += 3) if (pos[k] > .015 && pos[k + 1] > .600) pos[k] = -.004;   // ขาบนของแผ่นข้างหอลิฟต์ไม่ยื่นหน้า: ลอดชิดคานแท่นกลางได้จนล้อชนแท่งล่าง
       if (key === 'base') for (let k = 1; k < pos.length; k += 3) if (pos[k] < DROP + .005) pos[k] = DROP + .005;   // ขอบล่างปากช่องบอลไม่จมพื้นหลังลดตัวหุ่น
       const G = this.cg[key] = new T.BufferGeometry(); G.setAttribute('position', new T.BufferAttribute(pos, 3)); G.setAttribute('normal', new T.BufferAttribute(nor, 3)); G.setAttribute('color', new T.BufferAttribute(col, 3));
     }
