@@ -12,7 +12,7 @@ export const D = {
   rodX: 2.22, rodZ: .5, rodY: .961,
   fortX: 1.644, fort: .32, fortLow: .171, fortTop: .407, fortRim: .646,
   startX: 1.998, startZ: 1.192, start: .25,
-  towerX: .12, towerZ: .32, towerTop: .654, towerLv: [.0525, .252], xY: .82,
+  towerX: .12, towerZ: .32, towerTop: .605, towerLv: [.0525, .252], xY: .8005,   // คู่มือรูป 4.2-17: ยอดแท่น 605 ใต้คานบน 550 ป้าย X สูงจาก 654 ถึง 947 มม.
   ball: .035, cube: .06
 };
 export const RED = '#e01f26', BLUE = '#1277c9', YEL = '#f3dc12';

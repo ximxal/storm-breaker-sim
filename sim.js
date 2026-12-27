@@ -159,24 +159,25 @@ export class Sim {
       for (const a of [-1, 1]) {
         this.shelf(a, s, .301, D.resX - .165, D.pinDX.slice(0, 2)); this.shelf(a, s, D.resX + .165, 1.324, D.pinDX.slice(2));                    // ชั้นทรัพยากร
         for (const q of [-1, 1]) b(a * D.resX + q * .165 - .008, a * D.resX + q * .165 + .008, D.resY, D.frame, s * D.resFront, s * D.iz);
-        b(a * D.resX - .17, a * D.resX + .17, D.resY, D.frame, s * D.resFront, s * (D.resFront + .016)); b(a * D.resX - .16, a * D.resX + .16, D.resY + .006, D.frame, s * (D.guardZ - .0025), s * (D.guardZ + .0025)); b(a * .284, a * 1.344, D.wall, D.frame, s * D.iz, s * (D.iz + .1), G.WALL);
+        b(a * D.resX - .17, a * D.resX + .17, D.resY, D.frame, s * D.resFront, s * (D.resFront + .016)); b(a * D.resX - .16, a * D.resX + .16, D.resY + .006, D.frame, s * (D.guardZ - .0025), s * (D.guardZ + .0025)); b(a * D.resX - .16, a * D.resX + .16, D.frame - .020, D.frame - .0152, s * D.guardZ, s * D.iz); b(a * .284, a * 1.344, D.wall, D.frame, s * D.iz, s * (D.iz + .1), G.WALL);
         for (const [y0, y1] of [[0, .037], [.222, D.tableY]]) { b(a * .06, a * .30, y0, y1, s * 1.282, s * 1.318); b(a * .27, a * .30, y0, y1, s * 1.318, s * D.iz) } b(a * .265, a * .305, 0, D.tableY, s * 1.28, s * 1.32);   // โครงกล่องโปร่งปลายโต๊ะกลาง
         b(a * 1.3125, a * 1.3275, 0, .05, s * D.footZ, s * D.iz);   // แท่งฐานยื่นจากโคนเสา
         b(a * (D.postX - .0134), a * (D.postX + .0134), 0, D.postY, s * (D.postZ - .0134), s * (D.postZ + .0134));
         b(a * 2.085, a * 2.115, 0, .045, s * .5, s * .68);
         { const f = new C.Body({ mass: 0, material: this.mS }); f.addShape(this.shape(new C.Box(V(.050, .006, .050)), G.SEAT, G.CONE)); f.position.set(a * D.postX, .039, s * D.postZ); this.w.addBody(f) }   // บ่ารองฐานกรวยรอบโคนเสา: กรวยที่สวมอยู่นั่งเต็มฐาน โดนชนแล้วโยกกลับมาตั้งตรง
         b(a * 2.20, a * D.ix, D.rodY - .035, D.rodY, s * D.rodZ - .02, s * D.rodZ + .02);
-        b(a * D.pinX, a * (D.pinX + .03), 0, D.pinY, s * .4975, s * .52);
+        b(a * (D.postX - .0134), a * (D.postX + .0134), 0, D.pinY + .0132, s * .4977, s * .5243);
+        for (const x of [.31, 1.32]) { const q = new C.Body({ mass: 0, material: this.mS }); q.addShape(this.shape(new C.Box(V(.0075, .025, .0863)), G.STR, -1)); q.position.set(a * x, .6586, s * 1.4274); q.quaternion.setFromEuler(s * .80, 0, 0); this.w.addBody(q) }   // แท่งเอียงใต้ชั้นข้าง
       }
       // พื้นที่กลยุทธ์: พื้นช่อง แผ่นบน และเสาคั่น 80 มม.
       const [z0, z1] = D.tableZ; b(-D.tableX, D.tableX, 0, D.slotFloor, s * z0, s * z1); this.w.bodies[this.w.bodies.length - 1].material = this.mT; this.tableTop(s, z0, z1);
       for (const [p, q] of [[.32, .40], [.54, .62], [.76, .84], [.98, 1.06], [1.20, 1.28]]) b(-D.tableX, D.tableX, D.slotFloor, .20, s * p, s * q);
-      b(s * D.pinX, s * D.ix, D.pinY - .04, D.pinY, -D.pinHalf, D.pinHalf);
+      b(s * D.pinX, s * D.ix, D.pinY - .04, D.pinY, -D.pinHalf, D.pinHalf); b(s * 2.10, s * 2.115, D.pinY - .0398, D.pinY + .0102, -D.pinHalf, D.pinHalf);
       b(-D.towerX, D.towerX, D.towerLv[(s + 1) / 2] - .0525, D.towerLv[(s + 1) / 2], -D.towerZ, D.towerZ);
-      for (const a of [-1, 1]) { b(a * .0866, a * .1134, 0, D.towerTop, s * .2866, s * .3134); b(a * .24, a * .28, D.towerTop - .054, D.towerTop, -.32, .32); }
-      b(-.28, .28, D.towerTop - .054, D.towerTop, s * .28, s * .32);
+      for (const a of [-1, 1]) { b(a * .0866, a * .1134, 0, D.towerTop, s * .2866, s * .3134); b(a * .24, a * .28, D.towerTop - .055, D.towerTop, -.32, .32); }
+      b(-.28, .28, D.towerTop - .055, D.towerTop, s * .28, s * .32);
     }
-    b(-.09, .09, D.towerTop - .028, D.towerTop - .020, -.3, .3); for (const a of [-1, 1]) b(a * .089, a * .111, D.towerTop - .054, D.towerTop, -.3, .3);
+    b(-.09, .09, D.towerTop - .028, D.towerTop - .020, -.3, .3); for (const a of [-1, 1]) b(a * .089, a * .111, D.towerTop - .055, D.towerTop, -.3, .3);
   }
   // แผ่นบนโต๊ะกลางเจาะช่องสี่เหลี่ยมลึก 7 มม. รับฐานกรวยและลูกบาศก์ (ขอบช่องเป็นกล่องเล็กรวมเป็นวัตถุเดียว)
   tableTop(s, z0, z1) {
@@ -820,7 +821,7 @@ export class Sim {
     const s = r.s, o = [], [hx, hz] = this.gp(r, REACH);
     // รูปที่ 4.4-20: เสา 40 มม. ลอดรูกรวย 50 มม. ฐานกรวยใบแรกจึงลงไปวางบนคานโคนเสา ใบที่สองตั้งบนใบแรก (สูงใบละ 170 มม.) เสา 405 มม. จึงรับได้สองใบ ต้องยกให้พ้นยอดเสา 405 มม. ก่อนปล่อย
     if (it.kind === 'cone') for (const t of [-1, 1]) { const n = this.cones(s, t); if (n < CONES) o.push({ x: s * D.postX, z: t * D.postZ, y: .127 + n * .172, hover: .524 - GRIP.cone, fix: s * 10 + t, t }) }
-    if (it.kind === 'pin') { const near = clamp(hz, -.43, .43); for (let k = 0; k < 9; k++) { const z = near + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * .06; if (Math.abs(z) < .44 && !this.items.some(j => j !== it && j.kind === 'pin' && j.st === 'free' && Math.abs(j.p.x - s * 2.19) < .12 && Math.abs(j.p.z - z) < .108)) { o.push({ x: s * clamp(hx * s, 2.13, 2.20), z, y: D.pinY + .147, hover: .56 - GRIP.pin, pin: 1 }); break } } }
+    if (it.kind === 'pin') { const near = clamp(hz, -.43, .43); for (let k = 0; k < 9; k++) { const z = near + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * .06; if (Math.abs(z) < .44 && !this.items.some(j => j !== it && j.kind === 'pin' && j.st === 'free' && Math.abs(j.p.x - s * 2.19) < .12 && Math.abs(j.p.z - z) < .108)) { o.push({ x: s * clamp(hx * s, 2.153, 2.20), z, y: D.pinY + .147, hover: .56 - GRIP.pin, pin: 1 }); break } } }
     if (it.kind === 'bonus' && (this.phase === 'auto' || this.phase === 'practice')) for (const t of [-1, 1]) if (!this.items.some(j => j !== it && this.inEx(j, s, t))) o.push({ x: clamp(hx, s * D.exch.x - .1, s * D.exch.x + .1), z: t * clamp(Math.abs(hz), D.exch.z - .08, D.exch.z + .08), y: .061, hover: .08, t });
     return o;
   }
