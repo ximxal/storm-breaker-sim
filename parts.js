@@ -172,12 +172,12 @@ export function twinStage(M) { const g = boxes(new T.Group(), [[.0820, .1010, -.
 // ฉากประกบเสาท่อนนอกกับท่อนใน และรอกสลิงที่ยอดเสา
 export function twinGuide(M) { const g = boxes(new T.Group(), [[.0520, .0540, .5130, .5270, -.2115, -.1865, M.print], [.0780, .0800, .5130, .5270, -.2115, -.1865, M.print], [.0520, .0800, .5130, .5270, -.2125, -.2105, M.print], [.0520, .0800, .5130, .5270, -.1885, -.1865, M.print], [.0560, .0760, .0600, .0680, -.2010, -.1865, M.print]]); g.add(mesh(rodZ(.0095, -.2075, -.2005, .0660, .5640, 18), M.pulley), mesh(rodZ(.0025, -.2110, -.1985, .0660, .5640, 6), M.silver)); return g }
 // ตะกร้าใหญ่ของหุ่นแบบ 2: สันกลางระหว่างสายพานสองเส้น พื้นลาด และผนังลูกกรงที่ต่อขอบให้สูงขึ้น (ช่องไฟแคบกว่าลูกบอล)
-export function twinBin(M, { k, rim }) {
-  const y1 = rim + .018, z0 = -.180, z1 = .108, g = boxes(new T.Group(), [[.0120, .0620, .3795, .3828, -.1770, .1050, M.print], [.0915, .0945, .3420, .3905, -.1880, .1050, M.print], [.0140, .0170, .3420, .3795, -.1770, .1050, M.print], [.0570, .0600, .3420, .3795, -.1770, .1050, M.print]]), a = Math.atan(k), L = .0655 / Math.cos(a);
+export function twinBin(M, { k, rim, step: [sy, sf] }) {
+  const ys = sy + .018, xs = sf - .003, y1 = rim + .018, z0 = -.180, z1 = .108, g = boxes(new T.Group(), [[.0120, .0620, .3795, .3828, -.1770, .1050, M.print], [.0915, .0945, .3420, .3905, -.1880, .1050, M.print], [.0140, .0170, .3420, .3795, -.1770, .1050, M.print], [.0570, .0600, .3420, .3795, -.1770, .1050, M.print]]), a = Math.atan(k), L = .0655 / Math.cos(a);
   g.add(mesh(new T.BoxGeometry(L, .003, .282).rotateZ(a).translate(.0955 + .0655 / 2, .3895 + .0655 / 2 * k, -.036), M.print));
-  for (const y of [.4450, .4950, .5950]) boxes(g, [[.1580, .1610, y, y + .006, z0, z1, M.print]]); for (const z of [z0, -.0855, .0105, z1 - .006]) boxes(g, [[.1580, .1610, .3900, y1, z, z + .006, M.print]]);
-  for (const [z, w] of [[z0, .003], [z1 - .003, .003]]) { boxes(g, [[-.0400, .1610, .5950, .6010, z, z + w, M.print]]); for (const x of [-.0400, .0270, .0920, .1550]) boxes(g, [[x, x + .006, .5300, y1, z, z + w, M.print]]) }
-  boxes(g, [[.1575, .1625, y1 - .012, y1, z0 - .001, z1 + .001, M.steel], [-.0410, .1625, y1 - .012, y1, z0 - .001, z0 + .004, M.steel], [-.0410, .1625, y1 - .012, y1, z1 - .004, z1 + .001, M.steel], [-.0410, -.0360, y1 - .012, y1, z0 - .001, z1 + .001, M.steel]]); return g;
+  for (const y of [.4450, .4950, .5450, .5950, .6400]) boxes(g, [[.1580, .1610, y, y + .006, z0, z1, M.print]]); for (const z of [z0, -.0855, .0105, z1 - .006]) boxes(g, [[.1580, .1610, .3900, y1, z, z + .006, M.print]]);
+  for (const [z, w] of [[z0, .003], [z1 - .003, .003]]) { boxes(g, [[xs, .1610, .5950, .6010, z, z + w, M.print], [xs, .1610, .6400, .6460, z, z + w, M.print], [-.0400, .0270, ys - .006, ys, z, z + w, M.print], [-.0400, -.0340, .5300, ys, z, z + w, M.print]]); for (const x of [xs, .0420, .0980, .1550]) boxes(g, [[x, x + .006, .5300, y1, z, z + w, M.print]]) }
+  boxes(g, [[.1575, .1625, y1 - .012, y1, z0 - .001, z1 + .001, M.steel], [xs, .1625, y1 - .012, y1, z0 - .001, z0 + .004, M.steel], [xs, .1625, y1 - .012, y1, z1 - .004, z1 + .001, M.steel], [xs, xs + .005, y1 - .012, y1, z0 - .001, z1 + .001, M.steel], [-.0400, xs + .003, ys, ys + .003, z0, z1, M.print], [xs, xs + .003, .5950, .6010, z0, z1, M.print], [xs, xs + .003, .6400, .6460, z0, z1, M.print]]); for (const z of [z0, -.1100, -.0390, .0330, z1 - .006]) boxes(g, [[xs, xs + .003, ys, y1, z, z + .006, M.print]]); return g;
 }
 // ช่องดูดบล็อกคู่หน้าหุ่น: พื้นสายพานเขียวช่องละสองเส้น สันกลาง แผ่นเอียงพาบล็อกเข้ากลางช่อง แผ่นข้างเจาะช่อง และจมูกสองข้างที่ยันหน้าโต๊ะ
 export function twinBay(M, { lane, wall: [w0, w1], back, lip, nose }, truss) {
@@ -196,8 +196,16 @@ export function twinBay(M, { lane, wall: [w0, w1], back, lip, nose }, truss) {
 export function twinLip(M, lane) { const g = new T.Group(); g.add(mesh(rodZ(.0033, -.1320, .1320, 0, 0, 6), M.silver)); for (const c of lane) for (const d of [-.045, -.015, .015, .045]) g.add(mesh(paddle(.0190, .0120).translate(0, 0, c + d), M.red)); return g }
 // แขนท้ายตัวบน: รางเฉียงยึดตัวถัง ท่อนกลางเลื่อนครึ่งระยะ และท่อนปลายที่ถือลูกกลิ้ง (จุดกำเนิด = แกนลูกกลิ้ง)
 export const twinSlide = (M, L, a, z, w, m) => { const g = new T.Group(); for (const e of [-1, 1]) g.add(mesh(new T.BoxGeometry(L, .0140, w).translate(L / 2, 0, 0).rotateZ(-a).translate(0, 0, e * z), M[m])); return g };
+// แขนดูดลูกชั้นล่างที่ท้ายหุ่น: แผ่นข้างสองแผ่นปลายมน คานขวาง และเพลาจุดหมุน (จุดหมุน = จุดกำเนิด ยาว L ขึ้นบน)
+export function twinArm(M, L) {
+  const s = new T.Shape(), r = .0110; s.absarc(0, 0, r, PI, 2 * PI, false); s.absarc(0, L, r, 0, PI, false); s.closePath(); for (const y of [0, L]) { const h = new T.Path(); h.absarc(0, y, .0034, 0, 2 * PI, true); s.holes.push(h) } { const h = new T.Path(), w = .0050; h.absarc(0, L * .30, w, PI, 2 * PI, false); h.absarc(0, L * .70, w, 0, PI, false); h.closePath(); s.holes.push(h) }
+  const g = new T.Group(); for (const z of [-.1390, .1190]) g.add(mesh(slab(s, .0050, 12, .0005).translate(0, 0, z), M.steel)); g.add(mesh(rodZ(.0033, -.1450, .1250, 0, 0, 6), M.silver)); for (const z of [-.1432, .1232]) for (const y of [0, L]) g.add(mesh(rodZ(.0062, z - .0016, z + .0016, 0, y, 14), M.print)); g.add(mesh(rodZ(.0038, -.1370, .1170, .0070, L * .50, 10), M.alu)); return g;
+}
+// บานพับแขนที่ปัดหน้า: แกนขวางกับมอเตอร์พับสองข้าง (จุดกำเนิด = จุดหมุน)
+export function twinHinge(M) { const g = new T.Group(); for (const e of [-1, 1]) { g.add(mesh(rodZ(.0105, e * .1700 - .0030, e * .1700 + .0030, 0, 0, 20), M.print), mesh(rodZ(.0032, e * .1700 - .0160, e * .1700 + .0160, 0, 0, 6), M.silver)); for (const a of [.6, 2.2, 3.8, 5.4]) g.add(mesh(rodZ(.0014, e * .1735 - .0008, e * .1735 + .0008, .0072 * Math.cos(a), .0072 * Math.sin(a), 6), M.silver)) } return g }
 export function twinRail(M, [f, y], a) {
-  const g = twinSlide(M, .100, a, .1650, .0040, 'steel'); g.position.set(-f - .032, y + .018 - Math.tan(-a) * .032, 0); const o = new T.Group(); o.add(g); for (const e of [-1, 1]) boxes(o, [[-.0790, -.0690, .4560, .4680, Math.min(e * .108, e * .163), Math.max(e * .108, e * .163), M.print], [-.1620, -.1520, .3660, .4040, Math.min(e * .105, e * .1665), Math.max(e * .105, e * .1665), M.print], [-.1620, -.1520, .4040, .4240, Math.min(e * .1630, e * .1670), Math.max(e * .1630, e * .1670), M.print]]); return o;
+  const d = y - .425;
+  const g = twinSlide(M, .100, a, .1650, .0040, 'steel'); g.position.set(-f - .032, y + .018 - Math.tan(-a) * .032, 0); const o = new T.Group(); o.add(g); for (const e of [-1, 1]) boxes(o, [[-.0790, -.0690, .4560 + d, .4680 + d, Math.min(e * .108, e * .163), Math.max(e * .108, e * .163), M.print], [-.1620, -.1520, .3660 + d, .4040 + d, Math.min(e * .105, e * .1665), Math.max(e * .105, e * .1665), M.print], [-.1620, -.1520, .4040 + d, .4240 + d, Math.min(e * .1630, e * .1670), Math.max(e * .1630, e * .1670), M.print]]); return o;
 }
 // ที่ปัดล่าง: พูลเลย์ที่จุดหมุนแขน (แกนเดียวกับรอกลูกกลิ้งหน้าตัวกลาง) ต่อสายพานดำไปหมุนเพลาใบปัด วิ่งด้านในแขนซ้าย คร่อมคานขวาง — พิกัดกลุ่มแขน จุดหมุนอยู่ที่ 0
 export const SWEEP = { z: -.1267, R: .0145, n: 20 };
