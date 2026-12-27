@@ -1,13 +1,14 @@
 // ส่วนวาดภาพ 3 มิติ
 import * as T from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 import * as F from './field.js';
-import { GATE, gateEase, GF, BF, ARM, HOP, DRUM, WHEEL, DROP, MOUTH, BLADE } from './sim.js';
+import { GATE, gateEase, GF, BF, ARM, HOP, DRUM, WHEEL, DROP, MOUTH, BLADE, TWIN } from './sim.js';
 import { PARTS, MESH, DATA, UNIT, MATS } from './cad.js';
 import * as K from './parts.js';
 import { Coat } from './paint.js';
 import { Garage } from './garage.js';
 const { D, RED, BLUE, YEL } = F, PI = Math.PI;
 // โครงหุ่นจากไฟล์ Onshape: ถอดข้อมูลครั้งเดียว ใช้ร่วมกันทุกคัน
+const LESS = [8, 11, 12, 13, 20, 24, 31, 38, 44, 45, 46, 53, 63, 74];   // ชิ้นของช่องดูดบล็อกใต้ท้องและพื้นตะกร้าเดิม ที่หุ่นแบบ 2 ไม่มี
 const MOTOR = 13;   // ลำดับก้อนมอเตอร์ encoder ในไฟล์ cad.js
 const CAD = Uint8Array.from(atob(DATA), c => c.charCodeAt(0)).buffer;
 // แท่งเอียงใต้ชั้นข้าง: จุดอ้างอิงบนขอบบนของแท่ง มุมเอียง ใต้คานข้าง และหน้าเสา
@@ -285,7 +286,7 @@ export class View {
   }
   // บากขอบแผ่นพื้นสองแผ่นล่างตรงปากช่องดูดบล็อก บล็อกที่วางบนพื้นหน้าช่องจะได้ไม่จมเข้าแผ่น
   // และเจาะแผ่นข้างขวาใต้ชุดยิงด้วยลายเดียวกับแผ่นซ้าย: ตัดกรอบ W ออกจากแผ่นขวา แล้วเอาเนื้อแผ่นซ้ายในกรอบเดียวกันมากลับด้านใส่แทน
-  notch(L, pos, nor, col) {
+  notch(L, pos, nor, col, tw) {
     const RT = PARTS.base.inst[7], LF = PARTS.base.inst[40], W = [-.1335, .0305, .2185, .3190];
     const cut = [PARTS.base.inst[3], PARTS.base.inst[75]], F0 = -.130, F1 = .014, Z = -.185, P = [], N = [], C = []; let o = 0;
     const half = (Q, ax, v, s) => { const R = []; Q.forEach((a, i) => { const b = Q[(i + 1) % Q.length], u = (a[ax] - v) * s, w = (b[ax] - v) * s; if (u >= 0) R.push(a); if (u * w < 0) { const t = u / (u - w); R.push(a.map((x, k) => x + (b[k] - x) * t)) } }); return R };
@@ -294,31 +295,32 @@ export class View {
         if (q === RT || q === LF) {
           const Q = [0, 3, 6].map(k => [pos[o + k], pos[o + k + 1], pos[o + k + 2]]), M = half(half(Q, 0, W[0], 1), 0, W[1], -1);
           if (q === LF) { out(Q, o); const B = half(half(M, 1, W[2], 1), 1, W[3], -1).map(([x, y, z]) => [x, y, -z]).reverse(), a = P.length; if (B.length > 2) out(B, o); for (let k = a + 2; k < P.length; k += 3) N[k] = -N[k] }
-          else { out(half(Q, 0, W[0], -1), o); out(half(Q, 0, W[1], 1), o); out(half(M, 1, W[2], -1), o); out(half(M, 1, W[3], 1), o) } continue
+          else { const cut = tw ? Q => { let R = Q; for (const [ax, v, s] of [[0, -.037, -1], [0, .111, 1], [1, .3585, -1], [1, .474, 1]]) { const P = half(R, ax, v, s); if (P.length > 2) out(P, o); R = half(R, ax, v, -s) } } : Q => out(Q, o); cut(half(Q, 0, W[0], -1)); cut(half(Q, 0, W[1], 1)); cut(half(M, 1, W[2], -1)); cut(half(M, 1, W[3], 1)) } continue
         }
         if (!on) { for (let k = 0; k < 9; k++) { P.push(pos[o + k]); N.push(nor[o + k]); C.push(col[o + k]) } continue } const Q = [0, 3, 6].map(k => [pos[o + k], pos[o + k + 1], pos[o + k + 2]]); out(half(Q, 0, F0, -1), o); out(half(Q, 0, F1, 1), o); out(half(half(half(Q, 0, F0, 1), 0, F1, -1), 2, Z, 1), o) } }
     return [P, N, C].map(a => new Float32Array(a));
   }
   // กลุ่มชิ้นส่วนจากโมเดล Onshape ของทีม: คานทุกท่อนเป็นฟ้าเข้มสีเดียวกัน ชิ้นพิมพ์สีแดงคงเดิม ชิ้นสีฟ้าอ่อน (ฉาก ขายึด) เป็นดำ กล่องเกียร์ encoder เป็นฟ้า กระบอกมอเตอร์เป็นเทาออกขาว
-  cad(key) {
+  cad(key, tw = 0) {
+    const src = key; if (tw) key += 'T';   // tw = โครงหุ่นแบบ 2: ถอดช่องดูดบล็อก มอเตอร์ในท้อง และพื้นลาดตะกร้าเดิมออก
     this.cg = this.cg || {}; if (!this.cg[key]) {
-      const can = new T.Color(.84, .85, .87).convertSRGBToLinear(), mats = MATS.map(([r, a, b]) => new T.Color(...(r < .1 && b > .95 ? [.224, .475, .859] : b > .9 && r > .5 && b > r + .05 ? [.150, .155, .167] : b > r + .05 && b < .75 ? [.60, .61, .62] : [r, a, b].map(v => v + (r < .27 ? .055 : 0)))).convertSRGBToLinear()), L = (key === 'jawW' ? [PARTS.jawA.inst[3]] : PARTS[key].inst.filter((q, i) => !(key === 'base' && (i === 27 || i === 50) || key === 'jawA' && i === 3 || key === 'low' && i === 3))).map((q, i) => [this.part(q[0]), key === 'car' && i === 7 ? q.map((v, k) => k === 8 ? v - K.NUT.low : v) : q]), n = L.reduce((a, [m]) => a + m.n, 0); let o = 0, pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3);
+      const can = new T.Color(.84, .85, .87).convertSRGBToLinear(), mats = MATS.map(([r, a, b]) => new T.Color(...(r < .1 && b > .95 ? [.224, .475, .859] : b > .9 && r > .5 && b > r + .05 ? [.150, .155, .167] : b > r + .05 && b < .75 ? [.60, .61, .62] : [r, a, b].map(v => v + (r < .27 ? .055 : 0)))).convertSRGBToLinear()), base = src === 'base', L = (key === 'jawW' ? [PARTS.jawA.inst[3]] : PARTS[src].inst.filter((q, i) => !(tw && base && LESS.includes(i) || base && (i === 27 || i === 50) || key === 'jawA' && i === 3 || key === 'low' && i === 3))).map((q, i) => [this.part(q[0]), key === 'car' && i === 7 ? q.map((v, k) => k === 8 ? v - K.NUT.low : v) : q]), n = L.reduce((a, [m]) => a + m.n, 0); let o = 0, pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3);
       for (const [m, q] of L) for (let i = 0; i < m.n; i++, o++) { const j = i * 3, k = o * 3, x = m.pos[j], y = m.pos[j + 1], z = m.pos[j + 2], u = m.nor[j], v = m.nor[j + 1], w = m.nor[j + 2], t = i - i % 3, c = q[0] === MOTOR && [0, 1, 2].every(e => m.pos[(t + e) * 3 + 1] > .0309) && [0, 1, 2].some(e => m.pos[(t + e) * 3 + 1] > .0315) ? can : mats[m.mat[i]];   // กระบอกมอเตอร์เป็นเทาออกขาว กล่องเกียร์และวงแหวนตรงกลางเป็นฟ้า
         for (let r = 0; r < 3; r++) { const a = q[1 + r * 4], b = q[2 + r * 4], d = q[3 + r * 4]; pos[k + r] = a * x + b * y + d * z + q[4 + r * 4]; nor[k + r] = a * u + b * v + d * w } col[k] = c.r; col[k + 1] = c.g; col[k + 2] = c.b }
       if (key === 'jawW') for (const j of [0, 2]) { let a = 9, b = -9; for (let k = j; k < pos.length; k += 3) { a = Math.min(a, pos[k]); b = Math.max(b, pos[k]) } for (let k = j; k < pos.length; k += 3) pos[k] -= (a + b) / 2; this.jw = [...(this.jw || []), (a + b) / 2] }   // ล้อที่ก้ามหมุนรอบแกนตัวเอง
-      if (key === 'base') [pos, nor, col] = this.notch(L, pos, nor, col);
-      if (key === 'base') for (let k = 0; k < pos.length; k += 3) if (pos[k] > -.012 && pos[k] < .030 && pos[k + 1] > .612 && pos[k + 1] < .622) pos[k + 1] = .611 + DROP;   // ขอบล่างของแผ่นข้างหอลิฟต์ส่วนที่ยื่นหน้า ยกพ้นเหนือคานแท่นกลาง 6 มม. ล้อจึงเข้าไปชนแท่งล่างได้
-      if (key === 'base') for (let k = 1; k < pos.length; k += 3) if (pos[k] < DROP + .005) pos[k] = DROP + .005;   // ขอบล่างปากช่องบอลไม่จมพื้นหลังลดตัวหุ่น
+      if (base) [pos, nor, col] = this.notch(L, pos, nor, col, tw);
+      if (base) for (let k = 0; k < pos.length; k += 3) if (pos[k] > -.012 && pos[k] < .030 && pos[k + 1] > .612 && pos[k + 1] < .622) pos[k + 1] = .611 + DROP;   // ขอบล่างของแผ่นข้างหอลิฟต์ส่วนที่ยื่นหน้า ยกพ้นเหนือคานแท่นกลาง 6 มม. ล้อจึงเข้าไปชนแท่งล่างได้
+      if (base) for (let k = 1; k < pos.length; k += 3) if (pos[k] < DROP + .005) pos[k] = DROP + .005;   // ขอบล่างปากช่องบอลไม่จมพื้นหลังลดตัวหุ่น
       const G = this.cg[key] = new T.BufferGeometry(); G.setAttribute('position', new T.BufferAttribute(pos, 3)); G.setAttribute('normal', new T.BufferAttribute(nor, 3)); G.setAttribute('color', new T.BufferAttribute(col, 3));
     }
-    this.fuse0 = this.fuse0 || this.fused('none', () => { const o = new T.Group(); this.bx(o, this.m.dark, 0, .001, 0, .001, 0, .001); return o }).material; const m = new T.Mesh(this.cg[key], this.fuse0); m.castShadow = m.receiveShadow = true; if (key === 'jawW') m.position.set(this.jw[0], 0, this.jw[1]); else m.position.set(...PARTS[key].at); return m;
+    this.fuse0 = this.fuse0 || this.fused('none', () => { const o = new T.Group(); this.bx(o, this.m.dark, 0, .001, 0, .001, 0, .001); return o }).material; const m = new T.Mesh(this.cg[key], this.fuse0); m.castShadow = m.receiveShadow = true; if (key === 'jawW') m.position.set(this.jw[0], 0, this.jw[1]); else m.position.set(...PARTS[src].at); return m;
   }
   // วัสดุของชิ้นที่ปั้นใหม่
   get km() { const m = this.m, M = (c, o) => new T.MeshStandardMaterial({ color: c, ...o }); return this.kms = this.kms || { red: M('#ff2a0d'), thread: M('#b9bec6', { metalness: .55, roughness: .38 }), latex: M('#8d9196', { roughness: .75 }), green: M('#2fb344'), alu: M('#26282d'), print: M('#484a4f', { roughness: .72 }), lipo: M('#c6cace', { metalness: .35, roughness: .42 }), wrap: M('#1f2125'), xt: M('#f3b70a', { roughness: .5 }), copper: M('#b8682f'), silver: m.silver, dark: m.dark, cap: m.cap, belt: M('#17181a', { roughness: .85 }), pulley: M('#2b2d32', { roughness: .5 }), white: M('#e9eaec', { roughness: .45 }), steel: new T.MeshStandardMaterial({ color: new T.Color(.224, .475, .859).convertSRGBToLinear(), roughness: .5, metalness: .25 }), tire: M('#26272b') } }
   // ส่วนที่ไฟล์ Onshape ยังไม่มี: สายพานขวางใต้ตะกร้า ตัวดูดบล็อกสองข้างพร้อมสายพานยางเขียว และชุดยิง
   // วัสดุสายพานลายคาด: แถบอ่อนสั้น ๆ คั่นทุกช่วง เลื่อนลายด้วย offset จึงแยกวัสดุต่อหุ่นหนึ่งคัน
-  extras() {
-    const g = new T.Group(); g.add(K.crossBelt(this.km), K.blockIntake(this.km), K.shooter(this.km, [WHEEL[0] + DROP, WHEEL[1]]), K.battery(this.km)); return g;
+  extras(tw) {
+    const g = new T.Group(); g.add(K.crossBelt(this.km), K.shooter(this.km, [WHEEL[0] + DROP, WHEEL[1]], tw && TWIN), K.battery(this.km)); if (tw) { const b = K.crossBelt(this.km); b.position.x = 2 * TWIN.half; g.add(b, K.twinBin(this.km), K.twinGuide(this.km)) } else g.add(K.blockIntake(this.km)); return g;
   }
   // เพลาใบปัด: pos = ตำแหน่งใบตามแนวขวาง ทุกใบหันแฉกตรงกัน (ขนานกันทั้งแถว)
   // ใบพัดแข็งที่หยุดเพราะชนของ: หมุนกลับจนปลายใบแค่แตะผิว ไม่จมเข้าไป (tb = [มุม, ระยะผิว] สองจุดต่อแถว)
@@ -328,32 +330,39 @@ export class View {
   robotMesh(r) {
     // root = พิกัดสนาม, g = ตัวโครงที่นั่งต่ำลง DROP ส่วนล้อ ก้าม และที่ปัดบนอิงความสูงจริงใน root
     const root = new T.Group(), g = new T.Group(); g.position.y = -DROP; root.add(g); const { silver, dark, rub } = this.m, km = this.km, b = (p, m, ...a) => this.bx(p, m, ...a), cad = (k, p = g) => { const m = this.cad(k); p.add(m); return m };
-    cad('base'); g.add(this.fused('extras', () => this.extras())); this.plate(g, r);
+    const tw = !!r.twin; { const m = this.cad('base', tw); g.add(m) } g.add(this.fused('extras' + +tw, () => this.extras(tw))); this.plate(g, r);
     // ล้อดูใหญ่เท่าเดิม (80 มม.) แต่ฐานลดลง 18 มม.: ล้อหลังถอย 35 มม. ให้ก้นบล็อกที่ต่ำลงผ่านเหนือไหล่ล้อได้
     const WR = .040, wheels = []; for (const x of [-.155, .120]) for (const z of [-.1895, .1895]) { const w = cad('wheel', root); w.scale.set(WR / .040, WR / .040, 1); w.position.set(x, WR, z); wheels.push(w) }
     // ลูกกลิ้งยาง: ช่องหน้า 3 ชุด หอลิฟต์ 5 ชุด จานแดงครบสองข้าง มีเส้นยางขึงระหว่างจาน
     const roll = (k, R, x, y) => { const o = this.fused(k, () => K.bandRoller(R, .0980, km)); o.position.set(x, y, 0); o.rotation.z = PI / 4; g.add(o); return o }, stars = []; for (let i = 0; i < 5; i++) stars.push(roll('rollL', .0335, -.0785, .289 + i * .0795)); for (let i = 0; i < 3; i++) stars.push(roll('rollF', .028, .125, .085 + i * .065));
     const drum = cad('drum'); { const o = this.fused('drumS', () => { const o = new T.Group(); this.cy(o, silver, 0, 0, -.035, .0025, .310, 'z', 6); return o }); drum.add(o) }
-    const pair = [K.PAIR.up, K.PAIR.down].map(([x, y]) => { const o = this.fused('pair', () => K.feedPulley(km)); o.position.set(x, y, K.PAIR.z); g.add(o); return o }), cross = K.CROSS.z.map(z => { const o = this.fused('cross', () => K.crossPulley(km)); o.position.set(K.CROSS.x, K.CROSS.y, z); g.add(o); return o });
+    const pair = [K.PAIR.up, K.PAIR.down].map(([x, y]) => { const o = this.fused('pair', () => K.feedPulley(km)); o.position.set(x, y, K.PAIR.z); g.add(o); return o }), cross = (tw ? [0, 2 * TWIN.half] : [0]).flatMap(dx => K.CROSS.z.map(z => { const o = this.fused('cross', () => K.crossPulley(km)); o.position.set(K.CROSS.x + dx, K.CROSS.y, z); g.add(o); return o }));
     // ล้อที่ปากช่องดูดบล็อก (ซ้าย): ล้อแฉกระหว่างแผ่นประคอง ล้อยางซี่ด้านบน หมุนสวนกันดึงบล็อกเข้าท้องหุ่น
-    const nip = [[MOUTH.star[0], MOUTH.star[1], 1], [MOUTH.nip[0], MOUTH.nip[1], 0]].map(([x, z, top]) => { const o = this.fused('nip' + top, () => { const o = new T.Group(), a = (q, m) => o.add(new T.Mesh(q, m)); a(K.starWheel((top ? MOUTH.star[2] : MOUTH.nip[2]) * .93, .026).translate(0, .121, 0), km.tire); a(K.rodY(.0036, .099, top ? .172 : .143, 0, 0, 6), silver); if (top) { a(K.spokeWheel(.0245, .015).translate(0, .1555, 0), km.tire); a(K.rodY(.0062, .1635, .167, 0, 0, 14), dark) } return o }); o.position.set(x, 0, z); g.add(o); return o });
+    const nip = tw ? [] : [[MOUTH.star[0], MOUTH.star[1], 1], [MOUTH.nip[0], MOUTH.nip[1], 0]].map(([x, z, top]) => { const o = this.fused('nip' + top, () => { const o = new T.Group(), a = (q, m) => o.add(new T.Mesh(q, m)); a(K.starWheel((top ? MOUTH.star[2] : MOUTH.nip[2]) * .93, .026).translate(0, .121, 0), km.tire); a(K.rodY(.0036, .099, top ? .172 : .143, 0, 0, 6), silver); if (top) { a(K.spokeWheel(.0245, .015).translate(0, .1555, 0), km.tire); a(K.rodY(.0062, .1635, .167, 0, 0, 14), dark) } return o }); o.position.set(x, 0, z); g.add(o); return o });
     // ที่ปัดล่าง: วาดไว้ในท่าพับตั้ง จึงหมุนเพิ่มจาก 90° (เพลากับคานขวางลงร่องที่เว้นไว้บนแผ่นข้างพอดี)  |  ที่ปัดบน: ทั้งชุดเลื่อนตามราง
     const low = new T.Group(); low.position.set(ARM.low[0], ARM.low[1], 0); cad('low', low).position.set(0, 0, 0); const lowS = this.sweeper('lowS', ARM.R[0], BLADE[0], -.170, .146); lowS.position.set(0, ARM.low[2], 0); low.add(lowS); root.add(low);
     const swp = [0, ARM.low[2]].map(y => { const o = this.fused('swp', () => K.sweepPulley(km)); o.position.set(0, y, K.SWEEP.z); low.add(o); return o }); low.add(this.fused('swb', () => { const o = new T.Group(); o.add(K.sweepBelt(km, ARM.low[2])); return o }));   // รอกและสายพานของที่ปัดล่าง
     const up = new T.Group(); cad('up', up).position.set(0, 0, 0); const upS = this.sweeper('upS', ARM.R[1], BLADE[1], -.230, .186); upS.position.set(ARM.up.f, 0, 0); up.add(upS); root.add(up);
     // สายพานสีเรียบ: เขียวดูดบล็อก (เพลาหกต้นหมุน), ดำขวางตะกร้าพาบอลไปชุดยิง, ดำคล้องรอกคู่ของชุดฟีด และรอกเชื่อม intake ล่างกับบน
-    g.add(this.fused('belts', () => { const o = new T.Group(); o.add(K.intakeBelts(km), K.sideBelts(km)); return o }), K.crossRibs()); const shafts = K.RAIL.flatMap((q, i) => [q.z0, q.idle, q.z1].map(z => { const o = this.fused('ishaft', () => K.intakeShaft(km)); o.position.set(q.x, 0, z); o.userData.d = i ? 1 : -1; g.add(o); return o })), link = K.LINK.map(([x, y], i) => { const o = this.fused('link' + i, () => K.linkPulley(km, i)); o.position.set(x, y, 0); g.add(o); return o });
+    g.add(this.fused('belts' + +tw, () => { const o = new T.Group(); if (!tw) o.add(K.intakeBelts(km)); o.add(K.sideBelts(km)); return o }), K.crossRibs()); if (tw) { const o = K.crossRibs(); o.position.x = 2 * TWIN.half; g.add(o) } const shafts = tw ? [] : K.RAIL.flatMap((q, i) => [q.z0, q.idle, q.z1].map(z => { const o = this.fused('ishaft', () => K.intakeShaft(km)); o.position.set(q.x, 0, z); o.userData.d = i ? 1 : -1; g.add(o); return o })), link = K.LINK.map(([x, y], i) => { const o = this.fused('link' + i, () => K.linkPulley(km, i)); o.position.set(x, y, 0); g.add(o); return o });
     // ที่กันบล็อกข้างขวา: ตั้งขวางไว้ หมุนไปข้างหน้าลงนอน 90° ตอนปล่อยบล็อก
-    const gate = cad('gate');
+    const gate = tw ? new T.Group() : cad('gate'), claw = tw ? this.twinClaw(root) : null;
     // ก้ามคีบ: หัวเลื่อนขึ้นลงบนรางตั้งท่อนเดียว คานตามยาวยึดตายกับหัวเลื่อน มีแค่ขาหนีบสองข้างเลื่อนเข้าหากัน
-    const car = new T.Group(); cad('car', car).position.set(0, 0, 0); cad('beam', car).position.set(0, 0, 0); const fing = ['jawA', 'jawB'].map(k => { const f = cad(k, car); f.position.set(0, 0, 0); return f }), jawW = cad('jawW', fing[0]); root.add(car);
+    const car = claw ? claw.car : new T.Group(); let fing = [], jawW = new T.Group(), scr = new T.Group(), mot = new T.Group(); if (!tw) { cad('car', car).position.set(0, 0, 0); cad('beam', car).position.set(0, 0, 0); fing = ['jawA', 'jawB'].map(k => { const f = cad(k, car); f.position.set(0, 0, 0); return f }); jawW = cad('jawW', fing[0]); root.add(car);
     // รางล้อดูดตัวหน้าต่อปลายออกไปรับเพลา: ล้อสองข้างจะได้จับบล็อกพร้อมกันตั้งแต่หน้าบล็อกชนขอบท้องหุ่น
     { const [x, z] = MOUTH.nip, S = new T.Shape(), a = .017, b = -.151, e = z - .020; S.moveTo(-a, b); S.lineTo(-a, e + .008); S.quadraticCurveTo(-a, e, -a + .008, e); S.lineTo(a - .008, e); S.quadraticCurveTo(a, e, a, e + .008); S.lineTo(a, b); for (const [y, c] of [[.099, b], [.1402, -.1635]]) { const q = new T.Mesh(new T.ExtrudeGeometry(S, { depth: .003, bevelEnabled: false }).rotateX(PI / 2).scale(1, 1, (e - c) / (e - b)).translate(x, y + .003, e - e * (e - c) / (e - b)), dark); q.castShadow = true; g.add(q) } }
     // มอเตอร์หนีบ: รอกบนเพลามอเตอร์ ต่อสายพานลงรอกที่ปลายสกรู หมุนพร้อมกันตอนขาหนีบขยับ
-    const [my, mz] = K.NUT.up, [sy, sz] = K.NUT.down, scr = this.fused('screw', () => K.screw(km)), mot = this.fused('motp', () => K.motorPulley(km)); scr.position.set(0, sy, sz); mot.position.set(0, my, mz); car.add(scr, mot, this.fused('nutb', () => { const o = new T.Group(); o.add(K.nutBelt(km), K.tBracket(km)); return o }));
+    const [my, mz] = K.NUT.up, [sy, sz] = K.NUT.down; scr = this.fused('screw', () => K.screw(km)); mot = this.fused('motp', () => K.motorPulley(km)); scr.position.set(0, sy, sz); mot.position.set(0, my, mz); car.add(scr, mot, this.fused('nutb', () => { const o = new T.Group(); o.add(K.nutBelt(km), K.tBracket(km)); return o })) }
     // ล้อเหวี่ยง (แกนตามยาวหุ่น) มุมยิงคงที่ 50°
-    const fly = this.fused('fly', () => { const o = new T.Group(); o.add(new T.Mesh(K.rodX(.0208, -.037, .037, 0, 0, 30), rub)); for (const [x0, x1] of [[-.0375, -.0360], [.0360, .0375]]) o.add(new T.Mesh(K.rodX(.0216, x0, x1, 0, 0, 30), dark)); this.cy(o, silver, 0, 0, 0, .004, .118, 'x', 8); o.add(K.gunPulley(km, .0166, 24)); return o }), gunM = this.fused('gunM', () => K.gunPulley(km, .0098, 14)); gunM.position.set(0, WHEEL[0] + DROP + .049, WHEEL[1] + .001); g.add(gunM); fly.position.set(0, WHEEL[0] + DROP, WHEEL[1]); g.add(fly);
-    this.sc.add(root); if (r.show || (r === this.sim.me && this.skin && Object.values(this.skin).some(v => v && v !== 'org'))) this.coat.wear(root, [this.fm], this.cg.wheel); return { r, g: root, scr, mot, op: .077, wheels, nip, jawW, car, fing, gate, shafts, link, low, lowS, swp, up, upS, stars, drum, pair, cross, fly, gunM, cy: r.lift };
+    const fly = this.fused('fly' + +tw, () => { const o = new T.Group(); for (const c of tw ? [TWIN.gun - TWIN.half, TWIN.gun + TWIN.half] : [0]) { o.add(new T.Mesh(K.rodX(.0208, c - .037 + (tw && c > 0 ? .0015 : 0), c + .037 - (tw && c < 0 ? .0015 : 0), 0, 0, 30), rub)); for (const [x0, x1] of [[-.0375, -.0360], [.0360, .0375]]) o.add(new T.Mesh(K.rodX(.0216, c + x0 + (tw && c > 0 && x0 < 0 ? .0015 : 0), c + x1 - (tw && c < 0 && x0 > 0 ? .0015 : 0), 0, 0, 30), dark)) } this.cy(o, silver, tw ? TWIN.gun : 0, 0, 0, .004, tw ? .196 : .118, 'x', 8); o.add(K.gunPulley(km, .0166, 24, tw && TWIN)); return o }), gunM = this.fused('gunM' + +tw, () => K.gunPulley(km, .0098, 14, tw && TWIN)); gunM.position.set(0, WHEEL[0] + DROP + .049, WHEEL[1] + .001); g.add(gunM); fly.position.set(0, WHEEL[0] + DROP, WHEEL[1]); g.add(fly);
+    this.sc.add(root); if (r.show || (r === this.sim.me && this.skin && Object.values(this.skin).some(v => v && v !== 'org'))) this.coat.wear(root, [this.fm], this.cg.wheel); return { r, g: root, claw, scr, mot, op: .077, wheels, nip, jawW, car, fing, gate, shafts, link, low, lowS, swp, up, upS, stars, drum, pair, cross, fly, gunM, cy: r.lift };
+  }
+  // ก้ามใบพัดของหุ่นแบบ 2: แผ่นก้ามโครงสามเหลี่ยม เพลาใบพัดขับที่ริมสองข้าง ลูกกลิ้งประคองคู่ตรงกลาง และลิฟต์ท่อนที่สองที่ยืดตาม
+  twinClaw(root) {
+    const km = this.km, W = TWIN, car = new T.Group(), [a, b] = W.lane, add = (o, p = car) => { p.add(o); return o };
+    add(this.fused('twCar', () => { const o = new T.Group(), m = new T.Mesh(this.truss([[-.100, -.036], [.244, -.036], [.244, .098], [-.100, .098]], [[a - .050, -.026, a + .050, .074], [b - .050, -.026, b + .050, .074]], [[a, .087], [b, .087]], [], .003).translate(0, 0, -.2200), km.print); o.add(m, K.twinCar(km, -.090, .240)); return o }));
+    const cols = W.col.map((f, i) => { const o = new T.Group(); o.position.set(f, 0, W.axis); add(o); add(this.fused('twArm' + (i === 1), () => K.twinArm(km, +(i === 1))), o); o.userData.s = i === 1 ? [1, -1].map(e => { const q = add(this.fused('twIdle', () => K.twinIdle(km)), o); q.position.x = -e * .0100; q.userData.d = e; return q }) : [add(this.fused('twSpin', () => K.twinSpin(km)), o)]; if (i !== 1) o.userData.s[0].userData.d = i ? 1 : -1; return o });
+    const stage = this.fused('twStage', () => K.twinStage(km)); root.add(car, stage); return { car, cols, stage };
   }
   // ป้ายชื่อทีม ติดกลางแผ่นหลังช่วงทึบใต้โครงสามเหลี่ยม บรรทัดบนเลขทีม บรรทัดล่างชื่อทีม หุ่นผู้เล่นใช้ค่าที่ตั้งในเมนู
   plate(g, r) {
@@ -393,6 +402,7 @@ export class View {
     const r = R.r; R.g.position.set(r.b.position.x, 0, r.b.position.z); R.g.rotation.y = r.h; const v = r.b.velocity, c = Math.cos(r.h), q = Math.sin(r.h), vf = v.x * c - v.z * q, vl = v.x * q + v.z * c, w = r.b.angularVelocity.y;
     R.wheels.forEach((o, i) => { const d = i % 2 ? 1 : -1, e = i < 2 ? -1 : 1; o.rotation.z -= (vf + d * e * vl * .9 + d * w * .2) * dt / .040 }); const cy = r.lift; R.cy = cy; if (Math.abs(cy - R.cy) < .012) R.cy = cy; R.car.position.y = R.cy; R.low.rotation.z = r.la - PI / 2; R.up.position.y = r.ua;
     const wide = r.rel ? (r.gw || .06) + .006 : .077, to = wide + ((r.gw || .06) - wide) * r.close, op = R.op + Math.max(-dt * .16, Math.min(dt * .16, to - R.op)), tw = (R.op - op) / K.LEAD * 2 * PI; R.op = op; R.scr.rotation.x += tw; R.mot.rotation.x += tw; R.fing.forEach((f, i) => f.position.x = i ? GF + op - .229 : GF - op - .199); R.gate.rotation.z = -PI / 2 * r.gate;
+    if (R.claw) { const q = R.claw, p = this.sim.twinJaw(r); q.stage.position.y = Math.max(.533, cy + .070); q.cols[1].position.x = GF - p; q.cols[2].position.x = GF + p; if (r.conv) for (const o of q.cols) for (const s of o.userData.s) s.rotation.y += s.userData.d * r.conv * dt * TWIN.U / (o === q.cols[1] ? .0094 : .020) }
     if (r.conv) { const d = r.conv * dt * (r.push > 0 ? r.vb || 0 : MOUTH.U); for (const o of R.shafts) o.rotation.y += o.userData.d * d / .0188 }
     if (r.conv && !r.held) R.jawW.rotation.y += r.conv * dt * (r.push > 0 ? r.vb || 0 : MOUTH.U) / .0225;   // ล้อที่ก้ามหมุนช่วยดึงบล็อกเข้า พร้อมล้อปากช่อง
     R.nip.forEach((o, i) => { if (r.conv) o.rotation.y += (i ? 1 : -1) * r.conv * dt * (r.push > 0 ? r.vb || 0 : MOUTH.U) / (i ? .0255 : MOUTH.star[2]) });
