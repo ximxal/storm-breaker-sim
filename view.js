@@ -99,17 +99,17 @@ export class View {
         const xa = .31, xb = 1.32, R = D.resX, Y = D.resY + .0125, Zf = s * 1.184;   // Y = ขอบบนคานชั้น แผ่นชั้นสอดในร่องต่ำลงมา 12.5 มม.
         for (const x of [xa, xb]) pole(a * x, Z, 0, F);
         for (const [x0, x1] of [[xa + .02, xb - .02], [xb + .02, 2.2875]]) { for (const y of [.05, W]) bar('x', Z, a * x0, a * x1, y); this.panel(g, x1 - x0, W - .10, a * (x0 + x1) / 2, W / 2, Z, 0, a) }
-        for (const [x0, x1, k] of [[xa + .02, R - .183, 1], [R - .157, R + .157, .54], [R + .183, xb - .02, 1]]) bar('x', k < 1 ? Z + s * .0066 : Z, a * x0, a * x1, top, { k }); for (const [x0, x1] of [[xa + .02, R - .183], [R + .183, xb - .02]]) { bar('x', Z, a * x0, a * x1, Y); }   // ช่องเหนือชั้นเปิดโล่ง ไม่มีตะแกรง
+        for (const [x0, x1] of [[xa + .02, R - .183], [R - .157, R + .157], [R + .183, xb - .02]]) bar('x', Z, a * x0, a * x1, top); for (const [x0, x1] of [[xa + .02, R - .183], [R + .183, xb - .02]]) { bar('x', Z, a * x0, a * x1, Y); }   // ช่องเหนือชั้นเปิดโล่ง ไม่มีตะแกรง
         bar('x', Z, a * (xa + .02), a * (xb - .02), Y - .10); net('x', Z, a * (xa + .02), a * (xb - .02), W, Y - .15);   // คานยาวห่างใต้คานชั้นเท่าความสูงหนึ่งแท่ง (50 มม.) ตะแกรงมีแค่ใต้คานนี้
         // ชั้นทรัพยากร: คานรอบแผ่นเจาะรู ข้อต่อแปดเหลี่ยมสั้นที่มุมหน้า
         this.seats(g, a, s, xa, R - .168, D.pinDX.slice(0, 2)); this.seats(g, a, s, R + .168, xb, D.pinDX.slice(2));
         for (const x of [xa, xb]) { pole(a * x, Zf, Y - .054, Y + .005); bar('z', a * x, Zf + s * .02, Z - s * .02, Y) }
         for (const [x0, x1] of [[xa + .02, R - .183], [R - .157, R + .157], [R + .183, xb - .02]]) bar('x', Zf, a * x0, a * x1, Y);
-        // กล่องปล่อยบอลทรงเดิม: เสาเรียวสี่มุม คานบนบาง แผ่นไม้สามด้าน ด้านหลังเป็นแผ่นกั้นบอลสีดำที่แนวขีดหลังของแผ่นข้าง เว้นช่องล่างให้แผ่นเลื่อนลอด
-        const Zb = Z + s * .0066, kb = { k: .54 }, yb = top - .024;
-        for (const x of [R - .17, R + .17]) { pole(a * x, Zf, Y - .054, F, true, .0267); pole(a * x, Zb, Y - .054, F, true, .0267); bar('z', a * x, Zf + s * .013, Zb - s * .013, top, kb); bar('z', a * x, Zf + s * .013, Zb - s * .013, Y); b(this.m.board, a * x - .004, a * x + .004, Y - .004, yb, Zf + s * .012, Zb - s * .012); this.rail(g, a, s, x) }
-        bar('x', Zf, a * (R - .157), a * (R + .157), top, kb); b(this.m.board, a * (R - .158), a * (R + .158), Y - .004, yb, Zf - .004, Zf + .004); this.m.sheet = this.m.sheet || new T.MeshStandardMaterial({ color: '#26282c' }); b(this.m.sheet, a * (R - .166), a * (R + .166), D.resY + .0035, yb, s * (D.guardZ - .0025), s * (D.guardZ + .0025));
-        for (const y of [.795, .912]) { for (const q of [-.115, .115]) { this.screw(g, a * (R + q), y, Zf - s * .004, 0, -s) } for (const q of [-1, 1]) for (const z of [1.225, 1.475]) this.screw(g, a * (R + q * .174), y, s * z, a * q, 0) }
+        // กล่องปล่อยบอลทรงเดิม: เสาเรียวสี่มุม คานบนขนาดเดียวกับแท่งอื่น แผ่นไม้สามด้าน ด้านหลังเป็นแผ่นกั้นบอลสีดำที่แนวขีดหลังของแผ่นข้าง เว้นช่องล่างให้แผ่นเลื่อนลอด
+        const Zb = Z + s * .0066, yb = top - .046;
+        for (const x of [R - .17, R + .17]) { pole(a * x, Zf, Y - .054, F, true, .0267); pole(a * x, Zb, Y - .054, F, true, .0267); bar('z', a * x, Zf + s * .013, Zb - s * .013, top); bar('z', a * x, Zf + s * .013, Zb - s * .013, Y); b(this.m.board, a * x - .004, a * x + .004, Y - .004, yb, Zf + s * .012, Zb - s * .012); this.rail(g, a, s, x) }
+        bar('x', Zf, a * (R - .157), a * (R + .157), top); b(this.m.board, a * (R - .158), a * (R + .158), Y - .004, yb, Zf - .004, Zf + .004); this.m.sheet = this.m.sheet || new T.MeshStandardMaterial({ color: '#26282c' }); b(this.m.sheet, a * (R - .166), a * (R + .166), D.resY + .0035, yb, s * (D.guardZ - .0025), s * (D.guardZ + .0025));
+        for (const y of [.795, .892]) { for (const q of [-.115, .115]) { this.screw(g, a * (R + q), y, Zf - s * .004, 0, -s) } for (const q of [-1, 1]) for (const z of [1.225, 1.475]) this.screw(g, a * (R + q * .174), y, s * z, a * q, 0) }
         // แท่งเอียงค้ำใต้คานข้างทั้งสองปลายชั้น และแท่งฐานยื่นเข้าสนามจากโคนเสาด้านนอก
         for (const x of [xa, xb]) { const q = this.put(g, this.geo.bar, this.m.bar, a * x, .672, s * 1.436); q.scale.set(1, .62, .20); q.rotation.x = s * .80; for (const k of [-.05, .05]) for (const e of [-1, 1]) this.screw(g, a * x + e * .0075, .661 - k * .717, s * (1.425 + k * .697), e, 0) }
         bar('z', a * xb, s * D.footZ, s * 1.4875, .05, { sc: [null, null], cap: -s }); for (const e of [-1, 1]) this.screw(g, a * xb + e * .0075, .0194, s * 1.455, e, 0);
