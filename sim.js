@@ -16,7 +16,7 @@ export const TASKS = { in: 'ปัดคู่ใน', mid: 'ปัดคู่�
 // ช่วง z ที่หุ่นหันหน้าเข้าโต๊ะกลางแล้วชิดได้สุด (g = +1 หันไป +x): ด้านในติดเสาหอกลาง ด้านนอกติดขาปลายโต๊ะ
 export const TABZ = (z, g) => g * (z * g < 0 ? clamp(z * g, -.99, -.505) : clamp(z * g, .60, 1.06));
 const STIFF = 11;   // ความหนืดล้อตะกร้าตอนไม่มีใครลาก (ต่อวินาที)
-export const SPEED = { run: 1.25, tow: .8, turn: 3.4, spin: .85, acc: 8 };   // spin = หมุนตัวตอนลากตะกร้าอยู่
+export const SPEED = { run: 1, tow: .65, turn: 3.4, spin: .85, acc: 8 };   // spin = หมุนตัวตอนลากตะกร้าอยู่
 // ความเร็วสูงสุดของหุ่นทุกตัวในสนาม ผู้เล่น เพื่อน และคู่แข่งทุกระดับใช้ชุดเดียวกัน (ม./วิ, เรเดียน/วิ, ม./วิ²)
 // คู่แข่งสองระดับบน: run = วิ่ง, tow = ลากป้อม (ม./วิ), acc = อัตราเร่ง, err = ความคลาดของลูกยิง, lead = ยิงดักป้อมที่กำลังเลื่อน, plan = เล่นตามแผนแบ่งหน้าที่ตัวยิง/ตัวลาก, x = เริ่มแย่งป้าย X คืนตอนเหลือกี่วินาที — โหมดยากมากเร็วกว่านี้ตั้งแต่ช่วงอัตโนมัติ
 export const HOME = 50;   // แต้มต่อหุ่นหนึ่งตัวที่อยู่ในเขตเริ่มต้นตอนหมดช่วงบังคับเอง
@@ -1004,8 +1004,8 @@ export class Sim {
     const [x, z] = this.pt(r, .084, -.034), [X, Z] = this.pt(o, .084, -.034), c = Math.cos(r.h), n = Math.sin(r.h), C = Math.cos(o.h), N = Math.sin(o.h), dx = x - X, dz = z - Z; let best = [-9, 0, 0];
     for (const [a, b] of [[c, -n], [n, c], [C, -N], [N, C]]) { const d = dx * a + dz * b, g = Math.abs(d) - .247 * (Math.abs(a * c - b * n) + Math.abs(a * C - b * N)) - .246 * (Math.abs(a * n + b * c) + Math.abs(a * N + b * C)); if (g > best[0]) best = [g, Math.sign(d) * a, Math.sign(d) * b] } return best;
   }
-  // ใครมีทางก่อน: ลากป้อม > กำลังปัด/คีบ/พ่นของ > ถือของ > ตัวเปล่า
-  rank(r) { return (r.tow ? 8 : r.sweep > 0 || r.push > 0 || r.rel || r.work > this.t ? 6 : r.held || r.bay.length ? 3 : 1) + (r.n ? 0 : .5) }
+  // ใครมีทางก่อน: กำลังกลับเขตเริ่มต้น > ลากป้อม > กำลังปัด/คีบ/พ่นของ > ถือของ > ตัวเปล่า
+  rank(r) { return (r.hm && this.phase === 'manual' && !this.inStart(r) ? 9 : r.tow ? 8 : r.sweep > 0 || r.push > 0 || r.rel || r.work > this.t ? 6 : r.held || r.bay.length ? 3 : 1) + (r.n ? 0 : .5) }
   // บอตคู่เดียวกันเดินเผื่อกัน: เบรกก่อนถึงตัวเพื่อน เดินอ้อมข้าง คันที่ความสำคัญน้อยกว่าเปิดทางให้ก่อนจะชน
   part(r) {
     const o = this.robots.find(o => o !== r && o.s === r.s), c = r.cmd; r.wx = c.vx; r.wz = c.vz; r.wv = hyp(c.vx, c.vz); if (!o || o.human) return; const [g, nx, nz] = this.gapTo(r, o); if (g > .5) return;
@@ -1258,7 +1258,7 @@ export class Sim {
       if (this.crowd(r, x, z)) { if ((bl += DT) > .6) return false } else bl = 0;   // ผู้เล่นยืนขวางปลายทาง ไปทำงานอื่นก่อน
       if ((pt -= DT) <= 0) { P = d > .3 ? this.path(r, x, z) : null; pt = .35 } let tx = x, tz = z; if (P && P.length > 4) [tx, tz] = P[3];
       if (r.hm && this.phase === 'manual' && Math.abs(z) > .9 && Math.abs(r.x) > 1.4) { const B = [[-.17, -.285], [-.17, .215], [.345, -.285], [.345, .215]].map(w => this.pt(r, ...w)), g = Math.sign(z); if (Math.min(...B.map(p => p[1] * g)) < .69) tx = r.s * Math.min(tx * r.s, r.x * r.s + 2.07 - Math.max(...B.map(p => p[0] * r.s))) }   // เลียบชั้นหมุดไปเข้ามุม: ให้ท้ายหุ่นพ้นเสาชั้นก่อนค่อยเบี่ยงออกข้าง
-      const L = hyp(tx - r.x, tz - r.z) || 1, v = Math.min(r.drag ? .75 : (r.fast && !r.held) || r.quick ? SPEED.run : 1.2, d * (r.quick ? 6 : r.fast ? 5 : 4) + .04) * r.k; st = v > .3 && hyp(r.b.velocity.x, r.b.velocity.z) < .06 ? st + DT : 0; if (st > .45) { tn = 1.1; st = 0 }   // ของในก้ามค้ำสิ่งกีดขวาง: หันข้างซ้ายออกแล้วค่อยไปต่อ
+      const L = hyp(tx - r.x, tz - r.z) || 1, v = Math.min(r.drag ? .75 : (r.fast && !r.held) || r.quick ? SPEED.run : SPEED.run * .96, d * (r.quick ? 6 : r.fast ? 5 : 4) + .04) * r.k; st = v > .3 && hyp(r.b.velocity.x, r.b.velocity.z) < .06 ? st + DT : 0; if (st > .45) { tn = 1.1; st = 0 }   // ของในก้ามค้ำสิ่งกีดขวาง: หันข้างซ้ายออกแล้วค่อยไปต่อ
       if (r.fast && r.gun && d > .22 && tn <= 0) this.snap(r);
       if ((tn -= DT) > .45 && !r.held) { const q = r.n ? 1 : -1; P = null; pt = 0; this.drive(r, (-(tx - r.x) + q * (tz - r.z) * .6) / L * .4, (-(tz - r.z) - q * (tx - r.x) * .6) / L * .4, 0) } else if (tn > 0 && r.held) { const g = wrap(Math.atan2(tx - r.x, tz - r.z) - r.h); this.drive(r, tn > .75 ? -(tx - r.x) / L * .3 : (tx - r.x) / L * v, tn > .75 ? -(tz - r.z) / L * .3 : (tz - r.z) / L * v, clamp(g * 5, -3, 3)) } else { this.drive(r, (tx - r.x) / L * v, (tz - r.z) / L * v, 0); this.roomy(r, e); const w = this.turn(r, e); r.cmd.w = r.drag ? clamp(w, -1.4, 1.4) : w; if (!r.tow && d > .06) { this.shy(r); if (r.quick && this.phase === 'final') this.unslot(r) } } yield;
     } return false;
@@ -1397,7 +1397,7 @@ export class Sim {
     for (let t = 0, still = 0; t < max; t += DT) { const d = hyp(x - r.x, z - r.z), e = wrap(h - r.h); if (d < .012 && Math.abs(e) < .04) return; if (t > .3 && hyp(r.b.velocity.x, r.b.velocity.z) < .02 && Math.abs(r.b.angularVelocity.y) < .05) { if ((still += DT) > .3) return } else still = 0; const u = Math.min(v, d * 6 + .02) / (d || 1), w = r.drag ? 1.8 : 3; this.drive(r, (x - r.x) * u, (z - r.z) * u, clamp(e * 6, -w, w)); yield }
   }
   *autoRun(r) {
-    const P = r.prog = this.program(r), run = (r.fast ? SPEED.run : 1.2) * r.k; r.intake = false;
+    const P = r.prog = this.program(r), run = SPEED.run * (r.fast ? 1 : .96) * r.k; r.intake = false;
     for (r.pc = 0; r.pc < P.length; r.pc++) {
       const [op, x, z, h, a, b] = P[r.pc].q; r.quick = r.fast;
       if (op === 'move') yield* this.move(r, x, z, h, a || (r.drag ? .75 : run));
@@ -1583,7 +1583,7 @@ export class Sim {
   /* ---------- โหมดยากมาก: แบ่งหน้าที่ตายตัว ตัวที่ดูดบอลตอน auto เป็นตัวยิง อีกตัวลากป้อมหลบ ---------- */
   *planManual(r) {
     const gun = this.baller(r.s) === r || this.robots.some(o => o.s === r.s && o.human), job = gun ? this.planGun(r) : this.planTow(r); if (r.held) yield* this.drop(r);
-    while (this.left > (gun ? 6 : 7.5) + 1.7 * this.homeBy(r).c) { if (job.next().done) break; yield }   // ออกเร็วหรือช้าตามทางกลับ
+    while (this.left > (gun ? 6 : 8) + 2.1 / SPEED.run * this.homeBy(r).c) { if (job.next().done) break; yield }   // ออกเร็วหรือช้าตามทางกลับ
     for (const j of this.items) if (j.res === r) j.res = null; const tow = r.tow; r.tow = r.drag = null; r.hi = r.pull = 0; r.gun = false; r.aim = 'fort'; if (tow) { yield; yield* this.back(r, .2) } if (r.held) yield* this.drop(r); yield* this.tHome(r);
   }
   // เขตเริ่มต้นที่ไปถึงง่ายที่สุด: เอาเขตที่อยู่ฝั่งเดียวกันของป้อมก่อน จะได้ไม่ต้องมุดซอก ถ้าเพื่อนอยู่เขตนั้นแล้วจอดชิดด้านใน ให้ล้อข้างเดียวอยู่ในเขตก็พอ
