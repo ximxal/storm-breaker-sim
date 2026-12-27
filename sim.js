@@ -1058,6 +1058,13 @@ export class Sim {
     if (r.hold == null) { if (Math.abs(r.b.angularVelocity.y) > .2) return 0; r.hold = r.h }
     const e = wrap(r.hold - r.h); if (Math.abs(e) > .3) { r.hold = r.h; return 0 } return clamp(e * 10, -2.5, 2.5);
   }
+  // ผู้เล่นกดเดินหน้าเข้าแท่นกลางแต่เยื้องนิดเดียว หัวก้ามหรือที่ปัดจะไปค้ำหน้าเสา: ไถลข้างเข้าช่องระหว่างเสาให้เองจนพ้น แล้วเข้าได้สุดโดยไม่มีชิ้นไหนทะลุเสา (คืนความเร็วไปทางขวาของหุ่น)
+  slideIn(r) {
+    if (!r.human || this.phase === 'auto' || r.tow || r.rel || r.pend > 0 || r.aiming > 0 || Math.abs(r.cmd.w) > .01 || Math.abs(r.x) > .66 || Math.abs(r.x) < .3 || Math.abs(r.z) > .2) return 0;
+    const s = Math.sign(r.x), h = s < 0 ? 0 : PI, e = wrap(h - r.h), c = Math.cos(r.h), n = Math.sin(r.h), f = r.cmd.vx * c - r.cmd.vz * n, l = r.cmd.vx * n + r.cmd.vz * c; if (Math.abs(e) > .2 || f < .15 || Math.abs(l) > f * .35) return 0;
+    if (r.hold != null) r.hold += clamp(wrap(h - r.hold), -DT, DT);
+    const o = -s * r.z, lo = r.held ? .030 : .008, hi = .092, d = o < lo ? lo - o : o > hi ? hi - o : 0; return !d || Math.abs(d) > .085 ? 0 : Math.sign(d) * clamp(Math.abs(d) * 8, .08, .3);
+  }
   // ชนผิวเรียบแบบเอียง: แรงที่มุมหุ่นเยื้องจากกลางตัวจึงเกิดโมเมนต์ พาหุ่นหมุนรอบมุมนั้นจนด้านที่ชนแนบกับผิว (r.al = อัตราหมุน)
   // ตะกร้ามีล้อจึงเป็นฝ่ายหมุนมาแนบหุ่นเอง และหุ่นที่เกือบขนานอยู่แล้วไม่ถูกบิดหนีออกจากผิว
   // และจำว่าเพลาที่ปัดบน/ล่างอัดกับของแข็งอยู่หรือไม่ (r.jm)
@@ -1091,6 +1098,7 @@ export class Sim {
     r.auto = !r.human || this.phase === 'auto'; r.lock = !r.human || this.cfg.lock;   // auto: เสายก, lock: ล็อกเป้ายิง
     const cap = r.tow ? SPEED.tow : SPEED.run, L = hyp(r.cmd.vx, r.cmd.vz) || 1, k = Math.min(1, cap / L); let tx = r.cmd.vx * k, tz = r.cmd.vz * k, tw = clamp(this.steer(r, live), -SPEED.turn, SPEED.turn);
     if (r.tow) { const f = this.fort[r.s], [x, z] = this.pt(r, ...r.tow.l), dx = x - f.x, dz = z - f.z, ox = x - r.x, oz = z - r.z; tx -= dx * 16; tz -= dz * 16; tw = clamp(tw * .5, -SPEED.spin, SPEED.spin) - (oz * dx - ox * dz) / (ox * ox + oz * oz) * 8 - wrap(r.h + r.tow.dh - f.yaw) * 8 }   // จับป้อมอยู่ = ก้อนเดียวกัน: ป้อมติดอะไร หุ่นก็ติดด้วย ไม่ไถลจมเข้าหาป้อม
+    { const k = live ? this.slideIn(r) : 0; if (k) { tx += k * Math.sin(r.h); tz += k * Math.cos(r.h) } }
     r.tv = [tx, tz]; if (r.al) { tw += r.al; if (Math.abs(r.al) > .02) r.hold = r.h }
     const dvx = tx - b.velocity.x, dvz = tz - b.velocity.z, dl = hyp(dvx, dvz) || 1, m = Math.min(1, SPEED.acc * DT / dl);
     b.velocity.x += dvx * m; b.velocity.z += dvz * m; b.angularVelocity.y += clamp(tw - b.angularVelocity.y, -.3, .3);
