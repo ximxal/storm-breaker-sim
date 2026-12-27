@@ -358,8 +358,9 @@ export class Sim {
   rowPush(A, dx, dz, v) { for (const [o] of A) { const u = o.b.velocity, k = u.x * dx + u.z * dz; o.b.wakeUp(); if (k < v) { u.x += dx * (v - k); u.z += dz * (v - k) } } }
   // ก้อนที่เพิ่งพ่นออกไปยังมีแรงดันต่อ: ชนของที่ขวางแล้วไม่เสียความเร็ว ดันของไปด้วยกันจนหมดแรงส่ง (ไม่มีของขวาง = ไถลเท่าเดิม) ติดของแข็งแล้วหยุดดัน และไม่ดันก้อนที่วางในช่อง MAKE แล้ว
   ejPush(it) {
-    const e = it.ej, a = this.t - e.t; if (a < .6 && it.kind === 'letter' && e.x * it.own < -.7 && this.inSlot(it) >= 0) {   // ลงช่องแล้ว: แรงพ่นส่งต่อจนเกือบกลางช่อง ถ้ามีก้อนอื่นขวางก็หยุดแค่ชน
-      const q = it.b.position, d = q.x * it.own - NEAR; if (d < .004 || this.ejRow(q.x, q.z, e.x, e.z, .135, it).length) it.ej = null; else this.rowPush([[it]], -it.own, 0, Math.min(e.v, d * 12)); return
+    const e = it.ej, a = this.t - e.t; if (a < 1 && it.kind === 'letter' && e.x * it.own < -.7 && this.inSlot(it) >= 0) {   // ลงช่องแล้ว: แรงพ่นส่งต่อจนเกือบกลางช่อง ถ้าอีกฝั่งวางขวางอยู่ แรงที่เหลือเบียดเข้าไปช้า ๆ จนตัวเองพ้นขอบโต๊ะ
+      const q = it.b.position, d = q.x * it.own - NEAR, A = this.ejRow(q.x, q.z, e.x, e.z, .135, it), o = A.length && A[0][0]; if (o && o.own !== it.own && (e.h || d + NEAR < .085)) { e.h ||= this.t; it.b.velocity.x = it.b.velocity.z = 0; if (this.t - e.h > .25) it.ej = null; return }   // เบียดเข้าพอแล้ว: จับพื้นช่องให้นิ่งก่อน ไม่เด้งกลับ
+      if (d < .004 || (o && o.own === it.own)) it.ej = null; else this.rowPush([[it]], -it.own, 0, o ? GRIND * 4 : Math.min(e.v, d * 12)); return
     }
     if (a > FORCE[0] + FORCE[1] || it.st !== 'free' || this.inSlot(it) >= 0 || e.n > 5) { it.ej = null; return }
     const p = it.b.position, A = this.ejRow(p.x, p.z, e.x, e.z, .135, it); if (!A.length) return; if (A.some(([o]) => this.inSlot(o) >= 0)) { it.ej = null; return } const o = A[0][0].b.velocity; if (e.on && o.x * e.x + o.z * e.z < .12) e.n++; e.on = 1;
@@ -1470,7 +1471,7 @@ export class Sim {
     if (!C.length) { if (!cut) return false; const f = this.fort[s], u = f.x, v = f.z; yield* this.towOut(r, Math.abs(u) < 1.3 ? 1.4 : 1.25); yield; return hyp(f.x - u, f.z - v) > .05 } const [, x, z, h, side, id, off] = C.sort((a, b) => a[0] - b[0])[0], n = r.bay.length; (r.miss ||= {})[id] = this.t + (half ? 3 : r.quick ? 4 : 14); if (!(yield* this.slide(r, x, z, h, side, off))) { if (hyp(r.x - x, r.z - z) < .15) yield* this.away(r, side); return false }
     if (r.bay.length < n) return false; const it = side > 0 ? r.bay[0] : r.bay[n - 1], err = () => Math.abs(this.pt(r, BF, side * .39)[1] - (z - Math.sin(h) * BF)) + .3 * Math.abs(wrap(h - r.h));
     for (let t = 0, k = 0; t < 2.2 && r.bay.length === n; t += DT) { if (err() > .006 && r.push <= 0 && k++ < 4) yield* this.straight(r, x, z, h, .3, .6); if (err() < (t > 1 ? .011 : .008) && this.ejFind(r)) this.eject(r, side); yield } const out = r.bay.length < n; if (out) delete r.miss[id];   // ตรงช่องจริงแล้วค่อยพ่น เบี้ยวนิดเดียวบล็อกครูดขอบช่องแล้วค้าง
-    for (let t = 0; out && t < .45 && (t < .1 || hyp(it.b?.velocity.x || 0, it.b?.velocity.z || 0) > .08); t += DT) { this.drive(r, 0, 0, 0); yield }   // รอให้บล็อกไถลจนนิ่งก่อนค่อยถอย
+    for (let t = 0; out && t < (it.ej ? 1 : .45) && (t < .1 || it.ej || hyp(it.b?.velocity.x || 0, it.b?.velocity.z || 0) > .08); t += DT) { this.drive(r, 0, 0, 0); yield }   // รอให้บล็อกไถลจนนิ่งก่อนค่อยถอย
     if (out && side > 0 && it.st === 'free' && it.p.x * s > .10 && it.p.x * s < .24) yield* this.straight(r, s * .335, z, h, .35, .7);   // เข้าไม่สุด: เอาข้างหุ่นดันตาม
     yield* this.away(r, side, .17); return out;
   }
