@@ -45,7 +45,7 @@ export class View {
   }
   put(g, ge, m, x, y, z, ry = 0) { const o = new T.Mesh(ge, m); o.position.set(x, y, z); o.rotation.y = ry; o.castShadow = o.receiveShadow = true; g.add(o); return o }
   // เสาแปดเหลี่ยมจาก y0 ถึง y1 ปิดหัวด้วยฝาดำหนา 5 มม. (รวมอยู่ใน y1)
-  pole(g, x, z, y0, y1, lid = true) { this.parts(); const h = lid ? y1 - .005 : y1, b = this.put(g, this.geo.oct, this.m.bar, x, (y0 + h) / 2, z); b.scale.set(.04, h - y0, .04); if (lid) { const c = this.put(g, this.geo.octc, this.m.lid, x, h + .0025, z); c.scale.set(.0415, .005, .0415) } return b }
+  pole(g, x, z, y0, y1, lid = true, w = .04) { this.parts(); const h = lid ? y1 - .005 : y1, b = this.put(g, this.geo.oct, this.m.bar, x, (y0 + h) / 2, z); b.scale.set(w, h - y0, w); if (lid) { const c = this.put(g, this.geo.octc, this.m.lid, x, h + .0025, z); c.scale.set(w + .0015, .005, w + .0015) } return b }
   screw(g, x, y, z, nx, nz) { this.parts(); for (const [ge, m] of [[this.geo.scr, this.m.silver], [this.geo.scd, this.m.dark]]) { const o = this.put(g, ge, m, x, y, z); o.castShadow = false; if (nx) o.rotation.z = -nx * PI / 2; else if (nz) o.rotation.x = nz * PI / 2 } }
   // คานยาวตามแกน ax จาก u0 ถึง u1 แกนกลางที่ c ขอบบนที่ y: sc = ระยะสกรูจากปลาย, face = หน้าที่เห็นสกรู (-1, 1, 0 = ทั้งสอง), cap = ปลายที่มีฝาปิด
   bar(g, ax, c, u0, u1, y, { sc = [.047, .047], face = 0, cap = 0, k = 1 } = {}) {
@@ -99,20 +99,22 @@ export class View {
         const xa = .31, xb = 1.32, R = D.resX, Y = D.resY + .0125, Zf = s * 1.184;   // Y = ขอบบนคานชั้น แผ่นชั้นสอดในร่องต่ำลงมา 12.5 มม.
         for (const x of [xa, xb]) pole(a * x, Z, 0, F);
         for (const [x0, x1] of [[xa + .02, xb - .02], [xb + .02, 2.2875]]) { for (const y of [.05, W]) bar('x', Z, a * x0, a * x1, y); this.panel(g, x1 - x0, W - .10, a * (x0 + x1) / 2, W / 2, Z, 0, a) }
-        bar('x', Z, a * (xa + .02), a * (xb - .02), top); for (const [x0, x1] of [[xa + .02, R - .19], [R + .19, xb - .02]]) { bar('x', Z, a * x0, a * x1, Y); net('x', Z, a * x0, a * x1, Y, top - .05) }
-        bar('x', Z, a * (xa + .02), a * (xb - .02), Y - .0525); net('x', Z, a * (xa + .02), a * (xb - .02), W, Y - .1025);
+        for (const [x0, x1, k] of [[xa + .02, R - .183, 1], [R - .157, R + .157, .54], [R + .183, xb - .02, 1]]) bar('x', k < 1 ? Z + s * .0066 : Z, a * x0, a * x1, top, { k }); for (const [x0, x1] of [[xa + .02, R - .183], [R + .183, xb - .02]]) { bar('x', Z, a * x0, a * x1, Y); }   // ช่องเหนือชั้นเปิดโล่ง ไม่มีตะแกรง
+        bar('x', Z, a * (xa + .02), a * (xb - .02), Y - .10); net('x', Z, a * (xa + .02), a * (xb - .02), W, Y - .15);   // คานยาวห่างใต้คานชั้นเท่าความสูงหนึ่งแท่ง (50 มม.) ตะแกรงมีแค่ใต้คานนี้
         // ชั้นทรัพยากร: คานรอบแผ่นเจาะรู ข้อต่อแปดเหลี่ยมสั้นที่มุมหน้า
         this.seats(g, a, s, xa, R - .168, D.pinDX.slice(0, 2)); this.seats(g, a, s, R + .168, xb, D.pinDX.slice(2));
         for (const x of [xa, xb]) { pole(a * x, Zf, Y - .054, Y + .005); bar('z', a * x, Zf + s * .02, Z - s * .02, Y) }
-        for (const [x0, x1] of [[xa + .02, R - .19], [R - .15, R + .15], [R + .19, xb - .02]]) bar('x', Zf, a * x0, a * x1, Y);
-        // กล่องใส่ลูกบอล: เสาสี่มุม คานบน แผ่นไม้สามด้าน ด้านหลังเปิดโล่งให้แผ่นเลื่อนลอดออก
-        for (const x of [R - .17, R + .17]) { pole(a * x, Zf, Y - .054, F); pole(a * x, Z, Y - .1025, F); bar('z', a * x, Zf + s * .02, Z - s * .02, top); bar('z', a * x, Zf + s * .02, Z - s * .02, Y); b(this.m.board, a * x - .003, a * x + .003, Y - .004, top - .046, Zf + s * .016, Z - s * .016); this.rail(g, a, s, x) }
-        bar('x', Zf, a * (R - .15), a * (R + .15), top); b(this.m.board, a * (R - .154), a * (R + .154), Y - .004, top - .046, Zf - .003, Zf + .003);
+        for (const [x0, x1] of [[xa + .02, R - .183], [R - .157, R + .157], [R + .183, xb - .02]]) bar('x', Zf, a * x0, a * x1, Y);
+        // กล่องปล่อยบอลทรงเดิม: เสาเรียวสี่มุม คานบนบาง แผ่นไม้ปิดครบสี่ด้าน ด้านหลังเว้นช่องล่างให้แผ่นเลื่อนลอด
+        const Zb = Z + s * .0066, kb = { k: .54 }, yb = top - .024;
+        for (const x of [R - .17, R + .17]) { pole(a * x, Zf, Y - .054, F, true, .0267); pole(a * x, Zb, Y - .054, F, true, .0267); bar('z', a * x, Zf + s * .013, Zb - s * .013, top, kb); bar('z', a * x, Zf + s * .013, Zb - s * .013, Y); b(this.m.board, a * x - .004, a * x + .004, Y - .004, yb, Zf + s * .012, Zb - s * .012); this.rail(g, a, s, x) }
+        for (const z of [Zf, Zb]) { if (z === Zf) bar('x', z, a * (R - .157), a * (R + .157), top, kb); b(this.m.board, a * (R - .158), a * (R + .158), Y - .004, yb, z - .004, z + .004) }
+        for (const y of [.795, .912]) { for (const q of [-.115, .115]) { this.screw(g, a * (R + q), y, Zf - s * .004, 0, -s); this.screw(g, a * (R + q), y, Zb + s * .004, 0, s) } for (const q of [-1, 1]) for (const z of [1.225, 1.475]) this.screw(g, a * (R + q * .174), y, s * z, a * q, 0) }
         // แท่งเอียงค้ำใต้คานข้างทั้งสองปลายชั้น และแท่งฐานยื่นเข้าสนามจากโคนเสาด้านนอก
         for (const x of [xa, xb]) { const q = this.put(g, this.geo.bar, this.m.bar, a * x, .672, s * 1.436); q.scale.set(1, .62, .20); q.rotation.x = s * .80; for (const k of [-.05, .05]) for (const e of [-1, 1]) this.screw(g, a * x + e * .0075, .661 - k * .717, s * (1.425 + k * .697), e, 0) }
         bar('z', a * xb, s * D.footZ, s * 1.4875, .05, { sc: [null, null], cap: -s }); for (const e of [-1, 1]) this.screw(g, a * xb + e * .0075, .0194, s * 1.455, e, 0);
-        // ชั้นวางหมุดกับเสาเสียบกรวย: เสามุมชั้นและเสากรวยต่อกันด้วยคานติดพื้น
-        const Xp = a * D.postX; pole(Xp, s * .5, 0, W + .005); pole(Xp, s * D.postZ, 0, D.postY); bar('z', Xp, s * .52, s * (D.postZ - .02), .05); for (const y of [.05, W]) bar('x', s * .5, Xp + a * .02, a * 2.2875, y);
+        // ที่วางกรวย: เสากรวยกับเสาค้ำมุมชั้น ต่อกันด้วยคานติดพื้นเส้นเดียว เสาเรียว 27 มม.
+        const Xp = a * D.postX; pole(Xp, s * .51, 0, D.pinY - .010, false, .0213); pole(Xp, s * D.postZ, 0, D.postY, true, .0267); bar('z', Xp, s * .5207, s * (D.postZ - .0133), .027, { k: .54, sc: [.03, .03] });
         { const q = this.hx(g, al, a * (D.rodX + 2.3) / 2, s * D.rodZ, D.rodY - .0175 - (2.3 - D.rodX) / 2, D.rodY - .0175 + (2.3 - D.rodX) / 2, .035); q.rotation.set(0, PI / 2, PI / 2) }
         // โครงกล่องโปร่งปลายโต๊ะกลาง
         for (const x of [.0875, .285]) pole(a * x, s * 1.30, 0, D.tableY); for (const y of [.05, D.tableY - .006]) { bar('x', s * 1.30, a * .1075, a * .265, y); bar('z', a * .285, s * 1.32, s * 1.50, y) }
@@ -125,7 +127,7 @@ export class View {
       for (const [p, q] of [[.32, .40], [.54, .62], [.76, .84], [.98, 1.06], [1.20, 1.28]]) b(plate, -t + .003, t - .003, D.slotFloor, .2025, s * p, s * q);
       for (const z of D.slotZ) for (const e of [-1, 1]) for (const q of [-.073, .073]) b(dark, e * t - .003, e * t - .0015, D.slotFloor, .2, s * z + q - .002, s * z + q + .002);
       // ชั้นวางหมุด: แผ่นดำสอดในร่องคาน
-      b(plate, s * 2.106, s * 2.303, D.pinY - .006, D.pinY, -.494, .494); bar('z', s * D.postX, -.48, .48, W);
+      b(plate, s * 2.112, s * 2.3, D.pinY - .012, D.pinY, -.4975, .4975); bar('z', s * 2.1075, -.4975, .4975, D.pinY + .002, { k: .5 });
       // หอทรัพยากรส่วนกลาง
       { const p = this.fused('tshelf', () => { const o = new T.Group(), sh = new T.Shape([[-.0914, -.288], [.0914, -.288], [.0914, .288], [-.0914, .288]].map(p => new T.Vector2(...p))); for (const [x, zs] of [[-.057, [-.232, -.139, -.046, .046, .139, .232]], [0, [-.186, -.093, 0, .093, .186]], [.057, [-.232, -.139, -.046, .046, .139, .232]]]) for (const z of zs) { const c = new T.Path(); c.absarc(x, z, .022, 0, PI * 2, true); sh.holes.push(c) } o.add(new T.Mesh(new T.ExtrudeGeometry(sh, { depth: .008, bevelEnabled: false, curveSegments: 20 }).rotateX(-PI / 2), this.m.tray)); return o }); p.position.y = D.towerLv[(s + 1) / 2] - .008; g.add(p) }
     }
