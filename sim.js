@@ -1356,7 +1356,7 @@ export class Sim {
     let u = 0; for (let t = 0, still = 0; t < max; t += DT) { const d = hyp(x - r.x, z - r.z), e = wrap(h - r.h); if (d < .02 && Math.abs(e) < .04) break; if (t > .4 && hyp(r.b.velocity.x, r.b.velocity.z) < .02 && Math.abs(e) < .1) { if ((still += DT) > .3) break } else still = 0; u = Math.min(v, u + 3.2 * DT, Math.sqrt(6.4 * d) * .92 + .015); this.drive(r, (x - r.x) / (d || 1) * u, (z - r.z) / (d || 1) * u, d > .55 ? clamp(wrap(h0 - r.h) * 6, -1, 1) : clamp(e * 6, -1.6, 1.6)); yield }
   }
   *autoRun(r) {
-    const P = r.prog = this.program(r), run = SPEED.run * (r.fast ? 1 : .96) * r.k, G = () => (Math.random() + Math.random() + Math.random()) / 1.5 - 1; r.intake = false;
+    r.pc = 0; const P = r.prog = this.program(r), run = SPEED.run * (r.fast ? 1 : .96) * r.k, G = () => (Math.random() + Math.random() + Math.random()) / 1.5 - 1; r.intake = false;
     // หุ่นจริงไม่เคยวิ่งเหมือนเดิมทุกรอบ: ออกตัวช้าเร็วต่างกัน ล้อลื่นสะสมทีละท่า และบางรอบลื่นแรงจนเพี้ยน e = [x, z, มุม] ที่คลาดจากโปรแกรม
     const e = [0, 0, 0], slip = a => { const k = Math.random() < .07 ? 3 : 1; e[0] += G() * .010 * a * k; e[1] += G() * .014 * a * k; e[2] += G() * .012 * a * k }; yield* this.wait(Math.random() * .35);
     for (r.pc = 0; r.pc < P.length; r.pc++) {
