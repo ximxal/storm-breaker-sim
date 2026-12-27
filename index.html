@@ -102,6 +102,7 @@ body.touch #tip{bottom:auto;top:calc(122px + var(--st));font-size:14px}body.touc
 <button class="go big" id="start">เริ่ม</button></section>
 <section data-s="auto" hidden><div class="top"><button type="button" data-back aria-label="ย้อนกลับ"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 5-7 7 7 7"/></svg></button><h2>แผนช่วงอัตโนมัติ</h2></div>
 <fieldset><legend>หุ่นของเราทำอะไร <span>อีกคันทำอีกงาน</span></legend><div class="seg" id="apre"></div></fieldset>
+<fieldset><legend>ปัดตรงไหน <span>มองจากหุ่นที่หันเข้าโต๊ะ</span></legend><div class="seg"><label><input type="radio" name="at" value="-1">ซ้าย</label><label><input type="radio" name="at" value="0" checked>ตรงกลาง</label><label><input type="radio" name="at" value="1">ขวา</label></div></fieldset>
 <fieldset><legend>เริ่มครึ่งไหนของสนาม</legend><div class="seg"><label><input type="radio" name="half" value="-1" checked>ครึ่งซ้าย</label><label><input type="radio" name="half" value="1">ครึ่งขวา</label></div></fieldset>
 <div class="st"><div class="lh"><b>เวลา</b><button type="button" id="tdef">ค่าเริ่มต้น</button></div><label class="rng" for="tblock"><span>ปัดบล็อก นาน</span><input type="range" id="tblock" min="0.3" max="3" step="0.1"><output id="tblocko"></output></label></div>
 <div id="ast" aria-live="off"></div>
@@ -133,6 +134,6 @@ body.touch #tip{bottom:auto;top:calc(122px + var(--st));font-size:14px}body.touc
 <script>window.addEventListener('error',e=>{if(document.getElementById('load'))document.getElementById('lt').textContent='โหลดไม่สำเร็จ ลองรีเฟรชหน้าอีกครั้ง ('+(e.message||'เครือข่าย')+')'},true)</script>
 <script>
 // เลขเดียวกับบนสุดของ version.js: ต่อท้ายทุกไฟล์ เบราว์เซอร์จึงไม่หยิบไฟล์เก่ามาปนกับไฟล์ใหม่
-const V=41;{const h=document.head,m=document.createElement('script'),s=document.createElement('script');m.type='importmap';m.textContent=JSON.stringify({imports:Object.fromEntries(['version','sim','view','field','parts','cad','paint','garage'].map(f=>['./'+f+'.js','./'+f+'.js?v='+V]))});h.append(m);s.type='module';s.src='main.js?v='+V;h.append(s)}
+const V=42;{const h=document.head,m=document.createElement('script'),s=document.createElement('script');m.type='importmap';m.textContent=JSON.stringify({imports:Object.fromEntries(['version','sim','view','field','parts','cad','paint','garage'].map(f=>['./'+f+'.js','./'+f+'.js?v='+V]))});h.append(m);s.type='module';s.src='main.js?v='+V;h.append(s)}
 </script>
 </body></html>

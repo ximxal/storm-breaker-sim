@@ -35,19 +35,19 @@ function capture(e) { // รับปุ่มใหม่ ถ้าซ้ำก
 drawKeys(); drawTog();
 $('cards').innerHTML = [0, 1, 2, 3, 4, 5, 6].map(i => `<label><input type="radio" name="card" value="${i}" ${i ? '' : 'checked'}>${i || 'สุ่ม'}</label>`).join('');
 // งานของหุ่นเราช่วง auto: null = แนะนำตามการ์ด อีกคันในทีมทำงานที่เหลือ
-const PRE = [['แนะนำ', null], ['ปัด 2 3', ['mid']], ['ดูดบอล', ['ball']]], same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const PRE = [['แนะนำ', null], ['ปัดบล็อก', ['mid']], ['ดูดบอล', ['ball']]], same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 $('apre').innerHTML = PRE.map(([n], i) => `<label><input type="radio" name="apre" value="${i}">${n}</label>`).join('');
 let cfg = { mode: 'match', side: -1, card: 0, opp: 'normal', ally: true, learn: true, assist: true, lock: false, hint: true, no: '', team: '', auto: { ...AUTO } }, played = false;
 try { const o = JSON.parse(localStorage.getItem('sb3d') || 'null'); if (o) { cfg = { ...cfg, ...o }; played = true } } catch { }
 delete cfg.prog; if (!['off', 'normal', 'hard', 'max'].includes(cfg.opp)) cfg.opp = 'normal'; cfg.auto = { ...AUTO, ...cfg.auto }; delete cfg.auto.first; delete cfg.auto.balls; if (!PRE.some(p => same(p[1], cfg.auto.seq))) cfg.auto.seq = null;   // แผนหลายขั้นจากเวอร์ชันก่อน 1.5 เลิกใช้
 const pickR = (n, v) => { const e = document.querySelector(`[name=${n}][value="${v}"]`); if (e) e.checked = true }, getR = n => document.querySelector(`[name=${n}]:checked`).value;
 const digits = v => String(v || '').replace(/\D/g, '').slice(0, 4);   // เลขทีม: พิมพ์ CH001 หรือ 1 ก็ได้ เก็บเฉพาะตัวเลข
-for (const n of ['side', 'card', 'opp']) pickR(n, cfg[n]); for (const n of ['ally', 'learn', 'assist', 'lock', 'hint']) $(n).checked = cfg[n] !== false; $('tno').value = digits(cfg.no); $('team').value = String(cfg.team || '').slice(0, 14); pickR('half', cfg.auto.half); $('tblock').value = cfg.auto.block;
+for (const n of ['side', 'card', 'opp']) pickR(n, cfg[n]); for (const n of ['ally', 'learn', 'assist', 'lock', 'hint']) $(n).checked = cfg[n] !== false; $('tno').value = digits(cfg.no); $('team').value = String(cfg.team || '').slice(0, 14); pickR('half', cfg.auto.half); pickR('at', cfg.auto.at); $('tblock').value = cfg.auto.block;
 const tagOf = () => ['CH' + (cfg.no || '1').padStart(3, '0'), cfg.team || 'TEAM1'];   // เว้นว่าง = CH001 TEAM1
-const readCfg = () => cfg = { mode: cfg.mode, side: +getR('side'), card: +getR('card'), opp: getR('opp'), ally: $('ally').checked, learn: $('learn').checked, assist: $('assist').checked, lock: $('lock').checked, hint: $('hint').checked, no: digits($('tno').value), team: $('team').value.trim(), auto: { half: +getR('half'), seq: cfg.auto.seq, block: +$('tblock').value } };
+const readCfg = () => cfg = { mode: cfg.mode, side: +getR('side'), card: +getR('card'), opp: getR('opp'), ally: $('ally').checked, learn: $('learn').checked, assist: $('assist').checked, lock: $('lock').checked, hint: $('hint').checked, no: digits($('tno').value), team: $('team').value.trim(), auto: { half: +getR('half'), at: +getR('at'), seq: cfg.auto.seq, block: +$('tblock').value } };
 const save = () => { try { localStorage.setItem('sb3d', JSON.stringify(cfg)) } catch { } };
 const OPPN = { off: 'ไม่มีคู่แข่ง', normal: 'ง่าย', hard: 'ปกติ', max: 'ยาก' }, MODE = { match: 'แข่งเต็มแมตช์', practice: 'ซ้อมอิสระ' }, SIDE = s => s < 0 ? 'แดง' : 'น้ำเงิน';
-const seqTxt = () => cfg.auto.seq ? TASKS[cfg.auto.seq[0]] : 'แนะนำตามการ์ด';
+const seqTxt = () => (cfg.auto.seq ? TASKS[cfg.auto.seq[0]] : 'แนะนำตามการ์ด') + ' · ปัด' + ({ '-1': 'คู่ซ้าย', 1: 'คู่ขวา' }[cfg.auto.at] || 'ตรงกลาง');
 const menuSync = () => {
   readCfg(); cfg.tag = tagOf(); $('tblocko').textContent = (+$('tblock').value).toFixed(1) + ' วิ'; mindBox();
   $('sh').textContent = MODE[cfg.mode]; $('aplan').hidden = cfg.mode !== 'match'; $('atxt').textContent = seqTxt(); $('quick').hidden = !played; $('qtxt').textContent = [MODE[cfg.mode], cfg.opp === 'off' ? OPPN.off : 'คู่แข่ง' + OPPN[cfg.opp], 'ฝั่ง' + SIDE(cfg.side)].join(' · ');
@@ -124,7 +124,7 @@ let pv = null; function preview(next) {
 const jobs = P => P.map((p, i) => [{ sweep: 'mid', feed: 'ball', hook: 'drag' }[p.q[0]], i]).filter(j => j[0]);
 function pvTick(dt) {
   const r = sim.me, P = r.prog; if (!P) return; const over = r.pc >= P.length || sim.phase !== 'auto', J = jobs(P), at = J.findIndex(([, i]) => i >= r.pc), t = r.t; if (!over) pv.t = 30 - sim.left;
-  let c = 0; view.marks(J.map(([k, i], n) => [...(k === 'mid' ? [0, .34, t * .80, .3, .16, .4] : k === 'ball' ? [0, .36, 0, .28, .6, .6] : [cfg.side * D.exch.x, .05, t * D.exch.z, D.exch.w, .1, D.exch.d]), k === 'drag' ? '×' + P[i].txt.match(/\d+/)[0] : ++c, over || i < r.pc ? 2 : n === at ? 1 : 0]));
+  let c = 0; view.marks(J.map(([k, i], n) => [...(k === 'mid' ? [0, .34, sim.spot(r), .3, .16, .4] : k === 'ball' ? [0, .36, 0, .28, .6, .6] : [cfg.side * D.exch.x, .05, t * D.exch.z, D.exch.w, .1, D.exch.d]), k === 'drag' ? '×' + P[i].txt.match(/\d+/)[0] : ++c, over || i < r.pc ? 2 : n === at ? 1 : 0]));
   const got = sim.items.find(i => sim.inEx(i, r.s, t));
   const p = P[Math.min(r.pc, P.length - 1)], tx = over ? r.pc < P.length ? 'ทำไม่ทันใน 30 วิ' : got ? `จบแผน ได้โบนัส ×${got.val}` : 'จบแผน' : p.txt; $('ast').innerHTML = `<b>${pv.t.toFixed(1)}</b> / 30 วิ · การ์ด ${pv.card}<br>${tx}`;
   if (over && (pv.end += dt) > 2.2) preview(1);

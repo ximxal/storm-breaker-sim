@@ -6,9 +6,9 @@ const G = { FLOOR: 1, WALL: 2, STR: 4, PROP: 8, BALL: 16, ROB: 32, GRIP: 64, FOR
 const PI = Math.PI, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), V = (x, y, z) => new C.Vec3(x, y, z);
 const hyp = Math.hypot, WORD = 'MAKE';
 export const PHASES = { ready: 3, auto: 30, exchange: 4, pre1: 5, manual: 100, modify: 60, pre2: 5, final: 90, settle: 2.5 };
-// ช่วงอัตโนมัติแบ่งงานตัวละอย่าง: ตัวหนึ่งพุ่งไปปัดอันที่ 2 กับ 3 แล้วกดบล็อกโบนัสไปวาง อีกตัวดูดบอลจากหอกลางจนจบ (ห้ามยิง) — block = เวลาปัดเป็นวินาที
+// ช่วงอัตโนมัติแบ่งงานตัวละอย่าง: ตัวหนึ่งพุ่งไปปัดคู่ที่เลือก (ปกติคืออันที่ 2 กับ 3) แล้วกดบล็อกโบนัสไปวาง อีกตัวดูดบอลจากหอกลางจนจบ (ห้ามยิง) — block = เวลาปัดเป็นวินาที, at = คู่ที่ปัด -1 ซ้าย 0 กลาง 1 ขวา
 // แผน auto ของหุ่นผู้เล่น: half = เริ่มครึ่งซ้าย (-1) หรือขวา (1) มองจากฝั่งเรา, seq = งานที่เลือกเอง ['mid'] หรือ ['ball'] (null = แนะนำตามการ์ด)
-export const TASKS = { mid: 'ปัด 2 3', ball: 'ดูดบอล' }, AUTO = { half: -1, seq: null, block: .5 }, MID = .80, HOOK = .475;   // MID = กึ่งกลางระหว่างอันที่ 2 กับ 3
+export const TASKS = { mid: 'ปัดบล็อก', ball: 'ดูดบอล' }, AUTO = { half: -1, seq: null, at: 0, block: .5 }, MID = .80, HOOK = .475;   // MID = กึ่งกลางระหว่างอันที่ 2 กับ 3
 // กลไกตามโมเดล Onshape ของทีม (พิกัดหุ่น: +X หน้า, −Z ซ้าย) — ก้ามคีบอยู่มุมหน้าซ้าย หนีบของที่อยู่ข้างซ้าย: GF = แนวก้ามตามยาว, REACH = ระยะออกข้างจากกลางหุ่น
 // ช่องดูดบล็อกทะลุท้องหุ่นซ้าย-ขวาที่แนว BF วางได้เต็มตัว 3 ก้อน (ก้อนที่ BAY = 4 คาขอบ ต้องให้สายพานดึงไว้) สูง BY, SIDE = ระยะกลางหุ่นถึงกลางโต๊ะเมื่อเอาข้างซ้ายเทียบ
 // UP = ก้ามสูงพ้นชั้นหอกลาง (ค่าเริ่มของผู้เล่น), CLEAR = ก้ามต้องสูงกว่านี้จึงไม่ขวางปากช่องดูดบล็อก
@@ -116,7 +116,7 @@ export class Sim {
     this.build(); this.props(); this.forts(); this.xsign();
     const s = this.cfg.side;
     for (const a of [-1, 1]) for (const n of [0, 1]) if (a === s ? (n === 0 || this.cfg.ally) : this.cfg.opp !== 'off') this.addRobot(a, n);
-    this.me = this.robots.find(r => r.s === s && r.n === 0); this.me.human = true; if (this.cfg.mode === 'match') for (const r of this.robots) if (this.baller(r.s) !== r) { r.h = this.aimStart(r); const X = r.x; for (let k = 0; k < 5 && this.solid(r, [-.17, .345, .03, .34, -.285, .215]) > .002; k++) r.x -= r.s * .015; if (r.x !== X) r.b.position.x = r.x; r.b.quaternion.setFromEuler(0, r.h, 0) }
+    this.me = this.robots.find(r => r.s === s && r.n === 0); this.me.human = true;
     this.mind = this.cfg.learn && this.cfg.mode === 'match' && this.cfg.opp !== 'off' ? recall(this.cfg.mind) : null; this.know = 0;
     if (this.mind) { const f = this.fort[s]; f.mem = this.mind.mem.map(m => [m[0], m[1] * -s, m[2], m[3] * -s, m[4], m[5], m[6], m[7] * -s]); f.own = [...f.mem]; if (f.mem.filter(m => m[5]).length > 40) f.seen = 14 }
     this.setPhase(this.cfg.mode === 'practice' ? 'practice' : 'ready');
@@ -1298,21 +1298,22 @@ export class Sim {
   bad(i, s) { return !!i.skip && i.skip[s] > this.t }
   ban(i, s, t) { i.skip = { ...i.skip, [s]: this.t + t } }
   /* ---------- โปรแกรม auto: เขียนลำดับและพิกัดไว้ครบก่อนออกตัว (รู้แค่การ์ดกับช่องเริ่ม) ระหว่างวิ่งรู้แค่ตำแหน่งตัวเองกับเวลา ไม่มองหาบล็อกหรือลูกบอล จบโปรแกรมแล้วจอดอยู่ตรงนั้น ---------- */
-  // บล็อกโบนัสที่อันที่ 2 กับ 3 ของครึ่ง t: [แต้ม, z] เรียงจากแต้มมาก
-  prize(t) { return CARDS[this.card - 1].map((c, i) => [c, CARD_Z[i]]).filter(([c, z]) => c !== 'c' && Math.abs(z * t - MID) < .2).sort((a, b) => b[0] - a[0]) }
-  // ฝั่งละสองคันแบ่งงานกัน: คันที่ครึ่งตัวเองมีบล็อกแต้มมากกว่าที่อันที่ 2 3 เป็นตัวปัด อีกคันดูดบอล คู่แข่งสลับหน้าที่ได้ถ้ามีบล็อกทั้งสองครึ่ง
+  // จุดกึ่งกลางของคู่ที่จะปัดในแถวสี่อัน: 0 = ตรงกลาง (2 3), -1 = คู่ซ้าย, 1 = คู่ขวา มองจากหุ่นที่หันเข้าโต๊ะ
+  spot(r) { return r.t * MID - (this.autoOf(r).at || 0) * r.s * .22 }
+  // บล็อกโบนัสในคู่ที่จะปัด: [แต้ม, z] เรียงจากแต้มมาก
+  prize(r) { const m = this.spot(r); return CARDS[this.card - 1].map((c, i) => [c, CARD_Z[i]]).filter(([c, z]) => c !== 'c' && Math.abs(z - m) < .2).sort((a, b) => b[0] - a[0]) }
+  // ฝั่งละสองคันแบ่งงานกัน: คันที่คู่ที่จะปัดมีบล็อกแต้มมากกว่าเป็นตัวปัด อีกคันดูดบอล คู่แข่งสลับหน้าที่ได้ถ้ามีบล็อกทั้งสองครึ่ง
   baller(s) {
-    const R = this.robots.filter(o => o.s === s), q = s === this.cfg.side && Array.isArray(this.cfg.auto.seq) && this.cfg.auto.seq[0], v = R.map(o => (this.prize(o.t)[0] || [0])[0]); if (R.length < 2) return q === 'mid' || (!q && v[0]) ? null : R[0];
+    const R = this.robots.filter(o => o.s === s), q = s === this.cfg.side && Array.isArray(this.cfg.auto.seq) && this.cfg.auto.seq[0], v = R.map(o => (this.prize(o)[0] || [0])[0]); if (R.length < 2) return q === 'mid' || (!q && v[0]) ? null : R[0];
     if (q === 'mid' || q === 'ball') return R[q === 'ball' ? 0 : 1]; this.dice ||= {}; const swap = s !== this.cfg.side && v[0] && v[1] && (this.dice[s] ??= Math.random()) < .4; return R[(v[1] > v[0]) !== !!swap ? 0 : 1];
   }
-  // ท่าเริ่มของตัวปัด: วางเอียงให้หัวชี้ไปหน้าอันที่ 2 3 ออกตัวแล้วเดินหน้าตรงไปได้เลย
-  aimStart(r) { const x = r.s * .72, z = r.t * MID; return Math.atan2(-(z - r.home.z), x - r.home.x) }
   program(r) {
     const s = r.s, t = r.t, A = this.autoOf(r), F = s < 0 ? 0 : PI, W = -t * PI / 2, P = [], add = (txt, ...q) => P.push({ txt, q }), out = s * .72, X = s * D.exch.x;
     if (this.baller(s) === r) { const z = t * s < 0 ? t * .085 : -t * .015; add('เข้าหอกลาง', 'go', s * .60, z, F); add('ดูดบอลจากหอกลางจนจบ auto', 'feed', s * .31, z, F); return this.split(r, P) }
-    add('พุ่งเฉียงไปหน้าอันที่ 2 3', 'dash', out, t * MID, F); add(TASKS.mid, 'sweep', s * .30, t * MID, F, A.block, out); const b = this.prize(t)[0]; if (!b) return this.split(r, P);
+    const m = this.spot(r), at = A.at || 0; add('เอียงแล้วพุ่งไปหน้า' + (at ? at < 0 ? 'คู่ซ้าย' : 'คู่ขวา' : 'อันที่ 2 3'), 'dash', out, m, F); add(at ? at < 0 ? 'ปัดคู่ซ้าย' : 'ปัดคู่ขวา' : 'ปัด 2 3', 'sweep', s * .30, m, F, A.block, out); let [b, o] = this.prize(r); if (!b) return this.split(r, P);
     // หันหน้าตรงเข้าโต๊ะตลอด ไม่หมุนตามบล็อกที่ตก: เลื่อนข้างให้ตรงแนวบล็อกแต้มมากสุด เดินหน้าตรงไปกด แล้วพาไปวาง
-    add('เลื่อนให้ตรงโบนัส ' + b[0], 'go', out, b[1], F); add('กดโบนัส ' + b[0], 'hook', s * HOOK, b[1], F); add('ลากออกจากโต๊ะ', 'line', X, b[1], F, .6); add('หันเข้าโซนโบนัส', 'go', X, t * .76, W); add('ลากเข้าโซนโบนัส', 'line', X, t * (D.exch.z - .235), W, .5);
+    // มีโบนัสสองก้อนติดกัน: เยื้องหนีก้อนข้าง ๆ ไม่ให้ลากไปทั้งคู่ (โซนรับได้ก้อนเดียว) อันริมสุดเยื้องออกไม่ได้เพราะชนโครงกล่องปลายโต๊ะ จึงเอาก้อนถัดเข้ามาแทน
+    const q = c => Math.abs(c[1]); if (o && q(b) > 1.1) [b, o] = [o, b]; const z = t * clamp(q(b) + (!o ? 0 : q(o) < q(b) ? .08 : q(b) > .6 ? -.08 : -.03), .44, .99); add('เลื่อนให้ตรงโบนัส ' + b[0], 'go', out, z, F); add('กดโบนัส ' + b[0], 'hook', s * HOOK, z, F); add('ลากออกจากโต๊ะ', 'line', X, z, F, .6); add('หันเข้าโซนโบนัส', 'go', X, t * .76, W); add('ลากเข้าโซนโบนัส', 'line', X, t * (D.exch.z - .235), W, .5);
     add('ยกที่ปัด', 'lift', .5); add('ถอยพ้นบล็อก', 'line', X, t * .72, W, .9); return this.split(r, P);
   }
   // แตกทุกขั้นเป็นท่าที่หุ่นล้อแมคคานัมเขียนโปรแกรมจริง: เดินหน้า ถอยหลัง สไลด์ข้าง หรือหมุนอยู่กับที่ ทีละท่า คิดจากจุดเริ่มต้นไว้ล่วงหน้าทั้งโปรแกรม
@@ -1349,16 +1350,17 @@ export class Sim {
   *leg(r, x, z, h, v, max = 5) {
     for (let t = 0, still = 0; t < max; t += DT) { const d = hyp(x - r.x, z - r.z), e = wrap(h - r.h); if (d < .012 && Math.abs(e) < .04) return; if (t > .3 && hyp(r.b.velocity.x, r.b.velocity.z) < .02 && Math.abs(r.b.angularVelocity.y) < .05) { if ((still += DT) > .3) return } else still = 0; const u = Math.min(v, d * 6 + .02) / (d || 1), w = r.drag ? 1.8 : 3; this.drive(r, (x - r.x) * u, (z - r.z) * u, clamp(e * 6, -w, w)); yield }
   }
-  // พุ่งออกจากเขตเริ่มต้นตามแนวที่วางหัวไว้ ใกล้ถึงหน้าโต๊ะค่อยหันหน้าให้ตรง
+  // เดินออกจากเขตเริ่มต้นสั้น ๆ เอียงหัวชี้กลางคู่ที่จะปัดพอดี พุ่งตรงตามแนวหัว ใกล้ถึงหน้าโต๊ะค่อยหันหน้าให้ตรง
   *dash(r, x, z, h, v, max = 4) {
-    const h0 = r.h; let u = 0; for (let t = 0, still = 0; t < max; t += DT) { const d = hyp(x - r.x, z - r.z), e = wrap(h - r.h); if (d < .02 && Math.abs(e) < .04) break; if (t > .4 && hyp(r.b.velocity.x, r.b.velocity.z) < .02 && Math.abs(e) < .1) { if ((still += DT) > .3) break } else still = 0; u = Math.min(v, u + 3.2 * DT, Math.sqrt(6.4 * d) * .92 + .015); this.drive(r, (x - r.x) / (d || 1) * u, (z - r.z) / (d || 1) * u, d > .55 ? clamp(wrap(h0 - r.h) * 6, -1, 1) : clamp(e * 6, -1.6, 1.6)); yield }
+    yield* this.leg(r, r.home.x - r.s * .10, r.home.z, r.home.h, .6, .8); const h0 = Math.atan2(-(z - r.z), x - r.x); for (let t = 0; t < .8 && Math.abs(wrap(h0 - r.h)) > .015; t += DT) { this.drive(r, 0, 0, clamp(wrap(h0 - r.h) * 8, -2.6, 2.6)); yield }
+    let u = 0; for (let t = 0, still = 0; t < max; t += DT) { const d = hyp(x - r.x, z - r.z), e = wrap(h - r.h); if (d < .02 && Math.abs(e) < .04) break; if (t > .4 && hyp(r.b.velocity.x, r.b.velocity.z) < .02 && Math.abs(e) < .1) { if ((still += DT) > .3) break } else still = 0; u = Math.min(v, u + 3.2 * DT, Math.sqrt(6.4 * d) * .92 + .015); this.drive(r, (x - r.x) / (d || 1) * u, (z - r.z) / (d || 1) * u, d > .55 ? clamp(wrap(h0 - r.h) * 6, -1, 1) : clamp(e * 6, -1.6, 1.6)); yield }
   }
   *autoRun(r) {
     const P = r.prog = this.program(r), run = SPEED.run * (r.fast ? 1 : .96) * r.k, G = () => (Math.random() + Math.random() + Math.random()) / 1.5 - 1; r.intake = false;
     // หุ่นจริงไม่เคยวิ่งเหมือนเดิมทุกรอบ: ออกตัวช้าเร็วต่างกัน ล้อลื่นสะสมทีละท่า และบางรอบลื่นแรงจนเพี้ยน e = [x, z, มุม] ที่คลาดจากโปรแกรม
     const e = [0, 0, 0], slip = a => { const k = Math.random() < .07 ? 3 : 1; e[0] += G() * .010 * a * k; e[1] += G() * .014 * a * k; e[2] += G() * .012 * a * k }; yield* this.wait(Math.random() * .35);
     for (r.pc = 0; r.pc < P.length; r.pc++) {
-      const Q = P[r.pc].q, op = Q[0], a = Q[4]; let x = Q[1], z, h, b = Q[5]; r.quick = r.fast; if (op !== 'lift') { slip(op === 'dash' ? 1.4 : op === 'move' ? .4 + hyp(Q[1] - r.x, Q[2] - r.z) : op === 'turn' ? 1 : .3); x += e[0]; z = Q[2] + e[1]; h = Q[3] + e[2]; if (b != null) b += e[0] }
+      const Q = P[r.pc].q, op = Q[0], a = Q[4]; let x = Q[1], z, h, b = Q[5]; r.quick = r.fast; if (op !== 'lift') { slip(op === 'dash' ? .5 : op === 'move' ? .4 + hyp(Q[1] - r.x, Q[2] - r.z) : op === 'turn' ? 1 : .3); x += e[0]; z = Q[2] + e[1]; h = Q[3] + e[2]; if (b != null) b += e[0] }
       if (op === 'dash') yield* this.dash(r, x, z, h, run);
       if (op === 'move') yield* this.move(r, x, z, h, a || (r.drag ? .75 : run));
       if (op === 'turn') yield* this.spinTo(r, x, z, h);
