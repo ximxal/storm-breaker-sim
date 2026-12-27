@@ -83,11 +83,12 @@ const sideBelt = ([ax, ay], [bx, by], z, R, w, n) => timingBelt(R, w, 0, Math.hy
 const LANE = { '-1': [-.1120, -.1184], '1': [.1140, .1212] };
 export const LINK = [[.125, .085], [.125, .150], [.125, .215], ...[0, 1, 2, 3, 4].map(i => [-.0785, .289 + i * .0795])];
 const LINKS = [[0, 1, -1, 0], [1, 2, -1, 1], [2, 3, -1, 0], [3, 4, 1, 0], [4, 5, 1, 1], [5, 6, 1, 0], [6, 7, 1, 1]];
-export function linkPulley(M, i) {
-  const g = new T.Group(); for (const [a, b, s, k] of LINKS) if (a === i || b === i) { const o = new T.Group(); zPulley(o, .0100, .0046, 14, M); o.position.z = LANE[s][k]; g.add(o) }
-  for (const s of [-1, 1]) if (LINKS.some(q => (q[0] === i || q[1] === i) && q[2] === s)) g.add(mesh(s < 0 ? rodZ(.0032, -.1220, -.100, 0, 0, 6) : rodZ(.0032, .100, .1255, 0, 0, 6), M.silver)); return g;
+export const LINK2 = [0, 1, 2, 3, 4, 5].map(i => [-.0785, .0785 + i * .0795]), LINKS2 = [0, 1, 2, 3, 4].map(i => [i, i + 1, -1, i % 2]);   // หอลำเลียงของหุ่นแบบ 2: หกลูก ต่อรอกข้างซ้าย
+export function linkPulley(M, i, K = LINKS) {
+  const g = new T.Group(); for (const [a, b, s, k] of K) if (a === i || b === i) { const o = new T.Group(); zPulley(o, .0100, .0046, 14, M); o.position.z = LANE[s][k]; g.add(o) }
+  for (const s of [-1, 1]) if (K.some(q => (q[0] === i || q[1] === i) && q[2] === s)) g.add(mesh(s < 0 ? rodZ(.0032, -.1220, -.100, 0, 0, 6) : rodZ(.0032, .100, .1255, 0, 0, 6), M.silver)); return g;
 }
-export const sideBelts = M => { const g = new T.Group(), a = (...q) => g.add(mesh(sideBelt(...q), M.belt)); a(PAIR.down, PAIR.up, PAIR.z, .0150, .0070, 20); for (const [i, j, s, k] of LINKS) a(LINK[i], LINK[j], LANE[s][k], .0100, .0040, 14); return g };
+export const sideBelts = (M, tw) => { const g = new T.Group(), a = (...q) => g.add(mesh(sideBelt(...q), M.belt)), P = tw ? LINK2 : LINK; if (!tw) a(PAIR.down, PAIR.up, PAIR.z, .0150, .0070, 20); for (const [i, j, s, k] of tw ? LINKS2 : LINKS) a(P[i], P[j], LANE[s][k], .0100, .0040, 14); return g };
 // ชุดหนีบ: มอเตอร์ → สายพานไทม์มิ่ง → สกรูเกลียวซ้าย-ขวา (พิกัดหัวเลื่อน) หมุนแล้วขาหนีบสองข้างวิ่งเข้าหากัน LEAD = ระยะเดินต่อรอบ
 // low = มอเตอร์เลื่อนลงจากตำแหน่งในไฟล์ Onshape เพื่อให้สายพานสั้นลง
 export const LEAD = .012, NUT = { f: .0335, R: .0100, low: .030, up: [.09265, -.2227], down: [.0401, -.2200], mid: .152 };
@@ -166,26 +167,37 @@ export function shooter(M, [wy, wz], tw) {
 export const gunPulley = (M, R, n, tw) => { const g = new T.Group(); for (const e of [-1, 1]) for (const q of timingPulley(R, .0076, n)) g.add(mesh(q.translate(tw ? tw.gun + e * (tw.half + .0507) : e * .0507, 0, 0), M.pulley)); return g };
 /* ---------- หุ่นแบบ 2: ก้ามใบพัด ลิฟต์สองท่อน และตะกร้าสายพานคู่ ---------- */
 const boxes = (g, L) => { for (const [x0, x1, y0, y1, z0, z1, m] of L) g.add(mesh(new T.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), m)); return g };
-// เพลาใบพัดตั้ง (จุดกำเนิดอยู่ที่แกนเพลา): ใบพัดแดงสามชั้นเหลื่อมกัน
-export function twinSpin(M) { const g = new T.Group(); for (const [i, y] of [-.031, 0, .031].entries()) g.add(mesh(paddle(.0200, .014).rotateZ(i * PI / 9).rotateX(PI / 2).translate(0, y, 0), M.red)); g.add(mesh(rodY(.0036, -.052, .096, 0, 0, 6), M.silver)); return g }
-export const twinIdle = M => { const g = new T.Group(); g.add(mesh(rodY(.0094, -.044, .046, 0, 0, 18), M.white), mesh(rodY(.0030, -.052, .086, 0, 0, 8), M.silver)); for (const y of [-.030, 0, .030]) g.add(mesh(rodY(.0097, y - .0012, y + .0012, 0, 0, 18), M.pulley)); return g };
-// แขนจับเพลา ยื่นจากแผ่นก้ามไปที่แกน (kind 0 = มีมอเตอร์ขับ, 1 = ลูกกลิ้งประคองคู่กลาง)
-export function twinArm(M, kind) {
-  const g = new T.Group(), w = kind ? .0195 : .0120; boxes(g, [[-w, w, .0830, .0900, -.0135, .0405, M.print], [-w, w, -.0560, -.0510, -.0120, .0405, M.print], [-.0110, .0110, -.0560, -.0300, .0365, .0405, M.print], [-w, w, .0900, .0980, .0330, .0405, M.print]]);
-  if (kind) { for (const e of [-1, 1]) for (const y of [.0900, -.0575]) g.add(mesh(rodY(.0042, y, y + .0016, e * .0100, 0, 6), M.silver)) }
-  else { g.add(mesh(rodY(.0125, .0900, .1010, 0, 0, 22), M.steel), mesh(rodY(.0118, .1010, .1235, 0, 0, 22), M.thread), mesh(rodY(.0098, .1235, .1290, 0, 0, 18), M.cap)); for (let i = 0; i < 3; i++) g.add(mesh(rodY(.0014, .1005, .1018, .0092 * Math.cos(i * 2.1), .0092 * Math.sin(i * 2.1), 6), M.silver)) } return g;
-}
-// หัวเลื่อนสองท่อนบนรางตั้ง กับเพลานำที่ลูกกลิ้งกลางและใบพัดหน้าเลื่อนหนีบกรวย
-export function twinCar(M, x0, x1) {
-  const g = boxes(new T.Group(), [[.0500, .1080, -.0300, -.0080, -.2186, -.2096, M.steel], [.0500, .1080, .0380, .0600, -.2186, -.2096, M.steel]]); g.add(mesh(rodX(.0030, x0, x1, .0945, -.2262, 8), M.thread)); for (const x of [x0, x1]) g.add(mesh(new T.BoxGeometry(.0060, .0120, .0100).translate(x, .0925, -.2245), M.print)); for (const x of [.0560, .1020]) for (const y of [-.0190, .0490]) g.add(mesh(rodZ(.0030, -.2238, -.2212, x, y, 6), M.silver)); return g;
-}
 // ท่อนที่สองของลิฟต์ (y = 0 คือยอดท่อนนอก) และฉากประกับบนเสาท่อนนอก
 export function twinStage(M) { const g = boxes(new T.Group(), [[.0820, .1010, -.4900, 0, -.2105, -.2025, M.steel], [.0800, .1030, -.0030, .0030, -.2115, -.2015, M.print]]); for (let y = -.474; y < -.01; y += .032) g.add(mesh(rodZ(.0026, -.2112, -.2100, .0915, y, 10), M.dark)); return g }
-export function twinGuide(M) { const g = boxes(new T.Group(), [[.0500, .1060, .5130, .5210, -.2150, -.2110, M.print], [.0500, .1060, .5130, .5210, -.2010, -.1985, M.print], [.0780, .0815, .5130, .5210, -.2150, -.1985, M.print], [.1015, .1060, .5130, .5210, -.2150, -.1985, M.print], [.0500, .0538, .5130, .5210, -.2150, -.1985, M.print], [.0780, .1060, .0600, .0680, -.2110, -.2015, M.print]]); g.add(mesh(rodZ(.0095, -.2045, -.1975, .0660, .5600, 18), M.pulley), mesh(rodZ(.0025, -.2090, -.1960, .0660, .5600, 6), M.silver)); return g }
-// ตะกร้าสายพานคู่: สันกลางระหว่างสายพานสองเส้น ผนังหน้าร่อง พื้นลาดที่ถอยไปข้างหน้า และกล่องควบคุมในท้องที่ว่างอยู่
-export function twinBin(M, dx) {
-  const g = boxes(new T.Group(), [[.0120, .0620, .3795, .3828, -.1770, .1050, M.print], [.0915, .0945, .3420, .3905, -.1880, .1050, M.print], [.0140, .0170, .3420, .3795, -.1770, .1050, M.print], [.0570, .0600, .3420, .3795, -.1770, .1050, M.print]]); const a = Math.atan(.312), L = .0655 / Math.cos(a); g.add(mesh(new T.BoxGeometry(L, .003, .282).rotateZ(a).translate(.0955 + .0655 / 2, .3895 + .0655 / 2 * .312, -.036), M.print));
-  boxes(g, [[-.128, -.022, .0800, .1220, -.070, .078, M.cap], [-.124, -.026, .1220, .1236, -.066, .074, M.steel], [-.112, -.060, .1236, .1290, -.050, .010, M.print], [-.128, -.022, .0800, .0840, -.0725, .0805, M.print]]); for (let i = 0; i < 6; i++) boxes(g, [[-.116 + i * .0155, -.106 + i * .0155, .0930, .1010, .0775, .0800, i % 2 ? M.white : M.xt], [-.116 + i * .0155, -.106 + i * .0155, .0930, .1010, -.0720, -.0695, i % 3 ? M.white : M.red]]); return g;
+// ฉากประกบเสาท่อนนอกกับท่อนใน และรอกสลิงที่ยอดเสา
+export function twinGuide(M) { const g = boxes(new T.Group(), [[.0520, .0540, .5130, .5270, -.2115, -.1865, M.print], [.0780, .0800, .5130, .5270, -.2115, -.1865, M.print], [.0520, .0800, .5130, .5270, -.2125, -.2105, M.print], [.0520, .0800, .5130, .5270, -.1885, -.1865, M.print], [.0560, .0760, .0600, .0680, -.2010, -.1865, M.print]]); g.add(mesh(rodZ(.0095, -.2075, -.2005, .0660, .5640, 18), M.pulley), mesh(rodZ(.0025, -.2110, -.1985, .0660, .5640, 6), M.silver)); return g }
+// ตะกร้าใหญ่ของหุ่นแบบ 2: สันกลางระหว่างสายพานสองเส้น พื้นลาด และผนังลูกกรงที่ต่อขอบให้สูงขึ้น (ช่องไฟแคบกว่าลูกบอล)
+export function twinBin(M, { k, rim }) {
+  const y1 = rim + .018, z0 = -.180, z1 = .108, g = boxes(new T.Group(), [[.0120, .0620, .3795, .3828, -.1770, .1050, M.print], [.0915, .0945, .3420, .3905, -.1880, .1050, M.print], [.0140, .0170, .3420, .3795, -.1770, .1050, M.print], [.0570, .0600, .3420, .3795, -.1770, .1050, M.print]]), a = Math.atan(k), L = .0655 / Math.cos(a);
+  g.add(mesh(new T.BoxGeometry(L, .003, .282).rotateZ(a).translate(.0955 + .0655 / 2, .3895 + .0655 / 2 * k, -.036), M.print));
+  for (const y of [.4450, .4950, .5950]) boxes(g, [[.1580, .1610, y, y + .006, z0, z1, M.print]]); for (const z of [z0, -.0855, .0105, z1 - .006]) boxes(g, [[.1580, .1610, .3900, y1, z, z + .006, M.print]]);
+  for (const [z, w] of [[z0, .003], [z1 - .003, .003]]) { boxes(g, [[-.0400, .1610, .5950, .6010, z, z + w, M.print]]); for (const x of [-.0400, .0270, .0920, .1550]) boxes(g, [[x, x + .006, .5300, y1, z, z + w, M.print]]) }
+  boxes(g, [[.1575, .1625, y1 - .012, y1, z0 - .001, z1 + .001, M.steel], [-.0410, .1625, y1 - .012, y1, z0 - .001, z0 + .004, M.steel], [-.0410, .1625, y1 - .012, y1, z1 - .004, z1 + .001, M.steel], [-.0410, -.0360, y1 - .012, y1, z0 - .001, z1 + .001, M.steel]]); return g;
+}
+// ช่องดูดบล็อกคู่หน้าหุ่น: พื้นสายพานเขียวช่องละสองเส้น สันกลาง แผ่นเอียงพาบล็อกเข้ากลางช่อง แผ่นข้างเจาะช่อง และจมูกสองข้างที่ยันหน้าโต๊ะ
+export function twinBay(M, { lane, wall: [w0, w1], back, lip, nose }, truss) {
+  const g = boxes(new T.Group(), [[back, lip, .0770, .0795, -w0, w0, M.print], [back, lip, .0795, .1060, -.0050, .0050, M.print], [back - .003, back, .0795, .3500, -w1, w1, M.print]]), h = .060, t = Math.atan2(h, w1 - w0), S = Math.hypot(h, w1 - w0);
+  for (const c of lane) for (const e of [-1, 1]) { boxes(g, [[back + .010, lip - .008, .0796, .0812, c + e * .030 - .0140, c + e * .030 + .0140, M.green]]); g.add(mesh(rodZ(.0080, c + e * .030 - .0145, c + e * .030 + .0145, back + .010, .0732, 16), M.green)) }
+  for (const e of [-1, 1]) {
+    const a = e * w0, b = e * w1, q = (x0, x1, y0, y1, z0, z1, m) => boxes(g, [[x0, x1, y0, y1, Math.min(z0, z1), Math.max(z0, z1), m]]);
+    q(back, lip, .0795, .1180, a, a + e * .003, M.print); g.add(mesh(new T.BoxGeometry(lip - back, .003, S).rotateX(-e * t).translate((back + lip) / 2, .148, e * (w0 + w1) / 2 + e * .0015), M.print));
+    g.add(mesh(truss([[back, .176], [lip, .176], [lip, .352], [back, .352]], [[back + .006, .188, (back + lip) / 2 - .003, .340], [(back + lip) / 2 + .003, .188, lip - .006, .340]]).translate(0, 0, b + e * .0015), M.print)); q(back, lip, .3440, .3520, b, b + e * .012, M.steel); q(back, lip, .1760, .1840, b + e * .003, b + e * .012, M.steel);
+    q(lip, nose, .1180, .2680, b + e * .004, b + e * .008, M.print); q(lip - .020, nose, .2560, .2680, b + e * .003, b + e * .014, M.steel); q(lip - .020, nose, .1180, .1300, b + e * .003, b + e * .014, M.steel); g.add(mesh(rodY(.0080, .1300, .2560, nose - .0085, e * (w1 + .0125), 16), M.tire));
+    for (const x of [back + .012, (back + lip) / 2, lip - .012]) for (const y of [.1800, .3480]) g.add(mesh(rodZ(.0030, b + e * .012, b + e * .0140, x, y, 6), M.silver));
+  }
+  g.add(mesh(rodX(.0110, back + .004, lip - .022, .1130, 0, 16), M.steel), mesh(rodX(.0085, lip - .022, lip - .006, .1130, 0, 16), M.cap)); return g;
+}
+// เพลาใบแดงปากช่อง ตักขอบล่างของบล็อกขึ้นสายพาน
+export function twinLip(M, lane) { const g = new T.Group(); g.add(mesh(rodZ(.0033, -.1320, .1320, 0, 0, 6), M.silver)); for (const c of lane) for (const d of [-.045, -.015, .015, .045]) g.add(mesh(paddle(.0190, .0120).translate(0, 0, c + d), M.red)); return g }
+// แขนท้ายตัวบน: รางเฉียงยึดตัวถัง ท่อนกลางเลื่อนครึ่งระยะ และท่อนปลายที่ถือลูกกลิ้ง (จุดกำเนิด = แกนลูกกลิ้ง)
+export const twinSlide = (M, L, a, z, w, m) => { const g = new T.Group(); for (const e of [-1, 1]) g.add(mesh(new T.BoxGeometry(L, .0140, w).translate(L / 2, 0, 0).rotateZ(-a).translate(0, 0, e * z), M[m])); return g };
+export function twinRail(M, [f, y], a) {
+  const g = twinSlide(M, .100, a, .1650, .0040, 'steel'); g.position.set(-f - .032, y + .018 - Math.tan(-a) * .032, 0); const o = new T.Group(); o.add(g); for (const e of [-1, 1]) boxes(o, [[-.0790, -.0690, .4560, .4680, Math.min(e * .108, e * .163), Math.max(e * .108, e * .163), M.print], [-.1620, -.1520, .3660, .4040, Math.min(e * .105, e * .1665), Math.max(e * .105, e * .1665), M.print], [-.1620, -.1520, .4040, .4240, Math.min(e * .1630, e * .1670), Math.max(e * .1630, e * .1670), M.print]]); return o;
 }
 // ที่ปัดล่าง: พูลเลย์ที่จุดหมุนแขน (แกนเดียวกับรอกลูกกลิ้งหน้าตัวกลาง) ต่อสายพานดำไปหมุนเพลาใบปัด วิ่งด้านในแขนซ้าย คร่อมคานขวาง — พิกัดกลุ่มแขน จุดหมุนอยู่ที่ 0
 export const SWEEP = { z: -.1267, R: .0145, n: 20 };

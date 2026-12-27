@@ -35,6 +35,7 @@ export const HOP = { x0: -.037, x1: .158, z0: -.177, z1: .105, belt: .3835 - DRO
 export const DRUM = [.019, .482 - DROP, .020], WHEEL = [.449 - DROP, .131], dn = a => a.map(([x, y, ...z]) => [x, Math.max(.0355, y - DROP), ...z]);   // ลูกกลิ้งแดงในตะกร้า (หน้า, สูง, รัศมี), เพลาล้อเหวี่ยงชุดยิง (สูง, ขวา)
 // ทางลำเลียงลูกบอล (หน้า, สูง): ช่องหน้า → ถาดแดงเหนือช่องบล็อก → ลิฟต์หลังหุ่น → ข้ามผนังลิฟต์ → หล่นลงตะกร้า
 const LIFT = dn([[.045, .2475], [-.092, .2475], [-.108, .252], [-.118, .264], [-.1235, .283], [-.1235, .607], ...[160, 135, 110, 90].map(a => [-.0785 + .047 * Math.cos(a * Math.PI / 180), .607 + .047 * Math.sin(a * Math.PI / 180)]), [-.030, .656], [0, .650]]);
+const LIFT2 = [[-.1235, .458], ...[150, 120, 90].map(a => [-.0785 + .045 * Math.cos(a * Math.PI / 180), .458 + .045 * Math.sin(a * Math.PI / 180)]), [-.030, .503], [.002, .498]];   // หุ่นแบบ 2: หอลำเลียงเตี้ยพอลอดคานบนของหอกลาง ส่งลูกเข้าตะกร้าทางช่องที่ผนังหลัง
 const RAMP = dn([[.122, .036], [.103, .041], [.091, .049], [.0845, .064], [.083, .090]]), LOWER = [...dn([[.083, .150], [.083, .212], [.072, .234]]), ...LIFT], UPPER = [...dn([[.120, .277], [.083, .262]]), ...LIFT];
 const FEED = dn([[-.002, .4180, .070], [0, .4155, .086]]), FIRE = dn([[.112, .404], [.131, .398], [.149, .400], [.1620, .4075], [.1705, .4159], [.2005, .4517]]);
 export const CAP = 10, CONES = 2, HALF = { letter: .06, bonus: .06, pin: .038, cone: .049 };   // กรวยต่อเสา, ครึ่งความกว้างตรงที่ก้ามหนีบ
@@ -44,9 +45,10 @@ const CLAW = [[-.111, -.045, -.051, .076, -.283, -.209], [.045, .061, -.051, .05
 export const LOW = .055;   // ก้ามเปล่าลดต่ำสุด: ปลายนิ้วเกือบถึงพื้น ยอดนิ้วต่ำกว่าชั้นล่างของตะกร้า (131 มม.) จึงสอดเข้าใต้ตะกร้าได้
 export const LIFT_V = .40, LIFT_MAX = .522 - DROP, GRIP = { pin: .032, cone: .022 };   // ลิฟต์ก้ามท่อนเดียว: หัวเลื่อนขึ้นได้สุดปลายราง 533 มม. (ยืดท่อนสองไม่ได้), GRIP = หนีบใต้กึ่งกลางของเท่าไร
 export const GATE = { t: .5, travel: .196, edge: .137, wall: .1705 };   // แผ่นเลื่อน: เวลาดึงสุด (วิ) ระยะเลื่อน ขอบในกับแผ่นตั้งตอนปิดวัดจากกึ่งกลางช่อง (ม.) ปิด = ปีกชนหลังเสาด้านนอก เปิด = ปีกชนฝาปลายราง
-// หุ่นแบบที่สอง (r.twin): ยิงทีละสองลูก ลิฟต์สองท่อน ก้ามใบพัดสามเพลาคีบบล็อกได้สองก้อนเรียงหน้าหลัง ไม่มีช่องดูดใต้ท้อง — gun/half = กึ่งกลางชุดยิงกับระยะรางสองข้าง, lane = แนวกลางบล็อกสองช่อง, col = เพลาใบพัด
-// seat/out/reach = ระยะข้างของกลางบล็อกตอนคีบสุด หลุดจากใบพัด และเริ่มถูกใบพัดเกี่ยว, carry = ความสูงถือเดิน (พอดีช่อง MAKE), s0 = ความสูงที่ท่อนสองเริ่มยืด
-export const TWIN = { gun: .037, half: .039, lane: [GF - .16, GF], col: [GF - .24, GF - .08, GF + .08], axis: -.262, R: .0225, seat: -.282, out: -.346, reach: -.348, U: .55, max: .92, carry: .119, low: .062, s0: .455, box: [-.106, .250, -.056, .130, -.284, -.209] };
+// หุ่นแบบที่สอง (r.twin): ยิงทีละสองลูก ลิฟต์สองท่อน ที่ปัดบนกวาดบล็อกตกลงช่องดูดหน้าหุ่นสองช่องแล้วเข้าท้องทันที ลูกบอลดูดเข้าทางท้ายหุ่น ตะกร้าสูงกว่าแบบแรก
+// gun/half = กึ่งกลางชุดยิงกับระยะรางสองข้าง, lane = แนวกลางช่องบล็อก (ซ้าย, ขวา), seat/out = แนวหน้าของบล็อกตอนเข้าสุดและตอนหลุดจากสายพาน, lip = ขอบหน้าแผ่นพื้นช่อง, nose = ปลายแผ่นประคองสองข้างที่ยันหน้าโต๊ะไว้ให้มีที่ว่างพอบล็อกตกลงมา, k = ความชันพื้นตะกร้า, wall = ครึ่งความกว้างช่อง [ล่าง, บน], back = ผนังหลังช่อง, U = ความเร็วสายพาน
+// rim = ขอบตะกร้า, s0 = ความสูงก้ามที่ท่อนสองเริ่มยืด, arm = แขนดูดลูกชั้นบนของหอกลางที่ท้ายหุ่น (จุดหมุน ความยาว รัศมีใบ มุมกาง มุมพับ) วัดในกรอบที่หันไปทางท้าย
+export const TWIN = { gun: .037, half: .039, lane: [-.072, .072], seat: .022, out: .215, lip: .158, nose: .190, k: .62, wall: [.135, .162], back: -.042, U: .8, max: .92, s0: .488, rim: .640, cap: 18, top: .543, arm: { in: [.127, .425], out: [.303, .349], a: -.4076, L: .09, R: .036, mid: .41, up: 1.13 } };
 const laneF = (r, o) => r.twin ? TWIN.gun + (o && o.ln != null ? o.ln ? TWIN.half : -TWIN.half : 0) : 0;   // แนวตามยาวของลูกบอลในชุดยิง
 const TURRET_Y = .4517 - DROP, GUN = { f: 0, l: .2005 };   // หัวยิงยึดตายข้างขวาของหุ่น ยิงออกทางขวา: ตำแหน่งปากลำเทียบกลางหุ่น
 // ชุดยิงมุมตายตัว 50° รอบล้อเหวี่ยงคงที่ ปรับระยะไม่ได้ ต้องขับไปยืนให้ได้ระยะ: p = มุม, v = ความเร็วออกปากลำ (ม./วิ)
@@ -286,22 +288,24 @@ export class Sim {
     const tw = s === this.cfg.side && n === 0 && !!this.cfg.bot, b = new C.Body({ mass: 10, material: this.mR, allowSleep: false, linearFactor: V(1, 0, 1), angularFactor: V(0, 1, 0) });
     const m = G.WALL | G.STR | G.PROP | G.BALL | G.ROB | G.FORT;
     const hard = G.WALL | G.STR | G.FORT | G.ROB, box = (hx, hy, hz, x, y, z, k) => b.addShape(this.shape(new C.Box(V(hx, hy, hz)), G.ROB, k), V(x, y, z));
-    box(.1615, .164, .212, -.0015, .168, 0, m & ~G.BALL); box(.063, .168, .123, -.100, .500, -.015, m);   // ตัวหุ่น, หอลิฟต์หลัง
-    if (tw) box(.178, .093, .0375, .072, .12, -.2465, hard); else box(.1215, .063, .037, GF - .0205, .12, -.246, hard); box(.012, .25, .005, .066, .282, -.204, m);   // หัวก้ามและเสายกข้างซ้าย
+    box(.1615, .164, .212, -.0015, .168, 0, tw ? hard : m & ~G.BALL); if (tw) box(.063, .1055, .123, -.100, .4375, -.015, m); else box(.063, .168, .123, -.100, .500, -.015, m);   // ตัวหุ่น, หอลิฟต์หลัง
+    box(.1215, .063, .037, GF - .0205, .12, -.246, hard); box(.012, .25, .005, .066, .282, -.204, m);   // หัวก้ามและเสายกข้างซ้าย
     box(.05, .05, .20, .2830, .182, -.02, G.WALL); box(.058, .058, .058, GF, .2, -REACH, 0);   // กันชนหน้า (ใบพัดแข็ง: ปลายใบแตะกำแพงแล้วหุ่นหยุด), ของที่ก้ามถืออยู่ เปิดใช้ตอนถือ
-    box(.0985, .10, .145, .0615, .432, -.035, m); if (tw) box(.058, .058, .058, TWIN.lane[0], .2, TWIN.seat, 0); else box(.021, .0225, .037, -.142, .1075, -.241, hard);   // ท่อนตะกร้า, แผ่นประคองปากดูดบล็อกที่ยื่นข้างซ้าย
+    if (tw) box(.0985, .154, .145, .0615, .486, -.035, m & ~G.PROP); else box(.0985, .10, .145, .0615, .432, -.035, m); if (tw) box(TWIN.arm.R, TWIN.arm.R, .150, -TWIN.arm.in[0], TWIN.arm.in[1], 0, hard); else box(.021, .0225, .037, -.142, .1075, -.241, hard);   // ท่อนตะกร้า, แผ่นประคองปากดูดบล็อกที่ยื่นข้างซ้าย
     box(.0950, .030, .205, ARM.up.f - .0400, ARM.up.tower, -.022, G.STR | G.FORT | G.ROB); box(tw ? .0965 : .060, .070, .042, tw ? TWIN.gun : 0, .422, .149, m);
-    box(.1365, .164, .212, -.0265, .168, 0, G.BALL); for (const e of [-1, 1]) box(.025, .164, .0535, .135, .168, e * .1585, G.BALL);   // ลูกบอลเข้าปากช่องหน้ากลางหุ่นได้ กว้าง 21 ซม.
+    { const q = tw ? -1 : 1; box(.1365, .164, .212, -.0265 * q, .168, 0, G.BALL); for (const e of [-1, 1]) box(.025, .164, .0535, .135 * q, .168, e * .1585, G.BALL) }   // ลูกบอลเข้าปากช่องหน้ากลางหุ่นได้ กว้าง 21 ซม.
     box(.036, .030, .150, ARM.low[0], ARM.low[1] + ARM.low[2], -.012, G.STR | G.FORT | G.ROB); box(.075, .014, .1335, .23, .129, -.0145, G.STR | G.FORT | G.ROB);   // ที่ปัดล่างและก้านแขน ขยับตามแขน (ที่ปัดบนและชุดยิงข้างขวาอยู่ด้านบน)
-    if (tw) { box(.135, .060, .003, .071, .32, -.2175, hard); box(.012, .245, .005, .092, .282, -.206, hard) } else { box(.124, .032, .010, GF - .009, .32, -.222, hard); box(.028, .068, .012, .065, .36, -.223, hard) } box(.0180, .067, .144, -.0220, .602, -.036, hard); for (const e of [-1, 1]) box(tw ? .009 : .004, .050, tw ? .009 : .036, GF + e * .081, .12, tw ? TWIN.axis : -.246, G.PROP); box(.0245, .018, .028, .1505, .507, .1335, hard); box(.0150, .029, .144, .012, .640, -.036, hard);   // 20 = มุมขวาหน้าของตะกร้า, 18, 19 = ขาหนีบสองข้าง ชนและดันของได้จริง
+    box(.124, .032, .016, GF - .009, .32, -.216, hard); box(.028, .068, .012, .065, .36, -.223, hard); box(.0180, .067, .144, -.0220, .602, -.036, hard); for (const e of [-1, 1]) box(.004, .050, .036, GF + e * .081, .12, -.246, G.PROP); box(.0245, .018, .028, .1505, .507, .1335, hard); box(.0150, .029, .144, .012, .640, -.036, hard);   // 20 = มุมขวาหน้าของตะกร้า, 18, 19 = ขาหนีบสองข้าง ชนและดันของได้จริง
       // รางเลื่อนก้าม หัวเลื่อน และแผ่นข้างส่วนบนที่อยู่หน้าหอลิฟต์
     const h = s < 0 ? 0 : PI, t = s === this.cfg.side ? (n ? 1 : -1) * (this.cfg.auto.half > 0 ? -1 : 1) * -s : n ? 1 : -1, hx = s * (D.startX + .0835), hz = t * D.startZ - s * .035; b.position.set(hx, 0, hz);   // วางให้ทั้งคันรวมที่ปัดหน้าอยู่กลางกรอบเริ่มต้น
     b.quaternion.setFromEuler(0, h, 0); this.w.addBody(b);
     b.invInertia.set(0, b.invInertia.y * .08, 0); b.updateInertiaWorld(true);   // ล้อเกาะพื้น: แรงชนบิดตัวหุ่นได้ยาก
     const lvl = s === this.cfg.side ? 'hard' : this.cfg.opp, k = { easy: [.4, .06], normal: [.65, .035], hard: [1, .012], max: [1, .002] }[lvl] || [1, .012];
-    const r = { s, n, t, b, h, twin: tw, solo: 0, x: b.position.x, z: b.position.z, lift: PARK, want: this.cfg.mode === 'practice' ? UP : PARK, park: PARK, gate: 0, conv: 0, gw0: 0, ej: 0, max: tw ? TWIN.max : LIFT_MAX, mod: this.cfg.mode === 'practice', ammo: 0, held: null, bay: [], push: 0, out: null, snap: 0, trig: 0, spin: 0, sweep: 0, aiming: 0, aim: 'fort', cool: 0, load: [], ready: null, la: ARM.fold, ua: ARM.up.tower, lowTo: ARM.fold, upTo: ARM.up.tower, upR: 1, tw: [1, 1], jm: [0, 0], al: 0, aw: 0, at: 0, tv: [0, 0], tb: BLADE.map((z, k) => Float32Array.from({ length: z.length * 4 }, (_, i) => i % 2 ? ARM.R[k] : 0)), scan: 0, pv: [0, 0], intake: true, cmd: { vx: 0, vz: 0, w: 0 }, human: false, tow: null, close: 0, rel: null, flag: true, k: k[0], err: k[1], manualLift: 0, let: 0, home: { x: hx, z: hz, h } };
+    const r = { s, n, t, b, h, twin: tw, solo: 0, x: b.position.x, z: b.position.z, lift: PARK, want: this.cfg.mode === 'practice' ? UP : PARK, park: PARK, gate: 0, conv: 0, gw0: 0, ej: 0, max: tw ? TWIN.max : LIFT_MAX, rim: tw ? TWIN.rim : HOP.rim, ba: 0, baTo: 0, gt: 0, mod: this.cfg.mode === 'practice', ammo: 0, held: null, bay: [], push: 0, out: null, snap: 0, trig: 0, spin: 0, sweep: 0, aiming: 0, aim: 'fort', cool: 0, load: [], ready: null, la: ARM.fold, ua: ARM.up.tower, lowTo: ARM.fold, upTo: ARM.up.tower, upR: 1, tw: [1, 1], jm: [0, 0], al: 0, aw: 0, at: 0, tv: [0, 0], tb: BLADE.map((z, k) => Float32Array.from({ length: z.length * 4 }, (_, i) => i % 2 ? ARM.R[k] : 0)), scan: 0, pv: [0, 0], intake: true, cmd: { vx: 0, vz: 0, w: 0 }, human: false, tow: null, close: 0, rel: null, flag: true, k: k[0], err: k[1], manualLift: 0, let: 0, home: { x: hx, z: hz, h } };
     // เปลือกสำหรับกรวยโดยเฉพาะ: ชิ้นที่กล่องชนหลักไม่มี (ลำดับตรงกับ shell) ปิดไว้จนกว่ามีกรวยเข้าใกล้
-    const iy = b.invInertia.y; r.cs = this.shell({ ...r, la: 0 }).map((q, i) => { if (i < 5) return 0; const e = q.bl ? .014 : 9; b.addShape(this.shape(new C.Box(V(Math.min(e, q.h[0]), Math.min(e, q.h[1]), q.h[2])), G.ROB, 0), V(...q.c)); return b.shapes.length - 1 }); b.invInertia.set(0, iy, 0); b.updateInertiaWorld(true);
+    const iy = b.invInertia.y; if (tw) { r.bk = Object.create(r); r.bk.me = r; r.bk.h = h + PI; r.sg = b.shapes.length; box(.012, .245, .005, .066, .288, -.194, 0); for (const e of [-1, 1]) box(.018, .075, .017, TWIN.nose - .018, .175, e * .183, hard);
+      for (const [i, q] of this.shell({ ...r, la: 0 }).entries()) if (q.x || i < 5) { const o = new C.Quaternion(); if (q.rx) o.setFromAxisAngle(XAX, q.rx); b.addShape(this.shape(new C.Box(V(...q.h)), G.ROB, G.PROP), V(...q.c), o) } }   // ท้องหุ่นแบบ 2 กลวงด้านหน้า: ผนัง พื้น และแผ่นเอียงสองข้างเป็นชิ้นแยกให้บล็อกตกลงไปได้จริง
+    r.cs = this.shell({ ...r, la: 0 }).map((q, i) => { if (i < 5 || q.x) return 0; const e = q.bl ? .014 : 9; b.addShape(this.shape(new C.Box(V(Math.min(e, q.h[0]), Math.min(e, q.h[1]), q.h[2])), G.ROB, 0), V(...q.c)); return b.shapes.length - 1 }); b.invInertia.set(0, iy, 0); b.updateInertiaWorld(true);
     this.robots.push(r); return r;
   }
   loc(r, x, z) { const dx = x - r.x, dz = z - r.z, c = Math.cos(r.h), n = Math.sin(r.h); return [dx * c - dz * n, dx * n + dz * c] }
@@ -343,6 +347,8 @@ export class Sim {
     r.ej = side; r.gw0 = side > 0 ? .16 : 0; r.push = 1.1; r.out = side > 0 ? r.bay[0] : r.bay[r.bay.length - 1]; r.vb = 0; this.say('eject', { r }); return true;
   }
   // บล็อกที่ยื่นพ้นตัวหุ่นไปถึง l จะชนโครงสนาม ป้อม กำแพง หรือหุ่นคันอื่นไหม
+  // บล็อกของหุ่นแบบ 2 ที่ยื่นพ้นหน้าหุ่นไปถึงแนว f จะชนอะไรลึกเท่าไร
+  jamF(r, f, l, w) { const e = f + w; if (e < .166) return 0; let n = this.solid(r, [.162, e, BY - .055, BY + .055, l - w, l + w]); const [x, z] = this.pt(r, e, l); for (const o of this.robots) if (o !== r) { const [u, q] = this.loc(o, x, z), d = Math.min(.17 - Math.abs(u), .225 - Math.abs(q)); if (d > 0) n += d } return n }
   jam(r, side, l, w, f0 = BF, y0 = BY) { const e = l + side * w, a = side * .213; if ((e - a) * side <= .004) return 0; let n = this.solid(r, [f0 - w, f0 + w, y0 - .055, y0 + .055, Math.min(a, e), Math.max(a, e)]); const [x, z] = this.pt(r, f0, e); for (const o of this.robots) if (o !== r) { const [f, q] = this.loc(o, x, z), d = Math.min(.17 - Math.abs(f), .225 - Math.abs(q)); if (d > 0) n += d } return n }
   // ก้อนที่กำลังพ่น: วิ่งตามผิวสายพาน ดันก้อนที่ขวางหน้าไปด้วย พอพ้นสายพานก็หลุดเป็นอิสระพร้อมความเร็ว
   spit(r) {
@@ -434,45 +440,77 @@ export class Sim {
       it.b.quaternion.copy(q); it.b.velocity.set(u.x + vf * c + vl * n, it.V[1], u.z - vf * n + vl * c); it.b.angularVelocity.set(it.W[0] * c + it.W[2] * n, it.W[1] + rw, -it.W[0] * n + it.W[2] * c); it.cd = this.t + .12;
     }
   }
-  // ก้ามใบพัดของหุ่นแบบที่สอง: ใบพัดสามเพลาหมุนดึงบล็อกเข้าร่องของตัวเอง (หน้า/หลัง) หยุดหมุนแล้วบล็อกถูกหนีบค้าง หมุนกลับ = พ่นออกข้างซ้าย
-  // บล็อกต้องมาแตะใบพัดเองก่อนจึงถูกดึง ทั้งจากพื้นสนาม บนโต๊ะ และจากชั้นล่างของตะกร้าเรา — it.hy = บล็อกอยู่สูงกว่ากลางก้ามเท่าไร
+  // ช่องดูดบล็อกหน้าหุ่นแบบที่สอง: สองช่องเคียงกัน ที่ปัดบนกวาดบล็อกพ้นขอบโต๊ะหรือชั้นป้อมแล้วตกลงปากช่องเอง ล้อกับสายพานดึงเข้าท้องทันที (กดปัดอย่างเดียวก็ดูดให้) บล็อกบนพื้นดูดด้วยปุ่มดูด พ่นออกทางหน้า
+  // it.X = ตำแหน่งในกรอบหุ่น, it.ln = ช่อง 0 ซ้าย 1 ขวา, it.fl = กำลังถูกล้อยกข้ามขอบพื้นช่องขึ้นมาจากพื้นสนาม, it.tl = มุมก้มเงยตอนยก
   twinTick(r, live) {
-    const B = r.bay, W = TWIN, me = r.human && this.phase !== 'auto', out = live && me && !!r.pass && !r.held, on = !out && live && me && !!r.suck && !r.held && !r.rel; r.push = 0; r.out = null; r.stuck = false; r.gate = 0; r.conv = out ? -1 : on ? 1 : 0; r.vb = 0;
-    const u = r.b.velocity, c = Math.cos(r.h), n = Math.sin(r.h);
-    if (on) for (const it of this.items) {
-      if (it.cd > this.t || !(it.kind === 'letter' ? it.own === r.s : it.kind === 'bonus') || !(it.st === 'free' || (it.st === 'fort' && it.own === r.s)) || Math.abs(it.p.y - r.lift) > .02 || this.inSlot(it) >= 0) continue;
-      const [f, l] = this.loc(r, it.p.x, it.p.z), k = Math.abs(f - W.lane[0]) < Math.abs(f - W.lane[1]) ? 0 : 1; if (l < W.reach || l > W.seat + .01 || Math.abs(f - W.lane[k]) > .032 || B.some(b => b.ln === k) || (it.kind === 'bonus' && [-1, 1].some(t => this.inEx(it, r.s, t)))) continue;
-      const q = new C.Quaternion(); if (it.st === 'free') q.copy(it.b.quaternion); else q.setFromEuler(0, it.yaw, 0); if ([XAX, YAX, ZAX].filter(a => Math.abs(q.vmult(a).y) < .2).length < 2) continue; const e = Math.abs(wrap((it.yaw - r.h) * 4) / 4); if (e > .30) continue;   // กลิ้งหรือเอียงเกินไป ใบพัดจับไม่ได้
-      const Q = new C.Quaternion(); Q.setFromEuler(0, -r.h, 0); it.R = Q.mult(q); it.X = [f, it.p.y, l]; it.V = [0, 0, 0]; it.W = [0, 0, 0]; it.hy = it.p.y - r.lift; it.ln = k; this.take(it); it.st = 'bay'; it.rob = r; it.fort = null; it.ej = null; it.done = 0; B.push(it); B.sort((a, b) => a.ln - b.ln); this.bayPose(r, it); this.say('grab', { r });
+    const B = r.bay, W = TWIN, me = r.human && this.phase !== 'auto', out = live && B.length > 0 && (me ? !!r.pass : !!r.spew); if (r.sweep > 0) r.gt = this.t + .9; const on = live && !out && (r.gt > this.t || (me ? !!r.suck : !!r.gulp));
+    const u = r.b.velocity, c = Math.cos(r.h), n = Math.sin(r.h), Q = 1 - Math.exp(-DT * 18), C2 = []; r.push = 0; r.out = null; r.stuck = false; r.gate = 0; r.vb = 0;
+    if (live) for (const it of this.items) {
+      if (it.st !== 'free' || it.kind === 'flag' || Math.abs(it.p.x - r.x) > .34 || Math.abs(it.p.z - r.z) > .34 || it.p.y > .37) continue; const [f, l] = this.loc(r, it.p.x, it.p.z); if (f < -.06 || f > .262 || Math.abs(l) > .18) continue;
+      const cube = it.kind === 'letter' || it.kind === 'bonus', ok = cube && !(it.cd > this.t) && (it.kind === 'bonus' || it.own === r.s), v = it.b.velocity;
+      if (!ok) { if (f < .20 && !(it.cd > this.t) && (on || out || f < .12)) { it.b.wakeUp(); v.x += (u.x + .4 * c - v.x) * Q; v.z += (u.z - .4 * n - v.z) * Q } continue }   // กรวย หมุด หรือบล็อกของอีกฝั่งที่ตกเข้าปากช่อง: ล้อดันกลับออกหน้าหุ่น
+      if (on && this.inSlot(it) < 0 && !(it.kind === 'bonus' && [-1, 1].some(t => this.inEx(it, r.s, t)))) C2.push([it, f, l]);
     }
-    // ช่อง MAKE ตรงกับร่องไหน พ่นเฉพาะร่องนั้น (สองช่องห่างกัน 22 ซม. แต่สองร่องห่างกัน 16 ซม. จึงลงได้ทีละก้อน)
-    const aim = out ? B.filter(i => i.kind === 'letter' && this.slotAt(r, W.lane[i.ln]) < .03) : [];
+    const open = [0, 1].filter(k => !B.some(b => b.ln === k)), P = []; for (const q of C2) for (const k of open) P.push([Math.abs(q[2] - W.lane[k]) + Math.max(0, q[1]) * .4, q, k]); P.sort((a, b) => a[0] - b[0]);
+    for (const done = new Set(); P.length;) {
+      const [, q, k] = P.shift(); if (done.has(q) || done.has(k)) continue; done.add(q); done.add(k); const [it, f, l] = q, v = it.b.velocity, d = W.lane[k] - l, low = it.p.y < (it.kind === 'bonus' && Math.abs(it.p.x) < D.tableX + .02 ? .125 : .085); if (Math.abs(d) > .125) continue;
+      if (low) { if (f < .15 || f > .258) continue; it.b.wakeUp(); const s = clamp(d * 9, -.45, .45), e = v.x * n + v.z * c - u.x * n - u.z * c; v.x += (s - e) * n * Q; v.z += (s - e) * c * Q; if (Math.abs(d) < .030 && [XAX, YAX, ZAX].filter(a => Math.abs(it.b.quaternion.vmult(a).y) < .3).length > 1) this.gulpIn(r, it, k, f, l, 1); continue }
+      if (f > .215) continue; it.b.wakeUp(); it.in2 = (it.in2 || 0) + DT; const g = it.b.angularVelocity, vf = f > .13 ? -.5 : -.2, s = clamp(d * 9, -.6, .6); v.x += (u.x + vf * c + s * n - v.x) * Q; v.z += (u.z - vf * n + s * c - v.z) * Q; v.y -= 8 * DT; g.y *= 1 - 8 * DT;
+      if (f < .18 && Math.abs(d) < .045 && (it.p.y < .205 || it.in2 > .5)) this.gulpIn(r, it, k, f, l, 0);
+    }
+    // พ่น: จอดหันหน้าเข้าโต๊ะ ช่องไหนตรงช่อง MAKE ที่ว่างก็พ่นเฉพาะช่องนั้น (ช่อง MAKE ห่างกัน 22 ซม. ช่องในหุ่นห่าง 14 ซม. ลงได้ทีละก้อน)
+    const A = out ? B.filter(i => i.kind === 'letter').map(i => [i, Math.abs(this.slotAt(r, W.lane[i.ln]))]).sort((a, b) => a[1] - b[1]) : [], near = A.length && A[0][1] < .045 ? A[0] : null; r.wt = near && near[1] > .011 ? (r.wt || 0) + DT : 0; let busy = false;
     for (const it of [...B]) {
-      const go = out && (!aim.length || aim.includes(it)); if (!go) it.vb = 0;
-      if (go) { this.twinOut(r, it); if (it.st !== 'bay') continue }
-      else { const d = W.seat - it.X[2], v = on && d > 0 ? Math.min(W.U, .03 + d * 16) : 0; it.V[2] = on ? it.V[2] + clamp(v - it.V[2], -20 * DT, 9 * DT) : 0; const dl = Math.min(Math.max(0, d), Math.max(0, it.V[2]) * DT); it.X[2] += dl; it.X[0] += clamp(W.lane[it.ln] - it.X[0], -dl * .9, dl * .9);
-        const U = [XAX, YAX, ZAX].map(a => it.R.vmult(a)).sort((a, b) => Math.abs(b.y) - Math.abs(a.y))[0], s = Math.sign(U.y), g = 60 * dl / DT; spin(it.R, [-U.z * s * g, -(it.sk || 0) * g, U.x * s * g], DT); it.hy *= 1 - Math.min(1, dl * 12) }   // ใบพัดสองข้างประคองให้เข้ากลางร่องและขนานตัวหุ่นตามระยะที่ถูกดึงเข้า
-      it.X[1] = r.lift + it.hy; this.bayPose(r, it);
-      if (!go && !on && it.X[2] < -.338) { const [x, z] = this.pt(r, it.X[0], it.X[2]); B.splice(B.indexOf(it), 1); const q = it.q.clone(); this.free(it, x, it.X[1], z, it.yaw); it.b.quaternion.copy(q); it.b.velocity.set(u.x, 0, u.z); it.cd = this.t + .12 }   // แค่แตะปลายใบ ยังไม่เข้าร่อง: ปล่อยปุ่มแล้วหลุด
+      const X = it.X; if (it.fl === 2) { busy = true; if (this.tipIn(r, it)) { it.V = [0, 0, 0]; this.bayPose(r, it) } continue } if (out && (r.spl != null ? it.ln === r.spl : near ? it === near[0] && (!r.wt || r.wt > .9) : true)) { busy = true; this.twinOut(r, it); if (it.st !== 'bay') continue } else {
+        const go = on || (live && !out && X[0] < .165 && X[0] > W.seat + .001), d = X[0] - W.seat; it.vb = go ? Math.min(W.U, Math.max(.35, it.vb || 0) + 6 * DT, Math.max(0, d) * 16 + .02) : 0; if (go && d > .001) busy = true; X[0] -= Math.min(Math.max(0, d), it.vb * DT); if (go) X[2] += clamp(W.lane[it.ln] - X[2], -.5 * DT, .5 * DT); if (go || it.vy) this.even(it, 13);
+        if (it.fl) { const m = k => k * k * (3 - 2 * k), t = .063 * m(clamp((.222 - X[0]) / .080, 0, 1)), a = Math.max(t, .063 * m(clamp((.242 - X[0]) / .018, 0, 1))), th = Math.asin((a - t) / .12); it.tl = -th; X[1] = Math.max(.0605, (a + t) / 2 + .06 * Math.cos(th)); if (X[0] < .141) { it.fl = 0; it.tl = 0 } if (!go && X[0] > .20) { this.spill2(r, it); continue } }
+        else { const e = [XAX, YAX, ZAX].reduce((m, a) => m + .06 * Math.abs(it.R.vmult(a).y), 0); it.vy = (it.vy || 0) - 9.81 * DT; X[1] += it.vy * DT; if (X[1] < .063 + e) { X[1] = .063 + e; it.vy = 0 } }
+      }
+      it.V = [0, 0, 0]; this.bayPose(r, it);
     }
-    // ปล่อยปุ่มดูดแล้วยกบล็อกพ้นพื้นให้เองถึงระดับช่อง MAKE
-    if (me && r.was && !on && B.length && r.manualLift <= 0 && r.want < W.carry) r.want = W.carry; r.was = on;
+    r.conv = out && busy ? -1 : on || busy ? 1 : 0;
     B.sort((a, b) => a.ln - b.ln);
   }
-  // แนวหน้า f ของหุ่นตรงกับกึ่งกลางช่อง MAKE ที่ว่างแค่ไหน (เมตร) — 9 = ไม่ได้หันข้างซ้ายเข้าหาโต๊ะ
-  slotAt(r, f) { const [x, z] = this.pt(r, f, -.36); if (Math.abs(Math.sin(r.h)) < .97 || Math.abs(x) > .20 || r.lift > .16) return 9; return this.slots(r.s).reduce((m, k) => Math.min(m, Math.abs(k.z - z)), 9) }
+  // ขอบโต๊ะหรือขอบชั้นป้อมที่บล็อกวางอยู่ อยู่ห่างกลางหุ่นไปข้างหน้าเท่าไรตามแนว l และสูงเท่าไร (null = หุ่นไม่ได้จอดตรงหน้า)
+  brink(r, F, l) {
+    const [x, z] = this.pt(r, 0, l), c = Math.cos(r.h), n = Math.sin(r.h); if (!F) return Math.abs(c) < .985 || x * c > 0 ? null : [(Math.abs(x) - D.tableX) / Math.abs(c), D.tableY];
+    const C = Math.cos(F.yaw), N = Math.sin(F.yaw), dx = x - F.x, dz = z - F.z, p = [dx * C - dz * N, dx * N + dz * C], d = [c * C + n * N, c * N - n * C], i = Math.abs(d[0]) > Math.abs(d[1]) ? 0 : 1; return Math.abs(d[i]) < .985 || p[i] * d[i] > 0 ? null : [(Math.abs(p[i]) - D.fort) / Math.abs(d[i]), D.fortLow];
+  }
+  // จอดชิดแล้วปัด: ใบพัดพาบล็อกข้ามขอบ บล็อกพลิกลงระหว่างขอบโต๊ะกับใต้ตะกร้าแล้วตกเข้าช่องที่ว่างทันที
+  dropIn(r, it) {
+    const F = it.st === 'fort' ? it.fort : it.p.y < .26 && [-1, 1].map(s => this.fort[s]).find(f => this.inFort(it, f, .30)), [f, l] = this.loc(r, it.p.x, it.p.z), k = [0, 1].filter(k => !r.bay.some(b => b.ln === k)).sort((a, b) => Math.abs(l - TWIN.lane[a]) - Math.abs(l - TWIN.lane[b]))[0]; if (k == null || it.cd > this.t || !(it.kind === 'bonus' || it.own === r.s) || Math.abs(l - TWIN.lane[k]) > .085) return false;
+    if (it.st === 'free' && Math.abs(it.p.y - (F ? D.fortLow : D.tableF) - .06) > .02) return false; const E = this.brink(r, F, TWIN.lane[k]); if (!E || E[0] > .230 || E[0] < .15 || f < E[0] - .01) return false;
+    if (it.st === 'fort') { const { x, y, z } = it.p; this.free(it, x, y + .001, z, it.yaw) } this.gulpIn(r, it, k, f, l, 2); it.on = F || 0; it.y1 = it.p.y; it.f1 = f; it.th = it.wh = it.sl = 0; it.vb = .15; return true;
+  }
+  // หนึ่งจังหวะของการตกลงช่อง: ไถลข้ามขอบ → พลิกรอบขอบ → รูดลงตามขอบ → หลุดเป็นอิสระตกถึงพื้นช่อง
+  tipIn(r, it) {
+    const X = it.X, E = this.brink(r, it.on, X[2]); if (!E || E[0] > .242 || !this.running) { this.spill2(r, it); return false } const [fe, ye] = E, L = TWIN.lane[it.ln];
+    X[2] += clamp(L - X[2], -.4 * DT, .4 * DT); if (Math.abs(it.sk) > .004) spin(it.R, [0, -it.sk * 12, 0], DT); it.vb = Math.min(.8, it.vb + 7 * DT);
+    if (X[0] > fe + 1e-4) { X[0] = Math.max(fe, X[0] - it.vb * DT); X[1] = Math.max(X[1], Math.min(ye + .061, it.y1 + (it.f1 - X[0]) * .45)); return true }
+    if (it.th < .92) { it.wh += 105 * DT; it.th = Math.min(.92, it.th + it.wh * DT); it.sl += .05 * DT } else { it.vs = Math.min(1.6, Math.max(it.vs || 0, .35) + 11 * DT); it.sl += it.vs * DT }
+    const c = Math.cos(it.th), n = Math.sin(it.th); X[0] = fe - .061 * n - it.sl * c; X[1] = ye + .061 * c - it.sl * n; it.tl = it.th;
+    if (it.sl > .074) { const Q = new C.Quaternion(); Q.setFromAxisAngle(ZAX, it.tl); it.R = Q.mult(it.R); it.tl = 0; it.fl = 0; it.vy = -it.vs * n; it.vb = it.vs * c; it.vs = 0 } return true;
+  }
+  // บล็อกถึงล้อปากช่องแล้ว: ย้ายจากวัตถุอิสระมาอยู่กับสายพานในช่อง k
+  gulpIn(r, it, k, f, l, fl) { const Q = new C.Quaternion(), q = it.b.quaternion.clone(), v = it.b.velocity.y; Q.setFromEuler(0, -r.h, 0); it.R = Q.mult(q); it.X = [f, it.p.y, l]; it.V = [0, 0, 0]; it.W = [0, 0, 0]; it.ln = k; it.fl = fl; it.tl = 0; it.vy = fl ? 0 : Math.min(0, v); it.vb = .4; it.in2 = 0; this.take(it); it.st = 'bay'; it.rob = r; it.fort = null; it.ej = null; it.done = 0; r.bay.push(it); this.bayPose(r, it); this.say('grab', { r }) }
+  // ปล่อยบล็อกที่ยังไม่พ้นปากช่องกลับลงพื้น
+  spill2(r, it) { const [x, z] = this.pt(r, it.X[0], it.X[2]); r.bay.splice(r.bay.indexOf(it), 1); this.bayPose(r, it); const q = it.q.clone(); this.free(it, x, it.X[1], z, it.yaw); it.b.quaternion.copy(q); it.b.velocity.set(r.b.velocity.x, 0, r.b.velocity.z); it.cd = this.t + .12; it.tl = 0 }
+  // ค่อย ๆ จัดบล็อกให้วางราบและขนานช่อง k = เร็วแค่ไหน
+  even(it, k) { const U = [XAX, YAX, ZAX].map(a => it.R.vmult(a)).sort((a, b) => Math.abs(b.y) - Math.abs(a.y))[0], s = Math.sign(U.y); spin(it.R, [-U.z * s * k, -(it.sk || 0) * k, U.x * s * k], DT) }
+  // แนวขวาง l ของหุ่นแบบ 2 เยื้องจากกึ่งกลางช่อง MAKE ที่ว่างใกล้สุดเท่าไร (บวก = ต้องขยับหุ่นไปทาง +z) — 9 = ไม่ได้หันหน้าชิดโต๊ะ
+  slotAt(r, l) { const [x, z] = this.pt(r, .30, l); if (Math.abs(Math.cos(r.h)) < .97 || Math.abs(x) > .10) return 9; return this.slots(r.s).reduce((m, k) => Math.abs(k.z - z) < Math.abs(m) ? k.z - z : m, 9) }
   twinOut(r, it) {
-    it.vb = Math.min(it.kind === 'bonus' ? .45 : VB, (it.vb || 0) + 14 * DT); it.V = [0, 0, 0]; const w = .058 * (Math.cos(it.sk || 0) + Math.abs(Math.sin(it.sk || 0))), nl = it.X[2] - it.vb * DT, y = it.X[1], f = it.X[0], c = Math.cos(r.h), n = Math.sin(r.h);
-    if (this.jam(r, -1, nl, w, f, y) > this.jam(r, -1, it.X[2], w, f, y) + 1e-5) { it.vb = .1; return }
-    if (Math.abs(y - BY) < .1) { const [px, pz] = this.pt(r, f, nl), A = this.ejRow(px, pz, -n, -c, .121); if (A.length) { this.rowPush(A, -n, -c, it.vb * KICK); if (A[0][1] < .110 && !A[0][2]) return } }
-    it.X[2] = nl; this.bayPose(r, it); if (nl > TWIN.out) return;
-    const [x, z] = this.pt(r, f, nl), q = it.q.clone(); r.bay.splice(r.bay.indexOf(it), 1); this.free(it, x, y, z, it.yaw); it.b.quaternion.copy(q); it.b.velocity.set(r.b.velocity.x - n * it.vb, 0, r.b.velocity.z - c * it.vb); it.cd = this.t + .8; it.ej = { x: -n, z: -c, v: Math.max(it.vb, .4), t: this.t, n: 0 }; this.say('eject', { r });
+    it.vb = Math.min(it.kind === 'bonus' ? .45 : VB, (it.vb || 0) + 14 * DT); it.fl = it.tl = 0; it.vy = 0; const X = it.X, w = .058 * (Math.cos(it.sk || 0) + Math.abs(Math.sin(it.sk || 0))), nl = X[0] + it.vb * DT, l = X[2], c = Math.cos(r.h), n = Math.sin(r.h);
+    if (this.jamF(r, nl, l, w) > this.jamF(r, X[0], l, w) + 1e-5) { it.vb = .1; return }
+    const [px, pz] = this.pt(r, nl, l), A = this.ejRow(px, pz, c, -n, .121); if (A.length) { this.rowPush(A, c, -n, it.vb * KICK); if (A[0][1] < .110 && !A[0][2]) return }
+    this.even(it, 13); X[0] = nl; X[1] += (BY - X[1]) * .2; X[2] += clamp(TWIN.lane[it.ln] - l, -.3 * DT, .3 * DT); this.bayPose(r, it); if (nl < TWIN.out) return;
+    const [x, z] = this.pt(r, nl, X[2]), q = it.q.clone(); r.bay.splice(r.bay.indexOf(it), 1); this.free(it, x, X[1], z, it.yaw); it.b.quaternion.copy(q); it.b.velocity.set(r.b.velocity.x + c * it.vb, 0, r.b.velocity.z - n * it.vb); it.cd = this.t + 1.2; it.ej = { x: c, z: -n, v: Math.max(it.vb, .4), t: this.t, n: 0 }; this.say('eject', { r });
   }
   // จุด p จมอยู่ในบล็อกไหม: ดันบล็อกออกทางหน้าที่ใกล้ที่สุด
   poke(p, it, { A }, f) { const a = MOUTH.a, d = [p[0] - it.X[0], p[1] - it.X[1], p[2] - it.X[2]], q = A.map(x => x[0] * d[0] + x[1] * d[1] + x[2] * d[2]), e = q.map(x => a - Math.abs(x)), i = e.indexOf(Math.min(...e)); if (e[i] <= 0 || e[i] > .05) return; const s = -Math.sign(q[i] || 1); f(e[i], A[i].map(x => x * s), p) }
   // ท่าของบล็อกในช่อง → พิกัดสนาม พร้อมค่าที่ส่วนอื่นใช้: bf, bl = หน้า/ขวา, vl = ความเร็ว, sk = เบี้ยวจากแนวหุ่น
   bayPose(r, it) {
-    const Q = new C.Quaternion(); Q.setFromEuler(0, r.h, 0); it.q = Q.mult(it.R); [it.bf, it.py, it.bl] = it.X; it.vf = it.V[0]; it.vl = it.V[2]; const [x, z] = this.pt(r, it.bf, it.bl); it.p.set(x, it.py, z);
+    const Q = new C.Quaternion(); Q.setFromEuler(0, r.h, 0); if (it.tl) { const t = new C.Quaternion(); t.setFromAxisAngle(ZAX, it.tl); it.q = Q.mult(t).mult(it.R) } else it.q = Q.mult(it.R); [it.bf, it.py, it.bl] = it.X; it.vf = it.V[0]; it.vl = it.V[2]; const [x, z] = this.pt(r, it.bf, it.bl); it.p.set(x, it.py, z);
     let a = it.R.vmult(XAX); if (Math.abs(a.y) > .6) a = it.R.vmult(ZAX); it.sk = wrap(Math.atan2(-a.z, a.x) * 4) / 4; it.yaw = r.h + it.sk;
   }
   // มีบล็อกคาบแนวปิดของที่กัน (ระนาบ l = gate) อยู่หรือไม่ ทั้งก้อนในช่องและก้อนที่เพิ่งพ่นออกไป
@@ -480,8 +518,10 @@ export class Sim {
     const g = MOUTH.gate, hit = (f, l, k) => { const w = .06 * (Math.cos(k) + Math.abs(Math.sin(k))); return Math.abs(f - BF) < .15 && l + w > g + .0015 && l - w < g + .006 };
     return r.bay.some(b => hit(b.bf, b.bl, b.sk)) || this.items.some(i => i.st === 'free' && (i.kind === 'letter' || i.kind === 'bonus') && i.p.y > .03 && i.p.y < .24 && hyp(i.p.x - r.x, i.p.z - r.z) < .42 && hit(...this.loc(r, i.p.x, i.p.z), wrap((i.yaw - r.h) * 4) / 4));
   }
-  inBay(it) { return it.st === 'bay' && it.rob && it.rob.twin ? Math.abs(it.bl - TWIN.seat) < .012 : it.st === 'bay' && it.bl > MOUTH.edge[0] + .004 && it.py > BY - .012 && it.py < BY + .02 }
+  inBay(it) { return it.st === 'bay' && it.rob && it.rob.twin ? Math.abs(it.bf - TWIN.seat) < .012 && it.py < BY + .02 : it.st === 'bay' && it.bl > MOUTH.edge[0] + .004 && it.py > BY - .012 && it.py < BY + .02 }
   /* ---------- เก็บและลำเลียงลูกบอล ---------- */
+  // แกนใบพัดของแขนดูดลูกชั้นบนที่ท้ายหุ่นแบบ 2 ตอนกางเป็นมุม a: [ระยะออกทางท้าย, สูง]
+  trayAt(k) { const a = TWIN.arm; return [0, 1].map(i => a.in[i] + (a.out[i] - a.in[i]) * k) }
   armAt(r) { const [x, y, L] = ARM.low; return [x + L * Math.cos(r.la), y + L * Math.sin(r.la)] }
   // ความสูงที่ปัดบนตอนสั่งปัด: ก้มลงหลังกรวย, แตะบนหลังลูกบาศก์, สอดในช่องป้อม
   // ใบพัดปัดบนแตะของชิ้นนี้ไหม: คืนทิศจากแกนใบพัดไปจุดสัมผัส [หน้า, บน] (คิดจากรูปทรงจริงของบล็อก/กรวยเทียบรัศมีใบ)
@@ -492,12 +532,12 @@ export class Sim {
   }
   // ใบพัดหน้าเป็นใบแข็ง ไม่งอ: หาว่าใบแต่ละแฉกแถวไหนกดโดนอะไรอยู่ จากทิศไหน และผิวอยู่ห่างแกนเท่าไร (r.tb: [มุม, ระยะ] สองจุดต่อแถว)
   // ใบที่ถูกกดต้านมอเตอร์: กดเบา ๆ หมุนช้าลง กดแรงหรือดันกำแพงทั้งแถวหยุดหมุน (r.tw: อัตราหมุน 0-1)
-  blades(r) {
-    const c = Math.cos(r.h), n = Math.sin(r.h), [cx, cz] = this.pt(r, .22, 0), O = [], [ax, ay] = this.armAt(r); let rg = true;
+  blades(r, only) {
+    if (r.twin && only == null) { this.blades(r.bk, 0); return this.blades(r, 1) } const c = Math.cos(r.h), n = Math.sin(r.h), [cx, cz] = this.pt(r, .22, 0), O = [], [ax, ay] = this.armAt(r); let rg = true;
     const box = (x, y, z, h, X, Y, Z) => { const [f, l] = this.loc(r, x, z), T = a => [a[0] * c - a[2] * n, a[1], a[0] * n + a[2] * c]; O.push({ c: [f, y, l], h, A: [T(X), T(Y), T(Z)], up: Math.abs(Y[1]) > .999, rg }) }, yaw = (x, y, z, h, a) => { const C = Math.cos(a), N = Math.sin(a); box(x, y, z, h, [C, 0, -N], UPV, [N, 0, C]) };
     for (const a of this.statics) if (a[2] < .62 && a[3] > .04 && cx + .32 > a[0] && cx - .32 < a[1] && cz + .32 > a[4] && cz - .32 < a[5]) box((a[0] + a[1]) / 2, (a[2] + a[3]) / 2, (a[4] + a[5]) / 2, [(a[1] - a[0]) / 2, (a[3] - a[2]) / 2, (a[5] - a[4]) / 2], [1, 0, 0], UPV, [0, 0, 1]);
     for (const s of [-1, 1]) { const q = this.fort[s]; if (hyp(q.x - cx, q.z - cz) > .78) continue; const C = Math.cos(q.yaw), N = Math.sin(q.yaw); for (const [hx, hy, hz, u, y, v] of FORT_BEAMS) yaw(q.x + u * C + v * N, y, q.z - u * N + v * C, [hx, hy, hz], q.yaw) }
-    for (const o of this.robots) if (o !== r && hyp(o.x - cx, o.z - cz) < .72) for (const i of [0, 1, 2, 3, 6]) { const h = o.b.shapes[i].halfExtents, p = o.b.shapeOffsets[i], [x, z] = this.pt(o, p.x, p.z); yaw(x, p.y, z, [h.x, h.y, h.z], o.h) }
+    for (const o of this.robots) if (o !== (r.me || r) && hyp(o.x - cx, o.z - cz) < .72) for (const i of [0, 1, 2, 3, 6]) { const h = o.b.shapes[i].halfExtents, p = o.b.shapeOffsets[i], [x, z] = this.pt(o, p.x, p.z); yaw(x, p.y, z, [h.x, h.y, h.z], o.h) }
     rg = false; const pts = []; for (const i of this.items) {
       if (i.st === 'gone' || i.st === 'bay' || i.st === 'held' || i.kind === 'flag' || Math.abs(i.p.x - cx) > .42 || Math.abs(i.p.z - cz) > .42) continue;
       if (i.kind === 'cone') { if (i.b) pts.push(...this.conePts(i).map(p => { const [f, l] = this.loc(r, p[0], p[2]); return [f, p[1], l] })); continue }
@@ -505,6 +545,7 @@ export class Sim {
     }
     const S = []; for (const b of this.balls) if (b.st !== 'gone' && Math.abs(b.p.x - cx) < .34 && Math.abs(b.p.z - cz) < .34 && b.p.y < .5) { const [f, l] = this.loc(r, b.p.x, b.p.z); if (f > .06) S.push([f, b.p.y, l]) }
     for (const [k, X, Y, R, Z, e, cap] of [[0, ax, ay, ARM.R[0], BLADE[0], .010, 16], [1, ARM.up.f, r.ua, ARM.R[1] * r.upR, BLADE[1], .010, 25]]) {
+      if (only != null && k !== only) continue;
       const go = k && r.sweep > 0;   // กำลังปัด: บล็อก กรวย บอลที่ขยับได้ไม่ทำให้ใบหยุด หยุดเฉพาะชนของแข็ง
       const T = r.tb[k], hub = Math.max(.0088, R * .19) + .002, Q = O.filter(o => { const w = o.up ? hyp(o.h[0], o.h[2]) : hyp(...o.h); return Math.abs(o.c[0] - X) < w + R && Math.abs(o.c[1] - Y) < (o.up ? o.h[1] : w) + R }), W = d => { const q = (R - d) / e; return Math.min(14, .5 * q ** 1.5 + .5 * q ** 4) }; let load = 0, jam = r.jm[k] > 0 ? 1 : 0;
       for (let j = 0; j < Z.length; j++) {
@@ -522,36 +563,42 @@ export class Sim {
   hugAt(r, it) { let a = .7; while (a > ARM.floor && this.roller(r, it, a - .01)[0] > ARM.R[0] - .006) a -= .01; return a }
   sweepable(r, it) { return it.st === 'fort' ? it.own === r.s : it.st === 'free' && it.kind !== 'pin' && it.kind !== 'flag' && it.p.y > .19 && it.p.y < .5 }
   // แขนล่างลอยข้ามขอบชั้นหอกลาง พับขึ้นเมื่อมีของแข็งขวาง, ที่ปัดบนเลื่อนขึ้นพ้นของบนโต๊ะ และเลื่อนลงระดับช่องป้อมก่อนชน
+  // หุ่นแบบ 2: ที่ปัดล่างอยู่ท้ายหุ่น จึงมองหาสิ่งกีดขวางของแขนล่างในกรอบ K ที่หันไปทางท้าย
   arms(r) {
+    const K = r.twin ? r.bk : r;
     if ((r.scan -= DT) <= 0) {
-      const u = r.b.velocity, vf = r.drag ? 0 : Math.max(0, u.x * Math.cos(r.h) - u.z * Math.sin(r.h));
+      const u = r.b.velocity, v0 = r.drag ? 0 : u.x * Math.cos(r.h) - u.z * Math.sin(r.h), vf = Math.max(0, v0), vb = r.twin ? Math.max(0, -v0) : vf; let tray = false, bar = false;
       r.scan = .05; let low = ARM.floor, up = ARM.up.tower, wall = false; const bot = (x, z) => this.robots.some(o => { if (o === r) return false; const [f, l] = this.loc(o, x, z); return f > -.18 && f < .18 && Math.abs(l) < .25 });
-      if (this.running) for (const f of [.19, .25, .31, .345, .345 + vf * .11, .345 + vf * .22]) for (const l of [-.155, -.08, 0, .08, .155]) {
-        const [x, z] = this.pt(r, f, l), hit = (y0, y1) => this.statics.some(a => x > a[0] - .006 && x < a[1] + .006 && y1 > a[2] && y0 < a[3] && z > a[4] - .006 && z < a[5] + .006), out = Math.abs(x) > D.ix - .01 || Math.abs(z) > D.iz - .01;
-        if (out) { if (f < .32) { wall = true; low = ARM.fold } } else if (r.up > this.t || bot(x, z) || hit(.056, .115)) low = ARM.fold; else if (low !== ARM.fold && Math.abs(x) < D.towerX + .01 && Math.abs(z) < .285) low = ARM.shelf;
-        for (const s of [-1, 1]) { const q = this.fort[s], p = { p: { x, z } }; if (this.inFort(p, q, .33) && !this.inFort(p, q, .27)) { const c = Math.cos(q.yaw), n = Math.sin(q.yaw), dx = x - q.x, dz = z - q.z; if (Math.abs(dx * c - dz * n) > .27 && Math.abs(dx * n + dz * c) > .27) low = ARM.fold } }
+      if (this.running) for (const f of [.19, .25, .31, .345, .345 + vb * .11, .345 + vb * .22]) for (const l of [-.155, -.08, 0, .08, .155]) {
+        const [x, z] = this.pt(K, f, l), hit = (y0, y1) => this.statics.some(a => x > a[0] - .006 && x < a[1] + .006 && y1 > a[2] && y0 < a[3] && z > a[4] - .006 && z < a[5] + .006), out = Math.abs(x) > D.ix - .01 || Math.abs(z) > D.iz - .01;
+        if (out) { if (f < .32) { wall = true; low = ARM.fold } } else if (r.up > this.t || bot(x, z) || hit(.056, .115)) { low = ARM.fold; if (bot(x, z)) bar = true } else if (low !== ARM.fold && Math.abs(x) < D.towerX + .01 && Math.abs(z) < .285) { low = ARM.shelf; tray = true }
+        for (const s of [-1, 1]) { const q = this.fort[s], p = { p: { x, z } }; if (this.inFort(p, q, .33) && !this.inFort(p, q, .27)) { const c = Math.cos(q.yaw), n = Math.sin(q.yaw), dx = x - q.x, dz = z - q.z; if (r.twin || (Math.abs(dx * c - dz * n) > .27 && Math.abs(dx * n + dz * c) > .27)) { low = ARM.fold; bar = true } } }
       }
+      if (r.twin && r.intake && this.running) for (const f of [.22, .30, .38, .44, .44 + vb * .3]) for (const l of [-.15, 0, .15]) { const [x, z] = this.pt(K, f, l); if (Math.abs(x) < D.towerX + .01 && Math.abs(z) < .285) tray = true }   // ลูกกลิ้งท้ายตัวบนเลื่อนออกตามรางเฉียงตั้งแต่ก่อนถึงหอ
       // ลากบล็อก: ที่ปัดล่างลงมาทับขอบนอกของบล็อกที่ชิดหน้าหุ่น (บอตตอน auto หรือผู้เล่นกดปัดค้างตอนมีบล็อกบนพื้นข้างหน้า)
-      const hug = r.drag || (r.human && r.sweep > 0 && !this.items.some(i => this.sweepable(r, i) && this.reach(r, i))); let on = null, near = false, tip = 0;
-      for (const i of this.items) if (i.st === 'free' && i.p.y < (i.kind === 'cone' && r.sweep > 0 ? .5 : .2) && Math.abs(i.p.x - r.x) < .5 && Math.abs(i.p.z - r.z) < .5) { const [f, l] = this.loc(r, i.p.x, i.p.z); if (f > .1 && f < .42 && Math.abs(l) < .22) { if (r.human && this.phase !== 'auto' && i.kind === 'cone' && (i.hk || i.b.quaternion.vmult(YAX).y < .93 || (r.la < .4 && f > .325))); else if (hug && f < .345 && i.p.y < .1 && (i.kind === 'bonus' || i.kind === 'letter') && (hug === true || hug === i)) on = i; else near = true } }
-      if (r.human && this.phase !== 'auto') for (const i of this.items) if (i.kind === 'cone' && i.st === 'free' && i.p.y < .2 && hyp(i.p.x - r.x, i.p.z - r.z) < .85 && (i.hk || i.b.quaternion.vmult(YAX).y < .93)) { const [f, l] = this.loc(r, i.p.x, i.p.z); if (f > .16 && Math.abs(l) < .22) for (const p of i.hk ? this.conePts(i).slice(0, 16).filter((p, j, a) => this.loc(r, p[0], p[2])[0] < Math.min(...a.map(q => this.loc(r, q[0], q[2])[0])) + .04) : this.conePts(i)) if (i.hk || this.loc(r, p[0], p[2])[0] > .2) tip = Math.max(tip, p[1]) }
+      const hug = !r.twin && (r.drag || (r.human && r.sweep > 0 && !this.items.some(i => this.sweepable(r, i) && this.reach(r, i)))); let on = null, near = false, tip = 0;
+      for (const i of this.items) if (i.st === 'free' && i.p.y < (i.kind === 'cone' && r.sweep > 0 ? .5 : .2) && Math.abs(i.p.x - r.x) < .5 && Math.abs(i.p.z - r.z) < .5) { const [f, l] = this.loc(K, i.p.x, i.p.z); if (f > .1 && f < .42 && Math.abs(l) < .22) { if (r.human && this.phase !== 'auto' && i.kind === 'cone' && (i.hk || i.b.quaternion.vmult(YAX).y < .93 || (r.la < .4 && f > .325))); else if (hug && f < .345 && i.p.y < .1 && (i.kind === 'bonus' || i.kind === 'letter') && (hug === true || hug === i)) on = i; else near = true } }
+      if (r.human && this.phase !== 'auto') for (const i of this.items) if (i.kind === 'cone' && i.st === 'free' && i.p.y < .2 && hyp(i.p.x - r.x, i.p.z - r.z) < .85 && (i.hk || i.b.quaternion.vmult(YAX).y < .93)) { const [f, l] = this.loc(K, i.p.x, i.p.z); if (f > .16 && Math.abs(l) < .22) for (const p of i.hk ? this.conePts(i).slice(0, 16).filter((p, j, a) => this.loc(K, p[0], p[2])[0] < Math.min(...a.map(q => this.loc(K, q[0], q[2])[0])) + .04) : this.conePts(i)) if (i.hk || this.loc(K, p[0], p[2])[0] > .2) tip = Math.max(tip, p[1]) }
       if (on && low !== ARM.fold) low = this.hugAt(r, on); else if (near) low = ARM.fold; else if (tip && low !== ARM.fold) { low = Math.max(low, Math.asin(clamp((tip + ARM.R[0] - .014 - ARM.low[1]) / ARM.low[2], -1, 1))); r.scan = 0 }   // กรวยล้มอยู่ข้างหน้า: ใบพัดล่างเกาะขอบบนไว้ กดตามลงจนกรวยตั้ง
       const far = .42 + clamp(vf * .35, 0, .4); let fort = false;   // มองไกลขึ้นเมื่อวิ่งเร็ว ให้รางเลื่อนทัน
       for (const i of this.items) if (i.st === 'free' && i.p.y > .2 && i.p.y < .5) { const [f, l] = this.loc(r, i.p.x, i.p.z); if (f > .1 && f < far && l > -.31 && l < .27) up = ARM.up.top }
-      for (const f of [.24, .36, far]) for (const l of [-.225, 0, .18]) { const [x, z] = this.pt(r, f, l); for (const s of [-1, 1]) if (this.inFort({ p: { x, z } }, this.fort[s], .34)) fort = true } r.park = PARK; for (const f of [.10, .26, far]) { const [x, z] = this.pt(r, f, -.246); if (Math.abs(x) < .16 && Math.abs(z) < 1.32) r.park = Math.max(r.park, Math.abs(z) < .34 ? .40 : .37) } if (up === ARM.up.top) r.park = .50;   // จอดก้ามให้พ้นชั้นหอกลาง โต๊ะ และของบนโต๊ะ
-      if (fort) { r.park = PARK; up = ARM.up.fort; low = ARM.fold }   // ใต้ถาดล่างของป้อมเตี้ยกว่าแขน ต้องพับแขนก่อนเข้าชิด
+      for (const f of [.24, .36, far]) for (const l of [-.225, 0, .18]) { const [x, z] = this.pt(r, f, l); for (const s of [-1, 1]) if (this.inFort({ p: { x, z } }, this.fort[s], .34)) fort = true } r.nf = fort; r.park = PARK; for (const f of [.10, .26, far]) { const [x, z] = this.pt(r, f, -.246); if (Math.abs(x) < .16 && Math.abs(z) < 1.32) r.park = Math.max(r.park, Math.abs(z) < .34 ? .40 : .37) } if (up === ARM.up.top) r.park = .50;   // จอดก้ามให้พ้นชั้นหอกลาง โต๊ะ และของบนโต๊ะ
+      if (fort) { r.park = PARK; up = ARM.up.fort; if (!r.twin) low = ARM.fold }   // ใต้ถาดล่างของป้อมเตี้ยกว่าแขน ต้องพับแขนก่อนเข้าชิด
       // กดปัด: กดใบพัดลงจนปลายใบกินบล็อกข้างใต้/ข้างหน้าลึก 12 มม. (ไม่มีของ = ลงต่ำสุดที่โครงสนามยอม)
       if (r.sweep > 0) {
-        up = low === ARM.shelf ? ARM.up.tower : ARM.up.fort; let hi = 0, blk = 0; if (!fort) for (const i of this.items) if (this.sweepable(r, i)) { const [f, l] = this.loc(r, i.p.x, i.p.z); if (f < .15 || f > far || l < -.28 || l > .24) continue; const cone = i.kind === 'cone', y = i.p.y + (cone ? (i.b.quaternion.vmult(YAX).y > .8 ? .085 : .05) : .06) + ARM.R[1] - .008; if (cone) hi = Math.max(hi, y); else blk = Math.max(blk, y) }
-        up = Math.min(ARM.up.top, Math.max(up, blk || hi));   // ใบอ่อนงอผ่านยอดกรวยข้าง ๆ ได้ จึงกดลงถึงบล็อกก่อน
+        up = (r.twin ? [.24, .33].some(f => { const [x, z] = this.pt(r, f, 0); return Math.abs(x) < D.towerX + .01 && Math.abs(z) < .285 }) : low === ARM.shelf) ? ARM.up.tower : ARM.up.fort; let hi = 0, blk = 0; if (!fort) for (const i of this.items) if (this.sweepable(r, i)) { const [f, l] = this.loc(r, i.p.x, i.p.z); if (f < .15 || f > far || l < -.28 || l > .24) continue; const cone = i.kind === 'cone', y = i.p.y + (cone ? (i.b.quaternion.vmult(YAX).y > .8 ? .085 : .05) : .06) + ARM.R[1] - .008; if (cone) hi = Math.max(hi, y); else blk = Math.max(blk, y) }
+        for (const b of r.bay) if (b.fl === 2 && b.X[0] > .16) blk = Math.max(blk, b.X[1] + .06 + ARM.R[1] - .008); up = Math.min(ARM.up.top, Math.max(up, blk || hi));   // ใบอ่อนงอผ่านยอดกรวยข้าง ๆ ได้ จึงกดลงถึงบล็อกก่อน
       }
       // ช่องป้อมสูงแค่ 77 มม. ระหว่างคานกับหลังบล็อก: ใบพัดหุบเล็กน้อยให้ลอดคานได้
       if (wall && r.la > .3) low = ARM.fold; r.upRT = fort ? .75 : 1; if (this.running) { r.lowTo = low; r.upTo = up } else { r.lowTo = ARM.fold; r.upTo = ARM.up.tower }
+      // หุ่นแบบ 2: ลูกวิ่งขึ้นหลังแผ่นท้าย แขนสองชุดจึงกางรอนอกตัวตอนดูด และหุบเข้าในตัวเมื่อชิดกำแพงหรือหยุดเล่น (ในขนาด 50 ซม.)
+      const act = r.twin && (r.load.some(o => o.at === 'lift' && o.L[1] < .46) || (this.running && r.intake && !wall)); if (r.twin && act) r.lowTo = Math.min(r.lowTo, TWIN.arm.up); r.baTo = act ? tray && !bar && r.intake ? 1 : TWIN.arm.mid : 0;
     }
     // ขยับทีละก้าวเฉพาะเมื่อก้าวถัดไปไม่ชนสนาม และแขนล่างแกว่งผ่านหน้าที่ปัดบนได้เมื่อที่ปัดบนอยู่สูงพอ (ใบพัดสองชุดไม่ตีกัน)
-    const cross = Math.max(r.la, r.lowTo) > .5 && Math.abs(r.lowTo - r.la) > .02, la = r.la + clamp(r.lowTo - r.la, -7 * DT, 9 * DT), ua = r.ua + clamp((cross ? Math.max(r.upTo, ARM.up.tower) : r.upTo) - r.ua, -.9 * DT, .9 * DT), L = a => { const x = ARM.low[0] + ARM.low[2] * Math.cos(a), y = ARM.low[1] + ARM.low[2] * Math.sin(a), c = Math.cos(a), n = Math.sin(a); return [[x - .032, x + .032, y - .033, y + .033, -.160, .136], ...[.05, .085, .12].map(t => [ARM.low[0] + t * c - .017, ARM.low[0] + t * c + .017, ARM.low[1] + t * n - .017, ARM.low[1] + t * n + .017, -.148, .119])] }, W = b => b.reduce((n, q) => n + this.solid(r, q), 0), U = y => [ARM.up.f - .135, ARM.up.f + .05, y - .034, y + .034, -.226, .182];
-    if (la !== r.la && !(cross && r.ua < ARM.up.tower - .004) && W(L(la)) <= W(L(r.la)) + (la > r.la ? .012 : 1e-5)) r.la = la; if (ua !== r.ua && W([U(ua)]) <= W([U(r.ua)]) + 1e-5) r.ua = ua;
-    r.upR += clamp((r.upRT || 1) - r.upR, -.8 * DT, .8 * DT); const o = r.b.shapeOffsets, [ax, ay] = this.armAt(r); o[8].y = r.ua; o[13].x = ax; o[13].y = ay; o[14].x = ARM.low[0] + .105 * Math.cos(r.la); o[14].y = ARM.low[1] + .105 * Math.sin(r.la); r.b.shapeOrientations[14].setFromAxisAngle(ZAX, r.la);
+    const cross = !r.twin && Math.max(r.la, r.lowTo) > .5 && Math.abs(r.lowTo - r.la) > .02, la = r.la + clamp(r.lowTo - r.la, -7 * DT, 9 * DT), ua = r.ua + clamp((cross ? Math.max(r.upTo, ARM.up.tower) : r.upTo) - r.ua, -.9 * DT, .9 * DT), L = a => { const x = ARM.low[0] + ARM.low[2] * Math.cos(a), y = ARM.low[1] + ARM.low[2] * Math.sin(a), c = Math.cos(a), n = Math.sin(a); return [[x - .032, x + .032, y - .033, y + .033, -.160, .136], ...[.05, .085, .12].map(t => [ARM.low[0] + t * c - .017, ARM.low[0] + t * c + .017, ARM.low[1] + t * n - .017, ARM.low[1] + t * n + .017, -.148, .119])] }, W = (b, R = r) => b.reduce((n, q) => n + this.solid(R, q), 0), U = y => [ARM.up.f - .135, ARM.up.f + .05, y - .034, y + .034, -.226, .182];
+    if (la !== r.la && !(cross && r.ua < ARM.up.tower - .004) && W(L(la), K) <= W(L(r.la), K) + (la > r.la ? .012 : 1e-5)) r.la = la; if (ua !== r.ua && W([U(ua)]) <= W([U(r.ua)]) + 1e-5) r.ua = ua;
+    r.upR += clamp((r.upRT || 1) - r.upR, -.8 * DT, .8 * DT); const o = r.b.shapeOffsets, [ax, ay] = this.armAt(r); o[8].y = r.ua; const g = r.twin ? -1 : 1; o[13].x = g * ax; o[13].y = ay; o[14].x = g * (ARM.low[0] + .105 * Math.cos(r.la)); o[14].y = ARM.low[1] + .105 * Math.sin(r.la); r.b.shapeOrientations[14].setFromAxisAngle(ZAX, g * r.la);
+    if (r.twin) { o[13].z = .012; o[14].z = .0145; const A = TWIN.arm, B = a => { const [x, y] = this.trayAt(a); return [[x - A.R, x + A.R, y - A.R, y + A.R, -.156, .156]] }, na = r.ba + clamp(r.baTo - r.ba, -4 * DT, 4 * DT); if (na !== r.ba && W(B(na), K) <= W(B(r.ba), K) + 1e-5) r.ba = na; const [x, y] = this.trayAt(r.ba); o[7].set(-x, y, 0) }
   }
   // กล่องในพิกัดหุ่น [หน้า0, หน้า1, สูง0, สูง1, ขวา0, ขวา1] จมเข้าไปในของแข็งในสนาม (โครงสนาม กำแพง ป้อม) รวมกันลึกเท่าไร
   solid(r, [f0, f1, h0, h1, l0, l1]) {
@@ -562,24 +609,24 @@ export class Sim {
   }
   // ใบพัดแตะลูกบอลแล้วลากเข้าหาหุ่น ลูกที่ถึงปากทางลาดถูกสายพานหนีบต่อ — ไม่มีการย้ายตำแหน่งทันที
   pull(r) {
-    const c = Math.cos(r.h), n = Math.sin(r.h), u = r.b.velocity, A = this.armAt(r), low = r.la < .2, up = Math.abs(r.ua - ARM.up.tower) < .02 && r.la < .6 && r.sweep <= 0, KA = ARM.R[0] + D.ball + .003, KB = ARM.R[1] + D.ball + .003;
+    const T = r.twin, K = T ? r.bk : r, c = Math.cos(K.h), n = Math.sin(K.h), u = r.b.velocity, A = this.armAt(r), low = r.la < .2, up = T ? r.ba > .95 : Math.abs(r.ua - ARM.up.tower) < .02 && r.la < .6 && r.sweep <= 0, U = T ? this.trayAt(r.ba) : [ARM.up.f, r.ua], KA = ARM.R[0] + D.ball + .003, KB = (T ? TWIN.arm.R : ARM.R[1]) + D.ball + .003;
     for (const o of this.balls) {
-      if (o.st !== 'dock' && (o.st !== 'live' || (o.by && o.t < .5))) continue; const p = o.p; if (Math.abs(p.x - r.x) > .46 || Math.abs(p.z - r.z) > .46) continue; const [f, l] = this.loc(r, p.x, p.z); if (f < .08 || f > .37 || l < -.24 || l > .20) continue;
-      const a = low && p.y < .15 && l > -.17 && l < .155 && (hyp(f - A[0], p.y - A[1]) < KA || (o.st === 'live' && f < A[0])), b = !a && up && p.y > .2 && p.y < .40 && (hyp(f - ARM.up.f, p.y - r.ua) < KB || (o.st === 'live' && f < ARM.up.f)); if (!a && !b) continue; o.pl = this.t;
+      if (o.st !== 'dock' && (o.st !== 'live' || (o.by && o.t < .5))) continue; const p = o.p; if (Math.abs(p.x - r.x) > .46 || Math.abs(p.z - r.z) > .46) continue; const [f, l] = this.loc(K, p.x, p.z); if (f < .08 || f > .37 || l < -.24 || l > .20) continue;
+      const a = low && p.y < .15 && l > -.17 && l < .155 && (hyp(f - A[0], p.y - A[1]) < KA || (o.st === 'live' && f < A[0])), b = !a && up && p.y > .2 && p.y < .40 && (hyp(f - U[0], p.y - U[1]) < KB || (o.st === 'live' && f < U[0])); if (!a && !b) continue; o.pl = this.t;
       // ลูกที่ยังลอยอยู่ระดับคานเหนือช่องดูดล่าง: ใบพัดกดลงพื้นหน้าหุ่นก่อน แล้วค่อยลอดใต้คานเข้าไป
-      if (a && p.y > .054 && f < .215 && Math.abs(l) < .13 && (o.hg || 0) < .4) { if (o.st === 'dock') { this.live(o, p.x, p.y + .004, p.z); o.t = 1; o.hg = 0 } o.hg += DT; const v = o.b.velocity, k = clamp((.199 - f) * 8, -.5, .5); o.b.wakeUp(); v.x = u.x + k * c; v.z = u.z - k * n; v.y = Math.min(v.y, -.7); continue }
-      if (f < .165 && Math.abs(l) < .080 && !r.load.some(e => hyp(e.L[0] - f, e.L[1] - p.y, e.L[2] - l) < .067)) { this.swallow(r, o, a ? LOWER : UPPER, f, l); continue }   // ปากทางยังมีลูกค้างอยู่ก็รอ ไม่จำกัดจำนวน
+      if (a && !T && p.y > .054 && f < .215 && Math.abs(l) < .13 && (o.hg || 0) < .4) { if (o.st === 'dock') { this.live(o, p.x, p.y + .004, p.z); o.t = 1; o.hg = 0 } o.hg += DT; const v = o.b.velocity, k = clamp((.199 - f) * 8, -.5, .5); o.b.wakeUp(); v.x = u.x + k * c; v.z = u.z - k * n; v.y = Math.min(v.y, -.7); continue }
+      if (f < .165 && Math.abs(l) < .080 && !r.load.some(e => hyp(e.L[0] - (T ? -f : f), e.L[1] - p.y, e.L[2] - (T ? -l : l)) < .067)) { this.swallow(r, o, a ? LOWER : UPPER, f, l); continue }   // ปากทางยังมีลูกค้างอยู่ก็รอ ไม่จำกัดจำนวน
       if (o.st === 'dock') { this.live(o, p.x, p.y + .004, p.z); o.t = 1 } const v = o.b.velocity, q = 1 - Math.exp(-DT * 26), wide = Math.abs(l) > .066, go = wide && f < .205 ? .02 : .85, s = wide ? clamp(-l * 5, -.5, .5) : 0, tx = u.x - go * c + s * n, tz = u.z + go * n + s * c; o.b.wakeUp(); v.x += (tx - v.x) * q; v.z += (tz - v.z) * q; o.b.angularVelocity.set(-n * -14, 0, -c * -14);   // ลูกที่อยู่กว้างกว่าปากช่องไถลตามแผ่นหน้าเข้ากลางก่อน
     }
   }
   swallow(r, o, W, f, l) {
-    if (o.b && o.st === 'live') o.q.copy(o.b.quaternion); const y = o.p.y; this.dead(o, 'rob'); o.rob = r; o.at = 'lift'; o.L = [f, y, l]; o.i = 0;
-    o.W = W === LOWER ? [...(y < .065 ? RAMP : [[.110, y], [.088, y + .008]]), ...W] : W; r.load.push(o); r.ammo = r.load.length; this.say('suck', { r });
+    if (o.b && o.st === 'live') o.q.copy(o.b.quaternion); const y = o.p.y; this.dead(o, 'rob'); o.rob = r; o.at = 'lift'; o.L = r.twin ? [-f, y, -l] : [f, y, l]; o.i = 0;
+    o.W = r.twin ? [[-.1235, y + .014], ...LIFT2] : W === LOWER ? [...(y < .065 ? RAMP : [[.110, y], [.088, y + .008]]), ...W] : W; r.load.push(o); r.ammo = r.load.length; this.say('suck', { r });
   }
   // สายพานพาลูกบอลไปตามทางลำเลียงด้วยความเร็วคงที่ ลูกหลังรอลูกหน้า ถึงบนสุดแล้วกรงลูกกลิ้งเหวี่ยงลงตะกร้า
   // สายพานเขียวเดินเมื่อมีบล็อกอยู่หน้าปากช่อง หรือก้อนในท้องยังเลื่อนไม่เข้าที่
   nearIn(r) {
-    if (r.twin) return !r.held && this.items.some(i => (i.kind === 'letter' ? i.own === r.s : i.kind === 'bonus') && (i.st === 'free' || i.st === 'fort') && !(i.cd > this.t) && Math.abs(i.p.y - r.lift) < .03 && this.inSlot(i) < 0 && !this.inEx(i, r.s, 1) && !this.inEx(i, r.s, -1) && (() => { const [f, l] = this.loc(r, i.p.x, i.p.z), k = TWIN.lane.findIndex(q => Math.abs(f - q) < .05); return k >= 0 && !r.bay.some(b => b.ln === k) && l < -.27 && l > -.42 })());
+    if (r.twin) return r.bay.length < 2 && this.items.some(i => (i.kind === 'letter' ? i.own === r.s : i.kind === 'bonus') && i.st === 'free' && !(i.cd > this.t) && i.p.y < .125 && this.inSlot(i) < 0 && !this.inEx(i, r.s, 1) && !this.inEx(i, r.s, -1) && (() => { const [f, l] = this.loc(r, i.p.x, i.p.z); return f > .15 && f < .32 && Math.abs(l) < .16 })());
     let q = MOUTH.gate; for (const b of r.bay) { const w = .06 * (Math.cos(b.sk) + Math.abs(Math.sin(b.sk))); if (b.bl < q - w - .005 || Math.abs(b.vl) > .02) return true; q = b.bl - w } if (r.bay.length >= BAY) return false;
     const [x, z] = this.pt(r, BF, -.36); return this.items.some(i => (i.kind === 'bonus' || (i.kind === 'letter' && i.own === r.s)) && i.st === 'free' && i.p.y < .25 && hyp(i.p.x - x, i.p.z - z) < .24);
   }
@@ -598,10 +645,11 @@ export class Sim {
   roll(r, o, df, dl, e = 0) { const c = Math.cos(r.h), n = Math.sin(r.h), a = (df + e) / D.ball, b = dl / D.ball, w = hyp(a, b); if (w < 1e-6) return; const q = new C.Quaternion(); q.setFromAxisAngle(V((b * c - a * n) / w, 0, (-b * n - a * c) / w), w); o.q = q.mult(o.q) }
   // ลูกบอลในตะกร้า: แรงโน้มถ่วง แรงเหวี่ยงตอนหุ่นเร่ง พื้นลาด สายพานขวาง ลูกกลิ้งแดง ผนัง และชนกันเอง ลูกที่สายพานพาไปถึงข้างขวาถูกป้อนเข้าชุดยิง
   basket(r, live) {
-    const u = r.b.velocity, ax = clamp((u.x - r.pv[0]) / DT, -14, 14), az = clamp((u.z - r.pv[1]) / DT, -14, 14); r.pv = [u.x, u.z]; const H = r.load.filter(o => o.at === 'hop'), K = r.load.filter(o => o.at === 'feed' || o.at === 'cham'), run = live && K.length < (r.twin ? 2 : 1), B = K.concat(r.load.filter(o => o.at === 'lift' && o.L[1] > .57 && o.L[0] > -.075));   // B = ลูกที่กลไกจับอยู่ ดันลูกในตะกร้าได้แต่ไม่ถูกดันกลับ
+    const u = r.b.velocity, ax = clamp((u.x - r.pv[0]) / DT, -14, 14), az = clamp((u.z - r.pv[1]) / DT, -14, 14); r.pv = [u.x, u.z]; const H = r.load.filter(o => o.at === 'hop'), K = r.load.filter(o => o.at === 'feed' || o.at === 'cham'), run = live && K.length < (r.twin ? 2 : 1), B = K.concat(r.load.filter(o => o.at === 'lift' && o.L[1] > (r.twin ? .48 : .57) && o.L[0] > -.075));   // B = ลูกที่กลไกจับอยู่ ดันลูกในตะกร้าได้แต่ไม่ถูกดันกลับ
     r.belt = live && K.some(o => o.at === 'feed'); r.feed = live && (r.belt || (run && H.length > 0) || r.load.some(o => o.at === 'lift')); if (!H.length) return;   // ชุดฟีด: ลูกกลิ้งลิฟต์กับลูกกลิ้งแดงในตะกร้าต่อกันด้วยรอกคู่ จึงหมุนและหยุดพร้อมกัน
-    const c = Math.cos(r.h), n = Math.sin(r.h), af = ax * c - az * n, al = ax * n + az * c, R = D.ball, nn = hyp(1, HOP.k); r.belt = r.belt || (run && H.some(o => o.L[0] < HOP.xl + (r.twin ? 2 * TWIN.half : 0)));
-    const wd = r.twin ? 2 * TWIN.half : 0, floor = P => P[0] > .0076 + wd ? [(HOP.lip + (P[0] - HOP.xl - wd) * HOP.k - P[1]) / nn + R, -HOP.k / nn, 1 / nn] : [HOP.belt + R - P[1], 0, 1];   // หุ่นยิงคู่: ร่องสายพานกว้างสองแถว
+    const c = Math.cos(r.h), n = Math.sin(r.h), af = ax * c - az * n, al = ax * n + az * c, R = D.ball, HK = r.twin ? TWIN.k : HOP.k, nn = hyp(1, HK); r.belt = r.belt || (run && H.some(o => o.L[0] < HOP.xl + (r.twin ? 2 * TWIN.half : 0)));
+    const wd = r.twin ? 2 * TWIN.half : 0, floor = P => P[0] > .0076 + wd ? [(HOP.lip + (P[0] - HOP.xl - wd) * HK - P[1]) / nn + R, -HK / nn, 1 / nn] : [HOP.belt + R - P[1], 0, 1];   // หุ่นยิงคู่: ร่องสายพานกว้างสองแถว
+    r.jamT = run && !K.some(o => o.at === 'feed') ? (r.jamT || 0) + DT : 0; const back = r.jamT > .22 && (r.jamT - .22) % .34 < .13;   // ลูกขัดกันจนไม่มีลูกเข้าชุดยิง: สายพานถอยหลังสั้น ๆ ให้กองลูกคลายตัวแล้วเดินต่อ
     if (r.twin && run) this.pairUp(r, H, K);
     // ทรงกระบอกขวางตะกร้า: คืนเวกเตอร์หน่วยและระยะจมถ้าลูกชน
     const rod = (P, x, y, q) => { const a = P[0] - x, b = P[1] - y, L = hyp(a, b) || 1e-6; return L < R + q ? [a / L, b / L, R + q - L] : null };
@@ -609,10 +657,10 @@ export class Sim {
       const P = o.L, v = o.V; v[0] -= af * DT; v[1] -= 9.81 * DT; v[2] -= al * DT; const p0 = P[0], p2 = P[2]; for (let i = 0; i < 3; i++) P[i] += v[i] * DT;
       const [pen, gx, gy] = floor(P); if (pen > 0) {
         P[0] += gx * pen; P[1] += gy * pen; const w = v[0] * gx + v[1] * gy; if (w < 0) { const k = w * (w < -.5 ? 1.35 : 1); v[0] -= gx * k; v[1] -= gy * k } const k = 1 - 1.4 * DT; v[0] *= k; v[2] *= k;
-        if (P[0] < .0076 + wd) v[2] += ((run ? .45 : 0) - v[2]) * (1 - Math.exp(-DT * 18)); this.roll(r, o, P[0] - p0, P[2] - p2);
+        if (P[0] < .0076 + wd) v[2] += ((back ? -.5 : run ? .45 : 0) - v[2]) * (1 - Math.exp(-DT * 18)); this.roll(r, o, P[0] - p0, P[2] - p2);
       }
-      const d = rod(P, ...DRUM); if (d) { P[0] += d[0] * d[2]; P[1] += d[1] * d[2]; const w = v[0] * d[0] + v[1] * d[1]; if (w < 0) { v[0] -= d[0] * w; v[1] -= d[1] * w } if (r.feed) { const q = 1 - Math.exp(-DT * 14), t = v[0] * d[1] - v[1] * d[0], e = (.5 - t) * q; v[0] += d[1] * e; v[1] -= d[0] * e } }   // ลูกกลิ้งหมุนดึงลูกลอดใต้เข้าร่อง
-      const g = rod(P, -.002, .5415 - DROP, .012); if (g) { P[0] += g[0] * g[2] + 1e-4; P[1] += g[1] * g[2]; const w = v[0] * g[0] + v[1] * g[1]; if (w < 0) { v[0] -= g[0] * w * 1.2; v[1] -= g[1] * w * 1.2 } v[0] += .8 * DT }
+      const d = !r.twin && rod(P, ...DRUM); if (d) { P[0] += d[0] * d[2]; P[1] += d[1] * d[2]; const w = v[0] * d[0] + v[1] * d[1]; if (w < 0) { v[0] -= d[0] * w; v[1] -= d[1] * w } if (r.feed) { const q = 1 - Math.exp(-DT * 14), t = v[0] * d[1] - v[1] * d[0], e = ((back ? -1.1 : .5) - t) * q; v[0] += d[1] * e; v[1] -= d[0] * e } }   // ลูกกลิ้งหมุนดึงลูกลอดใต้เข้าร่อง
+      const g = !r.twin && rod(P, -.002, .5415 - DROP, .012); if (g) { P[0] += g[0] * g[2] + 1e-4; P[1] += g[1] * g[2]; const w = v[0] * g[0] + v[1] * g[1]; if (w < 0) { v[0] -= g[0] * w * 1.2; v[1] -= g[1] * w * 1.2 } v[0] += .8 * DT }
     }
     for (let it = 0; it < 3; it++) {
       for (let i = 0; i < H.length; i++) for (let j = i + 1; j < H.length; j++) { const a = H[i], b = H[j], d = [b.L[0] - a.L[0], b.L[1] - a.L[1], b.L[2] - a.L[2]], L = hyp(...d) || 1e-6; if (L >= 2 * R) continue; const m = (2 * R - L) / 2, w = ((b.V[0] - a.V[0]) * d[0] + (b.V[1] - a.V[1]) * d[1] + (b.V[2] - a.V[2]) * d[2]) / L; for (let k = 0; k < 3; k++) { const e = d[k] / L; a.L[k] -= e * m; b.L[k] += e * m; if (w < 0) { const J = e * w * (w < -.4 ? .62 : .5); a.V[k] += J; b.V[k] -= J } } }
@@ -620,16 +668,16 @@ export class Sim {
         const P = o.L, v = o.V; for (const e of B) { const d = P.map((x, i) => x - e.L[i]), L = hyp(...d) || 1e-6; if (L < 2 * R) for (let k = 0; k < 3; k++) P[k] += d[k] / L * (2 * R - L) }
         // ผนังตะกร้าสูงแค่ขอบ: ลูกที่กองพ้นขอบแล้วกลิ้งข้ามได้ ยกเว้นด้านหลังที่มีหอลิฟต์กับแผ่นข้างส่วนบนกั้น
         for (const [k, a, b] of [[0, HOP.x0, HOP.x1], [2, HOP.z0, HOP.z1]]) for (const [w, g] of [[a, 1], [b, -1]]) {
-          const q = (P[k] - w) * g; if (q >= R) continue; const tall = k ? P[0] < .027 + R * .5 : g > 0; if (tall || P[1] < HOP.rim) { P[k] = w + g * R; if (v[k] * g < 0) v[k] *= -.25; continue }
-          const dy = P[1] - HOP.rim, L = hyp(q, dy) || 1e-6; if (L >= R || (o.sp && q < 0)) continue; const nx = g * q / L, ny = dy / L, m = R - L; P[k] += nx * m; P[1] += ny * m; const e = v[k] * nx + v[1] * ny; if (e < 0) { v[k] -= nx * e; v[1] -= ny * e }
+          const q = (P[k] - w) * g; if (q >= R) continue; const tall = k ? !r.twin && P[0] < .027 + R * .5 : g > 0; if (tall || P[1] < r.rim) { P[k] = w + g * R; if (v[k] * g < 0) v[k] *= -.25; continue }
+          const dy = P[1] - r.rim, L = hyp(q, dy) || 1e-6; if (L >= R || (o.sp && q < 0)) continue; const nx = g * q / L, ny = dy / L, m = R - L; P[k] += nx * m; P[1] += ny * m; const e = v[k] * nx + v[1] * ny; if (e < 0) { v[k] -= nx * e; v[1] -= ny * e }
         }
         const [pen] = floor(P); if (pen > 0) P[1] += pen * nn;
       }
     }
     // พ้นแนวขอบไปแล้ว = ล้นตกข้างหุ่นเป็นลูกอิสระ
     for (const o of H) { const [f, y, l] = o.L, d = [f - HOP.x1, HOP.z0 - l, l - HOP.z1], k = d.indexOf(Math.max(...d)); if (d[k] < .002) continue; const V = o.V; if (k === 0) V[0] = Math.max(V[0], .45); else V[2] = (k === 1 ? -1 : 1) * Math.max(Math.abs(V[2]), .45); const [x, z] = this.pt(r, f, l); r.load.splice(r.load.indexOf(o), 1); r.ammo = r.load.length; o.at = null; this.live(o, x, y, z, u.x + V[0] * c + V[2] * n, V[1], u.z - V[0] * n + V[2] * c, r.s); o.rob = null; this.say('spill', { r }) }
-    if (!run) return; if (r.twin) { for (const n of [0, 1]) { if (K.some(o => o.ln === n)) continue; const f = laneF(r, { ln: n }); let b = null; for (const o of H) if (o.at === 'hop' && Math.abs(o.L[0] - f) < .016 && o.L[2] > .040 && o.L[1] < .435 - DROP && (!b || o.L[2] > b.L[2])) b = o; if (b) { b.at = 'feed'; b.ln = n; b.W = FEED.map(q => [f, q[1], q[2]]); b.i = 0 } } return }
-    let b = null; for (const o of H) if (o.at === 'hop' && o.L[0] < .012 && o.L[2] > .040 && o.L[1] < .435 - DROP && (!b || o.L[2] > b.L[2])) b = o; if (b) { b.at = 'feed'; b.W = FEED; b.i = 0 }
+    if (!run) return; if (r.twin) { for (const n of [0, 1]) { if (K.some(o => o.ln === n)) continue; const f = laneF(r, { ln: n }); let b = null; for (const o of H) if (o.at === 'hop' && Math.abs(o.L[0] - f) < (o.L[2] > .055 ? .045 : .016) && o.L[2] > .040 && o.L[1] < .435 - DROP && (!b || o.L[2] > b.L[2])) b = o; if (b) { b.at = 'feed'; b.ln = n; b.W = FEED.map(q => [f, q[1], q[2]]); b.i = 0 } } return }
+    let b = null; for (const o of H) if (o.at === 'hop' && o.L[0] < .012 && o.L[2] > (r.jamT > 1 ? -.09 : r.jamT > .5 ? 0 : .040) && o.L[1] < .435 - DROP && (!b || o.L[2] > b.L[2])) b = o; if (b) { b.at = 'feed'; b.W = FEED; b.i = 0 }
   }
   // หุ่นยิงคู่: ลูกบนสายพานสองแถวแยกกันเข้ารางซ้ายขวา รางไหนว่างลูกถัดไปเบี่ยงไปรางนั้น จึงพร้อมยิงเป็นคู่เสมอ
   pairUp(r, H, K) {
@@ -638,8 +686,8 @@ export class Sim {
   // ลูกบอลที่ร่วงจากกล่องบนชั้น (หรือจากที่ไหนก็ตาม) ตกผ่านปากตะกร้าก็อยู่ในตะกร้าจริง ๆ ต่อเนื่องจากความเร็วเดิม
   catchTop(r) {
     for (const o of this.balls) {
-      if (o.st !== 'live' || o.p.y < .482 || o.p.y > .717 || o.b.velocity.y > .3 || (o.by && o.t < .5)) continue; const [f, l] = this.loc(r, o.p.x, o.p.z), top = o.p.y < .594 && f > -.020 && f < .155 && l > -.172 && l < .100, well = o.p.y > .622 && f > -.165 && f <= -.020 && Math.abs(l) < .105; if (!top && !well) continue;   // ปากตะกร้า หรือปากหอลิฟต์ที่เปิดด้านบน
-      const v = o.b.velocity, u = r.b.velocity, c = Math.cos(r.h), n = Math.sin(r.h), x = v.x - u.x, z = v.z - u.z, y = o.p.y; o.q.copy(o.b.quaternion); this.dead(o, 'rob'); o.rob = r; o.at = top ? 'hop' : 'lift'; o.L = [f, y, l]; o.V = [x * c - z * n, v.y, x * n + z * c]; if (well) { o.W = [[Math.max(f, -.060), .638], [-.030, .638], [0, .632]]; o.i = 0 } r.load.push(o); r.ammo = r.load.length; this.say('suck', { r });
+      if (o.st !== 'live' || o.p.y < .482 || o.p.y > .717 || o.b.velocity.y > .3 || (o.by && o.t < .5)) continue; const [f, l] = this.loc(r, o.p.x, o.p.z), top = o.p.y < r.rim + .061 && f > -.020 && f < .155 && l > -.172 && l < .100, well = !top && (r.twin ? o.p.y > .50 && o.p.y < .60 : o.p.y > .622) && f > -.165 && f <= -.020 && Math.abs(l) < .105; if (!top && !well) continue;   // ปากตะกร้า หรือปากหอลิฟต์ที่เปิดด้านบน
+      const v = o.b.velocity, u = r.b.velocity, c = Math.cos(r.h), n = Math.sin(r.h), x = v.x - u.x, z = v.z - u.z, y = o.p.y; o.q.copy(o.b.quaternion); this.dead(o, 'rob'); o.rob = r; o.at = top ? 'hop' : 'lift'; o.L = [f, y, l]; o.V = [x * c - z * n, v.y, x * n + z * c]; if (well) { o.W = r.twin ? [[Math.max(f, -.060), .505], ...LIFT2.slice(-2)] : [[Math.max(f, -.060), .638], [-.030, .638], [0, .632]]; o.i = 0 } r.load.push(o); r.ammo = r.load.length; this.say('suck', { r });
     }
   }
   // หลังขยับหุ่นแล้ว: ตำแหน่งลูกบอลในตัวหุ่นตามพิกัดหุ่นจริง
@@ -682,12 +730,12 @@ export class Sim {
   }
   // หุ่นตั้งกรวยที่ล้ม: ใบพัดล่างหน้าหุ่น ล้อปากดูดข้างซ้าย (ตอนกดดูด) หรือก้ามที่กดทับกรวยแล้วลากถอย: ขอบบนของฐานถูกดึงลง กรวยหมุนรอบขอบล่างที่ยันพื้นจนลุกขึ้นตั้ง
   tipUp(r) {
-    if (!r.human || this.phase === 'auto' || r.tow) return; const c = Math.cos(r.h), n = Math.sin(r.h), u = r.b.velocity, w = r.b.angularVelocity.y, S = [], arm = this.armAt(r); if (r.intake && r.la < .9) S.push([...arm, ARM.R[0], 0, -.158, .134, .62 * r.tw[0]]); if ((r.suck || r.pass) && !r.twin) S.push([.2575, .128, .028, 1, BF - .105, BF + .105, MOUTH.U]);
+    if (!r.human || this.phase === 'auto' || r.tow) return; const K0 = r.twin ? r.bk : r, c = Math.cos(K0.h), n = Math.sin(K0.h), u = r.b.velocity, w = r.b.angularVelocity.y, S = [], arm = this.armAt(r); if (r.intake && r.la < .9) S.push([...arm, ARM.R[0], 0, -.158, .134, .62 * r.tw[0]]); if ((r.suck || r.pass) && !r.twin) S.push([.2575, .128, .028, 1, BF - .105, BF + .105, MOUTH.U]);
     const on = r.pr, [gx, gz] = this.gp(r, REACH), mx = u.x + w * (gz - r.z), mz = u.z - w * (gx - r.x);
     for (const it of this.items) {
       if (it.kind !== 'cone' || it.st !== 'free' || it.p.y > .2 || hyp(it.p.x - r.x, it.p.z - r.z) > .62) continue; const K = it.hk && it.hk.r === r ? it.hk : null; it.hk = null; if (!S.length && !on && !K) continue;
       const b = it.b, o = b.position, v = b.velocity, g = b.angularVelocity, P = this.conePts(it), A = b.quaternion.vmult(YAX), h = hyp(A.x, A.z) || 1; let hook = null;
-      const J = this.brush(r, it, P, S, 90, .8, 4, (i, p, q) => { const ox = q[3] ? -n : c, oz = q[3] ? -c : -n, e = (A.x * ox + A.z * oz) / h; if (i < 16 && p[1] > .045 && e > .55) hook = [ox, oz, q[3]] });
+      const J = this.brush(K0, it, P, S, 90, .8, 4, (i, p, q) => { const ox = q[3] ? -n : c, oz = q[3] ? -c : -n, e = (A.x * ox + A.z * oz) / h; if (i < 16 && p[1] > .045 && e > .55) hook = [ox, oz, q[3]] });
       // เกาะขอบฐานแล้ว ใบยางยาวและอ่อนจึงเกาะต่อจนฐานราบพื้น ตราบที่ใบพัดยังหมุนและฐานยังอยู่ใต้ใบ
       const drag = -(mx * A.x + mz * A.z) / h; if (K && K.side === 3 ? drag > -.05 && r.t3 > this.t - .1 && !r.held && !r.rel : on && on.it === it && on.base && A.y < .6 && drag > .04 && drag > .8 * hyp(mx, mz)) hook = [A.x / h, A.z / h, 3];
       else if (on && on.it === it && on.base && A.y < .6 && hyp(mx, mz) > .04) {   // นิ้วเกี่ยวขอบฐานแต่ลากเฉียง: ปลายกรวยปัดตามไปอยู่ข้างหลังทิศที่ลาก
@@ -749,22 +797,22 @@ export class Sim {
   // ผิวหุ่นที่ชนกรวยได้: แขนปัด แกนใบพัด ก้าม ขาหนีบ และล้อ ตามรูปทรงที่วาดจริง (เปิดเฉพาะตอนมีกรวยอยู่ใกล้)
   coat(r) {
     const b = r.b, near = this.items.some(i => i.kind === 'cone' && i.st === 'free' && hyp(i.p.x - r.x, i.p.z - r.z) < .7); if (!near && !r.coated) return; r.coated = near; const pick = !r.human && this.items.some(i => i.kind === 'cone' && i.st === 'free' && i.res === r && i.p.y < .2 && hyp(i.p.x - r.x, i.p.z - r.z) < .6), S = near ? this.shell(r) : [];
-    r.cs.forEach((k, i) => { if (!k) return; const q = S[i], hide = !q || (i > 15 && i < 21 && (r.held || r.rel || r.let > 0)); b.shapes[k].collisionFilterMask = hide ? 0 : G.CONE; if (hide || ((r.pr || pick) && q.g === 1)) { b.shapes[k].collisionFilterMask = 0; return } b.shapeOffsets[k].set(...q.c); if (q.g === 3) b.shapeOrientations[k].setFromAxisAngle(ZAX, r.la) }); b.aabbNeedsUpdate = true;
+    r.cs.forEach((k, i) => { if (!k) return; const q = S[i], hide = !q || (i > 15 && i < 21 && (r.held || r.rel || r.let > 0)); b.shapes[k].collisionFilterMask = hide ? 0 : G.CONE; if (hide || ((r.pr || pick) && q.g === 1)) { b.shapes[k].collisionFilterMask = 0; return } b.shapeOffsets[k].set(...q.c); if (q.rz != null) b.shapeOrientations[k].setFromAxisAngle(ZAX, q.rz) }); b.aabbNeedsUpdate = true;
   }
   sweepTick(r) {
     this.tipUp(r);
     // ที่ปัดล่างหมุนตวัดเข้าหาหุ่น: ใบยางที่กดอยู่บนบล็อกดึงบล็อกให้ชิดหน้าหุ่นและพาไปด้วยกัน แรงมีเพดาน ออกตัวแรงไปก็หลุดได้
     // (cannon คิดแรงเสียดทานพื้นซ้ำทุกมุมสัมผัสจนฝืดเกินจริง 4 เท่า ก้อนที่ถูกกดอยู่จึงใช้ผิวลื่นแล้วหักแรงเสียดทานจริงเองในเพดานแรง)
     for (const it of this.items) if (it.lo && it.lo < this.t) { it.lo = 0; if (it.b) it.b.material = this.mP }
-    if (r.la < 1 && !r.tow && (r.drag || r.sweep > 0)) for (const it of this.items) {
+    if (r.la < 1 && !r.twin && !r.tow && (r.drag || r.sweep > 0)) for (const it of this.items) {
       if (it.st !== 'free' || (it.kind !== 'bonus' && it.kind !== 'letter') || it.p.y > .1) continue; const [f, l] = this.loc(r, it.p.x, it.p.z); if (f < .12 || f > .40 || l < -.20 || l > .18) continue; const [d, nx, ny] = this.roller(r, it); if (d > ARM.R[0] + .004) continue;
       const b = it.b, v = b.velocity, u = r.b.velocity, w = r.b.angularVelocity.y, C = Math.cos(r.h), N = Math.sin(r.h), dx = it.p.x - r.x, dz = it.p.z - r.z, ex = u.x + w * dz - v.x, ez = u.z - w * dx - v.z, ef = ex * C - ez * N - .6 * r.tw[0] * Math.max(.4, -ny), el = ex * N + ez * C, af = clamp(ef * 60, -10, 10) * DT, al = clamp(el * 90, -8, 8) * DT, g = b.angularVelocity; it.lo = this.t + .05; b.material = this.mL; b.wakeUp(); v.x += af * C + al * N; v.z += -af * N + al * C; v.y -= 8 * DT; g.x *= .8; g.z *= .8; g.y += clamp((w - g.y) * 60, -60, 60) * DT;
     }
     if (r.sweep > 0) r.sweep -= DT; if (r.tow || !(r.sweep > 0 || (r.human && r.intake))) return; const c = Math.cos(r.h), n = Math.sin(r.h);
     for (const it of this.items) {
-      if (!this.sweepable(r, it)) continue; if (it.kind === 'cone') { if (hyp(it.p.x - r.x, it.p.z - r.z) < .5) this.shove(it, this.brush(r, it, this.conePts(it), [[ARM.up.f, r.ua, ARM.R[1] + .01, 0, -.225, .181, .6 * r.tw[1], true]], 30, 1, 1)); continue } const N = this.touch(r, it); if (!N || N[1] > -.25) continue; if (it.st === 'fort') { const { x, y, z } = it.p; this.free(it, x, y + .001, z, it.yaw) }
-      const b = it.b, v = b.velocity, u = r.b.velocity, [f] = this.loc(r, it.p.x, it.p.z), go = (f > .225 ? .8 : .1) * -N[1] * Math.min(1, 2 * r.tw[1]); b.wakeUp(); if (!(it.sw > this.t)) { v.y = .45 } it.sw = this.t + .4;
-      const q = 1 - Math.exp(-DT * 22), tx = u.x - go * c, tz = u.z + go * n; v.x += (tx - v.x) * q; v.z += (tz - v.z) * q;
+      if (!this.sweepable(r, it)) continue; if (it.kind === 'cone') { if (hyp(it.p.x - r.x, it.p.z - r.z) < .5) this.shove(it, this.brush(r, it, this.conePts(it), [[ARM.up.f, r.ua, ARM.R[1] + .01, 0, -.225, .181, .6 * r.tw[1], true]], 30, 1, 1)); continue } const N = this.touch(r, it); if (!N || N[1] > -.25) continue; if (r.twin && r.tw[1] > .2 && this.dropIn(r, it)) continue; if (it.st === 'fort') { const { x, y, z } = it.p; this.free(it, x, y + .001, z, it.yaw) }
+      const b = it.b, v = b.velocity, u = r.b.velocity, [f, l] = this.loc(r, it.p.x, it.p.z), T = r.twin && r.bay.length < 2 && (it.kind === 'bonus' || it.own === r.s), go = (T ? f > .235 ? .75 : .5 : f > .225 ? .8 : .1) * -N[1] * Math.min(1, 2 * r.tw[1]); b.wakeUp(); if (!(it.sw > this.t)) { v.y = r.twin ? .42 : .45 } it.sw = this.t + .4;
+      const q = 1 - Math.exp(-DT * 22), tx = u.x - go * c, tz = u.z + go * n; v.x += (tx - v.x) * q; v.z += (tz - v.z) * q; if (T && f < .30) { const k = [0, 1].filter(k => !r.bay.some(b => b.ln === k)).map(k => TWIN.lane[k] - l).sort((a, b) => Math.abs(a) - Math.abs(b))[0], e = (clamp(k * 6, -.35, .35) - (v.x - u.x) * n - (v.z - u.z) * c) * q; if (Math.abs(k) < .11) { v.x += e * n; v.z += e * c } }   // แผ่นประคองปากช่องพาบล็อกเข้าแนวช่อง
       // ใบแข็ง: บล็อกที่กระดกขึ้นมาอัดใบลึกถูกใบดันกลับลงไป
       const e = ARM.R[1] * r.upR - .008 - N[2]; if (e > 0) { const X = N[0] * c, Z = -N[0] * n, w = Math.min(e * 18, .5) - ((v.x - u.x) * X + v.y * N[1] + (v.z - u.z) * Z); if (w > 0) { v.x += w * X; v.y += w * N[1]; v.z += w * Z } b.angularVelocity.scale(.9, b.angularVelocity) }
     }
@@ -774,34 +822,33 @@ export class Sim {
   // เปลือกหุ่นที่บล็อกห้ามผ่าน (พิกัดหุ่น [หน้า0, หน้า1, สูง0, สูง1, ขวา0, ขวา1]) ตามชิ้นส่วนที่วาดจริง: กลุ่ม 0 ติดตัวถัง, 1 ขยับตามก้าม, 2 แขนบน, 3 แขนล่าง
   shell(r) {
     const o = [], a = (g, f0, f1, h0, h1, l0, l1, A = I3) => o.push({ g, c: [(f0 + f1) / 2, (h0 + h1) / 2, (l0 + l1) / 2], h: [(f1 - f0) / 2, (h1 - h0) / 2, (l1 - l0) / 2], A }), y = r.lift, u = r.ua;
-    a(0, -.162, .160, .004, .332, -.211, .211); a(0, -.162, -.038, .332, .66, -.137, .107); a(0, -.036, .159, .332, .53, -.179, .109); if (r.twin) { a(0, TWIN.gun - .0965, TWIN.gun + .0965, .352, .49, .107, .190); a(0, .054, .104, .037, .533, -.211, -.201) } else { a(0, -.06, .06, .352, .49, .107, .190); a(0, .054, .078, .037, .533, -.211, -.201) }
+    if (r.twin) a(0, -.162, TWIN.back, .004, .345, -.211, .211); else a(0, -.162, .160, .004, .332, -.211, .211); a(0, -.162, -.038, .332, r.twin ? TWIN.top : .66, -.137, .107); if (r.twin) { a(0, -.036, .090, .338, TWIN.rim, -.179, .109); a(0, TWIN.gun - .0965, TWIN.gun + .0965, .352, .49, .107, .190) } else { a(0, -.036, .159, .332, .53, -.179, .109); a(0, -.06, .06, .352, .49, .107, .190) } a(0, .054, .078, .037, .533, -.211, -.201);
     for (const e of [-1, 1]) for (const f of [-.12, .12]) a(0, f - .072, f + .072, .001, .076, e * .1885 - .023, e * .1885 + .023);
-    if (r.twin) {   // ก้ามใบพัด: เพลาหลังอยู่กับที่ เพลากลางกับหน้าเลื่อนหนีบกรวยได้ (ลำดับชิ้น 16 กับ 20 = ใบพัดที่หนีบของ)
-      const X = TWIN.axis, [c0] = TWIN.col, p = this.twinJaw(r), i = GF - p, j = GF + p, q = .0160, w = f => a(1, f - q, f + q, y - .046, y + .046, X - q, X + q), m = (f, w = .012) => a(1, f - w, f + w, y + .083, y + .098, X - .0135, -.2125), t = f => a(1, f - .0125, f + .0125, y + .090, y + .129, X - .0125, X + .0125);
-      w(c0); m(c0); a(1, -.1, .244, y - .036, y + .098, -.2215, -.2125); t(c0); a(1, -.093, .243, y + .0865, y + .0985, -.2292, -.2125); { const s = Math.max(.533, y + .070); a(1, .080, .103, s - .49, s, -.2125, -.2020) } a(1, .054, .104, y - .034, y + .064, -.2145, -.2005);
-      w(i); m(i, .0195); t(j); m(j); w(j); this.arms2(r, a, y, u); return this.lowShell(r, o);
-    }
-    a(0, -.161, -.123, .085, .121, -.278, -.2); a(0, -.160, -.128, .107, .134, -.274, -.241);
+    if (r.twin) { a(0, TWIN.back, TWIN.lip, .040, .063, -.211, .211); a(0, .090, .159, .394, TWIN.rim, -.179, .109); o[9].x = o[10].x = 1 } else { a(0, -.161, -.123, .085, .121, -.278, -.2); a(0, -.160, -.128, .107, .134, -.274, -.241) }
     a(1, .013, .093, y + .070, y + .136, -.235, -.2); a(1, .013, .045, y - .007, y + .072, -.233, -.2); a(1, .044, .088, y - .013, y + .028, -.215, -.2); a(1, .018, .242, y - .004, y + .019, -.223, -.2); a(1, .242, .252, y - .013, y + .055, -.234, -.2);
     const wide = r.rel ? (r.gw || .06) + .006 : .077, p = wide + ((r.gw || .06) - wide) * r.close, j = GF - p, k = GF + p;
     a(1, j - .006, j, y - .050, y + .050, -.281, -.21); a(1, j - .041, j - .006, y + .026, y + .050, -.281, -.21); a(1, j - .062, j - .016, y + .029, y + .076, -.271, -.249); a(1, j - .071, j - .032, y + .008, y + .025, -.279, -.240); a(1, k, k + .006, y - .050, y + .050, -.281, -.21);
     this.arms2(r, a, y, u); return this.lowShell(r, o);
   }
-  // ระยะจากกลางร่องหน้าถึงแกนใบพัดที่หนีบกรวยอยู่ (ผิวใบแตะผิวกรวยพอดี)
-  twinJaw(r) { const g = r.gw || .06, to = g >= .06 ? .08 : Math.sqrt(Math.max(.0004, (g + .020) ** 2 - .028 ** 2)), w = r.rel ? Math.min(.08, to + .006) : .08; return w + (to - w) * r.close }
   arms2(r, a, y, u) {
     a(2, .257, .293, u - .018, u + .018, -.225, .181); a(2, .223, .306, u - .011, u + .037, .140, .160); a(2, .223, .306, u - .011, u + .037, -.210, -.190); a(2, .126, .256, u + .004, u + .044, .146, .176); a(2, .126, .256, u + .004, u + .044, -.204, -.172); a(2, .176, .187, u + .012, u + .036, -.19, .14);
   }
   lowShell(r, o) {
-    if (r.la < 1.35) { const c = Math.cos(r.la), n = Math.sin(r.la), A = [[c, n, 0], [-n, c, 0], [0, 0, 1]], b = (t0, t1, w, l0, l1) => { const t = (t0 + t1) / 2; o.push({ g: 3, c: [ARM.low[0] + t * c, ARM.low[1] + t * n, (l0 + l1) / 2], h: [(t1 - t0) / 2, w, (l1 - l0) / 2], A, bl: w > .015 }) }; b(.05, .195, .011, -.147, -.131); b(.05, .195, .011, .112, .119); b(.107, .129, .004, -.131, .112); b(ARM.low[2] - .018, ARM.low[2] + .018, .018, -.16, .137) }
+    if (r.twin) {   // ผนังข้างช่องดูดบล็อก แผ่นเอียงประคองเข้ากลางช่อง เสาท่อนสอง และแขนดูดลูกชั้นบนที่ท้ายหุ่น
+      const W = TWIN, [w0, w1] = W.wall, x = (f0, f1, h0, h1, l0, l1) => o.push({ g: 0, x: 1, c: [(f0 + f1) / 2, (h0 + h1) / 2, (l0 + l1) / 2], h: [(f1 - f0) / 2, (h1 - h0) / 2, (l1 - l0) / 2], A: I3 });
+      for (const e of [-1, 1]) { const s = (a, b) => e > 0 ? [a, b] : [-b, -a]; x(W.back, W.lip, .063, .100, ...s(w0, .211)); x(W.back, W.lip, .160, .345, ...s(w1, .200)); x(W.lip, W.nose, .100, .250, ...s(w1 + .004, .200)); const t = Math.atan2(.06, w1 - w0), C = Math.cos(t), N = Math.sin(t) * e, q = .006; o.push({ g: 0, x: 1, rx: -e * t, c: [(W.back + W.lip) / 2, .130 - q * C, e * ((w0 + w1) / 2 + q * Math.sin(t))], h: [(W.lip - W.back) / 2, q, .036], A: [[1, 0, 0], [0, C, -N], [0, N, C]] }) }
+      x(.090, .112, .372, .394, -.179, .109); x(.112, .135, .381, .394, -.179, .109); const s = Math.max(.533, r.lift + .045); o.push({ g: 0, c: [.066, s - .245, -.194], h: [.012, .245, .005], A: I3 });
+      const M = W.arm, a = M.a, [px, py] = this.trayAt(r.ba), c = -Math.cos(a), n = Math.sin(a), X = -px - M.L * c, Y = py - M.L * n, A = [[c, n, 0], [-n, c, 0], [0, 0, 1]], b = (t0, t1, w, l0, l1) => { const t = (t0 + t1) / 2; o.push({ g: 4, rz: PI - a, c: [X + t * c, Y + t * n, (l0 + l1) / 2], h: [(t1 - t0) / 2, w, (l1 - l0) / 2], A, bl: w > .015 }) }; for (const e of [-1, 1]) b(-.012, W.arm.L + .008, .009, e * .158 - .006, e * .158 + .006); b(W.arm.L - .018, W.arm.L + .018, .018, -.150, .150);
+    }
+    if (r.la < 1.35) { const g = r.twin ? -1 : 1, c = g * Math.cos(r.la), n = Math.sin(r.la), A = [[c, n, 0], [-n, c, 0], [0, 0, 1]], b = (t0, t1, w, l0, l1) => { const t = (t0 + t1) / 2; o.push({ g: 3, rz: g < 0 ? PI - r.la : r.la, c: [g * ARM.low[0] + t * c, ARM.low[1] + t * n, g * (l0 + l1) / 2], h: [(t1 - t0) / 2, w, (l1 - l0) / 2], A, bl: w > .015 }) }; b(.05, .195, .011, -.147, -.131); b(.05, .195, .011, .112, .119); b(.107, .129, .004, -.131, .112); b(ARM.low[2] - .018, ARM.low[2] + .018, .018, -.16, .137) }
     return o;
   }
   // กันบล็อกทะลุทุกอย่าง: หลังฟิสิกส์แต่ละก้าว หาทุกคู่ที่ยังจมกันแล้วดันออก รอบแรก ๆ บล็อกเป็นฝ่ายหลบ ถ้าโดนหนีบจนหลบไม่ได้ (พิงกำแพง/ป้อม/แถวบล็อก) หุ่นหรือแขนเป็นฝ่ายถอย
   // ผิวหุ่นสำหรับลูกบอล: ช่องหน้ากลางหุ่นเปิดให้ลูกเข้า ใบยางของที่ปัดไม่นับ (ใบพัดลากลูกเอง) thin = ชิ้นส่วนด้านหน้าที่ลูกซึ่งกำลังถูกปัดเข้าต้องลอดผ่าน
   shellB(r) {
-    const o = this.shell(r).slice(1).filter(s => !(s.g === 2 && s.c[0] === .275) && !s.bl), a = (f0, f1, h0, h1, l0, l1) => o.push({ g: 0, c: [(f0 + f1) / 2, (h0 + h1) / 2, (l0 + l1) / 2], h: [(f1 - f0) / 2, (h1 - h0) / 2, (l1 - l0) / 2], A: I3 });
-    a(-.162, .110, .004, .332, -.211, .211); for (const e of [-1, 1]) a(.110, .160, .004, .332, e * .1585 - .0525, e * .1585 + .0525); a(-.160, .035, .332, .669, .103, .109); a(-.040, .035, .332, .669, -.181, -.175);
-    if (r.twin) a(TWIN.gun - .0965, .160, .485, .533, .106, .195); a(.136, .160, .332, .533, .159, .170); a(.116, .167, .485, .533, .106, .170); a(.158, .166, .503, .531, -.177, .107); a(.152, .160, .087, .112, -.105, .105); return o;   // เสามุมขวาหน้า ขอบปากตะกร้า และคานเหนือช่องดูดล่าง
+    const g = r.twin ? -1 : 1, o = this.shell(r).slice(1).filter(s => !(s.g === 2 && s.c[0] === .275) && !s.bl && !s.x), a = (f0, f1, h0, h1, l0, l1) => o.push({ g: 0, c: [g * (f0 + f1) / 2, (h0 + h1) / 2, (l0 + l1) / 2], h: [(f1 - f0) / 2, (h1 - h0) / 2, (l1 - l0) / 2], A: I3 }), A = (f0, ...q) => a(...(g < 0 ? [-q[0], -f0, ...q.slice(1)] : [f0, ...q]));
+    a(-.162, .110, .004, .332, -.211, .211); for (const e of [-1, 1]) a(.110, .162, .004, .332, e * .1585 - .0525, e * .1585 + .0525); if (!r.twin) { A(-.160, .035, .332, .669, .103, .109); A(-.040, .035, .332, .669, -.181, -.175) }
+    if (r.twin) { A(TWIN.gun - .0965, .160, .485, .533, .106, .195); A(.158, .166, r.rim - .03, r.rim, -.177, .107); A(-.037, .160, .52, r.rim, .105, .110); A(-.037, .160, .52, r.rim, -.182, -.177); a(.158, .162, .125, .240, -.105, .105); a(.158, .162, .330, TWIN.top, -.105, .105); A(-.040, -.036, .52, r.rim, -.182, .110) } A(.136, .160, .332, .533, .159, .170); A(.116, .167, .485, .533, .106, .170); if (!r.twin) { a(.158, .166, .503, .531, -.177, .107); a(.152, .160, .087, .112, -.105, .105) } return o;   // เสามุมขวาหน้า ขอบปากตะกร้า และคานเหนือช่องดูดล่าง
   }
   // กันลูกบอลทะลุ: หลังคิดฟิสิกส์ทุกจังหวะ ดันลูกที่จมเกิน 2 มม. ออกจากหุ่น โครงสนาม ป้อม และพื้น ลูกที่ถูกหุ่นอัดกับกำแพงจะปลิ้นออกด้านข้าง ถ้ายังออกไม่ได้หุ่นต้องหยุด
   unsinkBalls() {
@@ -866,7 +913,7 @@ export class Sim {
             if (Math.abs(s.c[2] - Q.c[2]) > s.h[2] + .104 || Math.abs(s.c[0] - Q.c[0]) > (s.g === 3 ? s.h[0] + s.h[1] : s.h[0]) + .104 || Math.abs(s.c[1] - Q.c[1]) > (s.g === 3 ? s.h[0] + s.h[1] : s.h[1]) + .104) continue;
             const D = sink(Q, s); if (D <= S0) continue; worst = Math.max(worst, D); const d = step(D), f = HN[0], y = HN[1], l = HN[2]; HN[0] = f * c + l * n; HN[2] = -f * n + l * c; const X = HN[0], Z = HN[2];
             if (o.rob) { push(o.rob, X * d / 2, Z * d / 2); push(r, -X * d / 2, -Z * d / 2) }
-            else { const w = !o.free ? 0 : ph === 0 ? 1 : ph === 1 ? .5 : 0; if (w) { move(d, w); o.ref = r } if (w < 1) { if (Math.abs(y) > .7) { if (y < 0) { if (s.g === 1) r.lift += d * (1 - w); else if (s.g === 2) r.ua += d * (1 - w); else if (s.g === 3) r.la += d * (1 - w) / Math.max(.07, Q.c[0] - ARM.low[0]); if (s.g) r.sh = null } } else push(r, -X * d * (1 - w), -Z * d * (1 - w)) } }
+            else { const w = !o.free ? 0 : ph === 0 ? 1 : ph === 1 ? .5 : 0; if (w) { move(d, w); o.ref = r } if (w < 1) { if (Math.abs(y) > .7) { if (y < 0) { if (s.g === 1) r.lift += d * (1 - w); else if (s.g === 2) r.ua += d * (1 - w); else if (s.g === 3) r.la += d * (1 - w) / Math.max(.07, (r.twin ? -Q.c[0] : Q.c[0]) - ARM.low[0]); if (s.g) r.sh = null } } else push(r, -X * d * (1 - w), -Z * d * (1 - w)) } }
             Q.c[0] = (P.c[0] - r.x) * c - (P.c[2] - r.z) * n; Q.c[1] = P.c[1]; Q.c[2] = (P.c[0] - r.x) * n + (P.c[2] - r.z) * c; if (!r.sh) break;
           }
         }
@@ -875,7 +922,8 @@ export class Sim {
           if (o.rob) { if (j.free) { const w = ph === 0 ? 1 : ph === 1 ? .5 : 0; shift(j, -n[0] * d * w, -n[1] * d * w, -n[2] * d * w); if (w) j.ref = o.rob; if (w < 1) push(o.rob, n[0] * d * (1 - w), n[2] * d * (1 - w)) } else if (j.rob) { push(o.rob, n[0] * d / 2, n[2] * d / 2); push(j.rob, -n[0] * d / 2, -n[2] * d / 2) } else push(o.rob, n[0] * d, n[2] * d) }
           else if (!o.free) continue; else if (j.free) { shift(o, n[0] * d / 2, n[1] * d / 2, n[2] * d / 2); shift(j, -n[0] * d / 2, -n[1] * d / 2, -n[2] * d / 2) } else if (!j.rob) shift(o, n[0] * d, n[1] * d, n[2] * d) } }
         // บล็อกกับป้อม โครงสนาม และพื้น: ของพวกนี้ไม่ขยับ จึงทำท้ายสุดของรอบ
-        const solid = (K, q) => { const D = sink(P, K); if (D <= S0) return; worst = Math.max(worst, D); const d = step(D); if (!o.rob) { if (!o.free) return; if (q && ph === 2) pushF(q, -HN[0] * d, -HN[2] * d); else shift(o, HN[0] * d, HN[1] * d, HN[2] * d) } else if ((!o.bay || o.rob.twin) && HN[1] > .7) { o.rob.lift += d; for (const k of o.K) k.c[1] += d; o.rob.sh = null } else { const w = o.bay && !o.rob.twin ? .5 : 0, x = HN[0], z = HN[2]; if (w) shift(o, x * d * w, 0, z * d * w); push(o.rob, x * d * (1 - w), z * d * (1 - w)) } };
+        if (o.i.fl === 2) continue;   // กำลังพลิกข้ามขอบโต๊ะลงช่อง: เส้นทางคิดจากขอบจริงอยู่แล้ว
+        const solid = (K, q) => { const D = sink(P, K); if (D <= S0) return; worst = Math.max(worst, D); const d = step(D); if (!o.rob) { if (!o.free) return; if (q && ph === 2) pushF(q, -HN[0] * d, -HN[2] * d); else shift(o, HN[0] * d, HN[1] * d, HN[2] * d) } else if (!o.bay && HN[1] > .7) { o.rob.lift += d; for (const k of o.K) k.c[1] += d; o.rob.sh = null } else { const w = o.bay ? .5 : 0, x = HN[0], z = HN[2]; if (w) shift(o, x * d * w, 0, z * d * w); push(o.rob, x * d * (1 - w), z * d * (1 - w)) } };
         for (const q of o.F) for (const K of boxes(q)) solid(K, q); for (const K of o.S) solid(K);
         if (o.free) { const e = P.h[0] * (Math.abs(P.A[0][1]) + Math.abs(P.A[1][1]) + Math.abs(P.A[2][1])) - P.c[1]; if (e > S0) { worst = Math.max(worst, e); shift(o, 0, step(e), 0) } }
       }
@@ -907,8 +955,8 @@ export class Sim {
   // ผู้เล่นคีบเองไม่มีตัวช่วยเล็ง: ก้ามหุบตรงที่อยู่ ของต้องอยู่ระหว่างขาหนีบและได้ระดับจริงถึงจะติด ติดแล้วก้ามจึงดึงของเข้ากลาง
   pinch(r) {
     if (!this.running || r.rel || r.snap > 0 || (r.held && r.held.from[3] < .3)) return false; if (r.tow) { r.tow = null; return true }
-    if (r.held) return this.letGo(r); if (r.twin && r.bay.length) { this.say('info', { txt: 'ก้ามมีบล็อกอยู่ พ่นออกก่อนจึงคีบของอื่นได้' }); return false } let it = null, bq = .052; const wd = r.twin ? .064 : .079;
-    for (const i of this.items) { if (!this.usable(r, i) || i.st === 'fixed') continue; const [u, v] = this.gl(r, i.p.x, i.p.z), e = Math.abs(u - REACH), lie = this.lying(i), hw = lie ? this.girth(r, i) : HALF[i.kind]; if (r.twin && (i.kind === 'letter' || i.kind === 'bonus')) continue; if (e < bq && Math.abs(v) < wd - hw && Math.abs(i.p.y - (lie ? 0 : GRIP[i.kind] || 0) - r.lift) < .05) { bq = e; it = i } }
+    if (r.held) return this.letGo(r); let it = null, bq = .052; const wd = .079;
+    for (const i of this.items) { if (!this.usable(r, i) || i.st === 'fixed') continue; const [u, v] = this.gl(r, i.p.x, i.p.z), e = Math.abs(u - REACH), lie = this.lying(i), hw = lie ? this.girth(r, i) : HALF[i.kind]; if (e < bq && Math.abs(v) < wd - hw && Math.abs(i.p.y - (lie ? 0 : GRIP[i.kind] || 0) - r.lift) < .05) { bq = e; it = i } }
     if (!it) { r.snap = .5; this.say('miss', { r }); return false } this.catch(r, it); return true;
   }
   // กรวยล้มอยู่ไหม และครึ่งความกว้างที่ขาหนีบต้องอ้าคร่อม
@@ -1131,12 +1179,8 @@ export class Sim {
   // ช่องว่างกลางก้ามคร่อมเสาอยู่ไหม: เสาลอดระหว่างขาหนีบได้ ใช้รูปทรงจริงของก้ามแทนกล่องกันชนรวม
   slot(r) { if (r.held) return !!(r.held.ph && r.held.ph.on); const [x, z] = this.gp(r, REACH), p = this.postAt(x, z); if (!p) return false; const [u, v] = this.gl(r, p[0], p[1]); return u > .265 && Math.abs(v) < .045 }
   claw(r, y) { const o = .077 - (.077 - (r.gw || .06)) * r.close - .049; return CLAW.reduce((m, [f0, f1, y0, y1, l0, l1], i) => m + this.solid(r, [GF + f0 + (i === 0 ? -o : i === 1 ? o : 0), GF + f1 + (i === 0 ? -o : i === 1 ? o : 0), y + y0, y + y1, l0, l1]), 0) }
-  // หุ่นแบบที่สอง: ก้าม บล็อกในก้าม และรางท่อนสองที่ยืดขึ้น จะชนโครงสนามลึกเท่าไรถ้าก้ามอยู่สูง y
-  twinHit(r, y) {
-    const [f0, f1, y0, y1, l0, l1] = TWIN.box, p = this.twinJaw(r), X = TWIN.axis, one = f => [f - .02, f + .02, y + y0, y + y1, X - .020, l1], top = Math.max(.533, y + .070);
-    let m = (this.slot(r) ? [one(TWIN.col[0]), one(GF - p), one(GF + p)] : [[f0, f1, y + y0, y + y1, l0, l1]]).reduce((s, q) => s + this.solid(r, q), 0); if (top > .54) m += this.solid(r, [.080, .103, .533, top, -.2125, -.2020]);
-    for (const b of r.bay) m += this.solid(r, [b.X[0] - .058, b.X[0] + .058, y + b.hy - .058, y + b.hy + .058, b.X[2] - .058, b.X[2] + .058]); return m;
-  }
+  // หุ่นแบบที่สอง: รางท่อนสองที่ยืดตามก้ามขึ้นไป จะชนโครงสนามลึกเท่าไรถ้าก้ามอยู่สูง y
+  mast(r, y) { const s = Math.max(.533, y + .045); return !r.twin || s < .54 ? 0 : this.solid(r, [.054, .078, .533, s, -.199, -.189]) }
   // ของที่ถืออยู่จะชนโครงสร้างไหมถ้าก้ามอยู่สูง y
   heldHits(r, y) {
     const p = r.held.p, w = .056, f = this.fort[r.s], o = this.fort[-r.s]; y += GRIP[r.held.kind] || 0; if (this.statics.some(a => p.x + w > a[0] && p.x - w < a[1] && y + w > a[2] + .004 && y - w < a[3] - .002 && p.z + w > a[4] && p.z - w < a[5])) return true;
@@ -1150,6 +1194,7 @@ export class Sim {
   }
   // ผู้เล่นกดเดินหน้าเข้าแท่นกลางแต่เยื้องนิดเดียว หัวก้ามหรือที่ปัดจะไปค้ำหน้าเสา: ไถลข้างเข้าช่องระหว่างเสาให้เองจนพ้น แล้วเข้าได้สุดโดยไม่มีชิ้นไหนทะลุเสา (คืนความเร็วไปทางขวาของหุ่น)
   slideIn(r) {
+    if (r.twin && r.wt > 0 && r.wt < .9 && !r.tow) { const d = r.bay.filter(i => i.kind === 'letter').map(i => this.slotAt(r, TWIN.lane[i.ln])).sort((a, b) => Math.abs(a) - Math.abs(b))[0]; if (d != null && Math.abs(d) < .05) return clamp(d * Math.cos(r.h) * 9, -.25, .25) }
     if (!r.human || this.phase === 'auto' || r.tow || r.rel || r.pend > 0 || r.aiming > 0 || Math.abs(r.cmd.w) > .01 || Math.abs(r.x) > .66 || Math.abs(r.x) < .3 || Math.abs(r.z) > .2) return 0;
     const s = Math.sign(r.x), h = s < 0 ? 0 : PI, e = wrap(h - r.h), c = Math.cos(r.h), n = Math.sin(r.h), f = r.cmd.vx * c - r.cmd.vz * n, l = r.cmd.vx * n + r.cmd.vz * c; if (Math.abs(e) > .2 || f < .15 || Math.abs(l) > f * .35) return 0;
     if (r.hold != null) r.hold += clamp(wrap(h - r.hold), -DT, DT);
@@ -1197,13 +1242,14 @@ export class Sim {
     b.pair = r.tow || off ? own.b : null; if (r.tow) for (const o of [b, b.pair]) { const v = o.velocity, k = SPEED.tow / (hyp(v.x, v.z) || 1); if (k < 1) { v.x *= k; v.z *= k } }   // แรงดีดตอนจับป้อมต้องไม่ทำให้ลากเร็วเกินเพดาน
     // เสายก: เลือกความสูงให้เองตามสิ่งที่อยู่ตรงหน้า
     const man = r.human && this.phase !== 'auto'; r.near = live && !man ? this.find(r) : null; r.manualLift -= DT; r.let -= DT;
-    if (live && r.auto && r.manualLift <= 0) { const c = r.near || (r.lowTo === ARM.shelf ? null : this.find(r, true)); r.want = r.hi > this.t && r.held ? r.max : r.tall > this.t && !r.held ? Math.max(PARK, r.park) : c && c.do !== 'sweep' && c.do !== 'eject' ? c.y : r.held ? Math.max(.2, r.held.hh + .03) : r.park }
+    if (live && r.auto && r.manualLift <= 0) { const c = r.near || (r.lowTo === ARM.shelf ? null : this.find(r, true)); r.want = r.hi > this.t && r.held ? Math.min(r.max, LIFT_MAX) : r.tall > this.t && !r.held ? Math.max(PARK, r.park) : c && c.do !== 'sweep' && c.do !== 'eject' ? c.y : r.held ? Math.max(.2, r.held.hh + .03) : r.park }
+    if (r.twin && live && man && r.nf && !r.held && !r.rel && r.lift > .30 && r.lift < .46 && (r.manualLift <= 0 || r.sweep > 0)) r.want = PARK;   // ก้ามว่างค้างอยู่ระดับคานบนของป้อม: ลดหลบเอง จะได้จอดชิดปัดบล็อกได้
     if (r.pend > 0) { r.pend -= DT; if (r.near && Math.abs(r.near.y - r.lift) < .05) this.grip(r) }
     if (r.held && !man && r.held.from[3] < .8) r.want = Math.min(r.max, r.held.from[1] + (r.held.from[3] < .28 ? 0 : .035)); else if (r.held && !r.held.ph && !r.near && r.want < r.lift && this.heldHits(r, r.lift - .01)) r.want = r.lift;   // หยิบแล้วยกพ้นที่วางก่อน และไม่ลดของลงไปทะลุโครงสร้าง
-    r.lockZ = (r.lockZ || 0) - DT; if (r.lockZ <= 0) { const y = r.lift + clamp(clamp(r.want, r.held ? Math.max(.07, r.held.hh - (GRIP[r.held.kind] || 0)) : r.twin ? Math.max(TWIN.low, ...r.bay.map(b => .0605 - b.hy)) : man ? LOW : .07, r.max) - r.lift, -LIFT_V * DT, LIFT_V * DT), H = r.held && r.held.ph, J = y => r.twin ? this.twinHit(r, y) : man && this.slot(r) ? this.claw(r, y) : this.solid(r, [GF - .142, GF + .101, y - .051, y + .073, -.283, -.209]); if (y !== r.lift && !(H && y < r.lift && H.ey < (H.home ? -.002 : -.004)) && !(man && !r.held && !r.rel && y < r.lift && (this.t - (r.flip || -1) < .1 || (this.onCone(r, y) || { d: 0 }).d > .002)) && J(y) <= J(r.lift) + 1e-5) r.lift = y }   // ก้ามไม่กดลงหรือดันขึ้นทะลุโครงสนาม
+    r.lockZ = (r.lockZ || 0) - DT; if (r.lockZ <= 0) { const y = r.lift + clamp(clamp(r.want, r.held ? Math.max(.07, r.held.hh - (GRIP[r.held.kind] || 0)) : man ? LOW : .07, r.max) - r.lift, -LIFT_V * DT, LIFT_V * DT), H = r.held && r.held.ph, J = y => this.mast(r, y) + this.solid(r, [.013, .093, y + .072, y + .134, -.235, -.200]) + (man && this.slot(r) ? this.claw(r, y) : this.solid(r, [GF - .142, GF + .101, y - .051, y + .073, -.283, -.200])); if (y !== r.lift && !(H && y < r.lift && H.ey < (H.home ? -.002 : -.004)) && !(man && !r.held && !r.rel && y < r.lift && (this.t - (r.flip || -1) < .1 || (this.onCone(r, y) || { d: 0 }).d > .002)) && J(y) <= J(r.lift) + 1e-5) r.lift = y }   // ก้ามไม่กดลงหรือดันขึ้นทะลุโครงสนาม
     if (!r.human && this.phase === 'final') this.spareShelf(r);
-    b.shapeOffsets[2].y = r.lift + (r.twin ? .037 : .012); const slot = man && this.slot(r); b.shapes[2].collisionFilterMask = slot || (r.rel && r.rel.a.by) ? G.WALL | G.FORT | G.ROB : G.WALL | G.STR | G.FORT | G.ROB; { const w = r.rel ? (r.gw || .06) + .006 : .077, op = r.twin ? this.twinJaw(r) : w + ((r.gw || .06) - w) * r.close + .004; for (const i of [18, 19]) { b.shapeOffsets[i].x = GF + (i === 18 ? -op : op); b.shapeOffsets[i].y = r.lift; b.shapes[i].collisionFilterMask = (r.held || r.rel || r.pr || r.let > 0 ? 0 : G.PROP) | (slot ? G.STR : 0) } } b.shapeOffsets[15].y = r.lift + .020; b.shapeOffsets[16].y = r.twin ? Math.max(.533, r.lift + .070) - .245 : r.lift + .066; { const pin = r.held && r.held.kind === 'pin', q = b.shapes[5], h = pin ? .1015 : .058; if (q.halfExtents.y !== h) { q.halfExtents.y = h; q.updateConvexPolyhedronRepresentation(); q.updateBoundingSphereRadius(); b.updateBoundingRadius(); b.aabbNeedsUpdate = true } b.shapeOffsets[5].y = r.lift + (r.held ? GRIP[r.held.kind] || 0 : 0) + (pin ? .0435 : 0) } b.shapes[5].collisionFilterMask = r.held && r.held.from[3] > .9 && !(r.near && r.near.do === 'place') ? G.WALL | (r.held.ph && r.held.ph.on ? 0 : G.STR) | G.FORT | G.ROB : 0; b.aabbNeedsUpdate = true;
-    if (r.twin) { b.shapeOffsets[5].x = GF; b.shapeOffsets[5].z = -REACH; b.shapes[7].collisionFilterMask = 0; for (const it of r.bay) { const k = it.ln ? 5 : 7; b.shapeOffsets[k].set(it.X[0], it.X[1], it.X[2]); b.shapes[k].collisionFilterMask = it.X[2] > -.30 ? G.WALL | G.STR | G.FORT | G.ROB : 0 } }   // บล็อกที่คีบอยู่ชนสนามและหุ่นคันอื่นได้จริง
+    b.shapeOffsets[2].y = r.lift + .012; const slot = man && this.slot(r); b.shapes[2].collisionFilterMask = slot || (r.rel && r.rel.a.by) ? G.WALL | G.FORT | G.ROB : G.WALL | G.STR | G.FORT | G.ROB; { const w = r.rel ? (r.gw || .06) + .006 : .077, op = w + ((r.gw || .06) - w) * r.close + .004; for (const i of [18, 19]) { b.shapeOffsets[i].x = GF + (i === 18 ? -op : op); b.shapeOffsets[i].y = r.lift; b.shapes[i].collisionFilterMask = (r.held || r.rel || r.pr || r.let > 0 ? 0 : G.PROP) | (slot ? G.STR : 0) } } b.shapeOffsets[15].y = r.lift + .020; b.shapeOffsets[16].y = r.lift + .066; { const pin = r.held && r.held.kind === 'pin', q = b.shapes[5], h = pin ? .1015 : .058; if (q.halfExtents.y !== h) { q.halfExtents.y = h; q.updateConvexPolyhedronRepresentation(); q.updateBoundingSphereRadius(); b.updateBoundingRadius(); b.aabbNeedsUpdate = true } b.shapeOffsets[5].y = r.lift + (r.held ? GRIP[r.held.kind] || 0 : 0) + (pin ? .0435 : 0) } b.shapes[5].collisionFilterMask = r.held && r.held.from[3] > .9 && !(r.near && r.near.do === 'place') ? G.WALL | (r.held.ph && r.held.ph.on ? 0 : G.STR) | G.FORT | G.ROB : 0; b.aabbNeedsUpdate = true;
+    if (r.twin) { const s = Math.max(.533, r.lift + .045); b.shapeOffsets[r.sg].y = s - .245; b.shapes[r.sg].collisionFilterMask = s > .54 ? G.WALL | G.STR | G.FORT | G.ROB : 0; r.bk.h = r.h + PI; r.bk.x = r.x; r.bk.z = r.z }   // รางท่อนสองชนสนามได้จริงเมื่อยืดขึ้น, bk = กรอบเดียวกันที่หันไปทางท้าย ใช้กับชุดดูดลูกบอล
     // ป้อมปืน
     r.spin = (r.spin || 0) - DT; if (r.trig > 0) { const t = r.trig - DT; r.trig = 0; if (live && !this.shoot(r)) r.trig = t }
     const h0 = r.sol ? r.sol.hd : null; r.sol = this.solve(r, .05); r.lead = h0 == null ? 0 : clamp(wrap(r.sol.hd - h0) / DT, -1.5, 1.5);
@@ -1241,7 +1287,7 @@ export class Sim {
     }
     this.sc = (this.sc || 0) - DT; if (this.sc <= 0) { this.sc = .2; this.scores = this.score() }
   }
-  setPhase(p) { this.phase = p; this.left = PHASES[p] || 0; this.duty = { '-1': {}, '1': {} }; for (const i of this.items) i.res = null; for (const r of this.robots) { r.gen = null; r.tow = null; r.drag = null; r.half = null; r.quick = false; r.td = 0; r.job = null; r.intake = true; r.pend = 0; if (p === 'manual' && r.human && !r.held) r.want = UP } this.say('phase', { p }) }
+  setPhase(p) { this.phase = p; this.left = PHASES[p] || 0; this.duty = { '-1': {}, '1': {} }; for (const i of this.items) i.res = null; for (const r of this.robots) { r.gulp = r.spew = 0; r.spl = null; r.gen = null; r.tow = null; r.drag = null; r.half = null; r.quick = false; r.td = 0; r.job = null; r.intake = true; r.pend = 0; if (p === 'manual' && r.human && !r.held) r.want = UP } this.say('phase', { p }) }
   next() {
     const p = this.phase, order = ['ready', 'auto', 'exchange', 'pre1', 'manual', 'modify', 'pre2', 'final', 'settle', 'done'];
     if (p === 'auto') this.exchange();
@@ -1364,7 +1410,7 @@ export class Sim {
   *put(r, x, z, h, front = false) {
     // กรวย: ยกขึ้นสุดให้พ้นหัวเสาตั้งแต่จุดตั้งหลัก แล้วค่อยเดินเข้าไปสวม
     const c = Math.cos(h), n = Math.sin(h), cone = r.held && r.held.kind === 'cone'; let ok = yield* this.go(r, front ? x - c * .32 : x + n * .22, front ? z + n * .32 : z + c * .22, h, 7);
-    if (ok && cone) for (let t = 0; t < 2 && r.lift < r.max - .012; t += DT) { r.hi = this.t + 3; this.drive(r, 0, 0, 0); yield } if (ok) ok = yield* this.straight(r, x, z, h); r.hi = 0;
+    if (ok && cone) for (let t = 0; t < 2 && r.lift < Math.min(r.max, LIFT_MAX) - .012; t += DT) { r.hi = this.t + 3; this.drive(r, 0, 0, 0); yield } if (ok) ok = yield* this.straight(r, x, z, h); r.hi = 0;
     if (!ok) { yield* this.drop(r); return false } const g = yield* this.act(r); yield* (front ? this.back(r) : this.away(r, -1)); if (!g) yield* this.drop(r); return g }
   *drop(r) { for (let i = 0; i < 4 && r.held; i++) { if (!r.near) this.grip(r); if (r.held) yield* this.away(r, -1, .2) } }
   crowd(r, x, z) { const o = !r.human && this.robots.find(o => o !== r && o.s === r.s && o.human); return !!o && this.phase !== 'auto' && hyp(x - o.x, z - o.z) < .58 }
@@ -1410,8 +1456,10 @@ export class Sim {
   }
   program(r) {
     const s = r.s, t = r.t, A = this.autoOf(r), F = s < 0 ? 0 : PI, W = -t * PI / 2, P = [], add = (txt, ...q) => P.push({ txt, q }), out = s * .72, X = s * D.exch.x;
-    if (this.baller(s) === r) { const z = t * s < 0 ? t * .085 : -t * .015; add('เข้าหอกลาง', 'go', s * .60, z, F); add('ดูดบอลจากหอกลางจนจบ auto', 'feed', s * .31, z, F); return this.split(r, P) }
+    if (this.baller(s) === r) { if (r.twin) { const z = t * .06; add('หันท้ายเข้าหอกลาง', 'go', s * .60, z, F + PI); add('ดูดบอลจากหอกลางจนจบ auto', 'feed', s * .33, z, F + PI); return this.split(r, P) } const z = t * s < 0 ? t * .085 : -t * .015; add('เข้าหอกลาง', 'go', s * .60, z, F); add('ดูดบอลจากหอกลางจนจบ auto', 'feed', s * .31, z, F); return this.split(r, P) }
     const m = this.spot(r), at = A.at || 0; add('เอียงแล้วพุ่งไปหน้า' + (at ? at < 0 ? 'คู่ซ้าย' : 'คู่ขวา' : 'อันที่ 2 3'), 'dash', out, m, F); add(at ? at < 0 ? 'ปัดคู่ซ้าย' : 'ปัดคู่ขวา' : 'ปัด 2 3', 'sweep', s * .30, m, F, A.block, out); let [b, o] = this.prize(r); if (!b) return this.split(r, P);
+    // หุ่นแบบ 2: บล็อกเข้าท้องตั้งแต่ตอนปัดแล้ว จึงวิ่งไปหน้าโซนโบนัสแล้วพ่นก้อนแต้มมากสุดลงโซน
+    if (r.twin) { const ln = (b[1] - m) * Math.cos(F) < 0 ? 0 : 1, x = X + t * TWIN.lane[ln]; add('พาโบนัส ' + b[0] + ' ไปหน้าโซน', 'go', x, t * .80, W); add('เข้าโซนโบนัส', 'line', x, t * (D.exch.z - .27), W, .6); add('พ่นโบนัสลงโซน', 'spew', ln); add('ถอยพ้นบล็อก', 'line', x, t * .72, W, .9); return this.split(r, P) }
     // หันหน้าตรงเข้าโต๊ะตลอด ไม่หมุนตามบล็อกที่ตก: เลื่อนข้างให้ตรงแนวบล็อกแต้มมากสุด เดินหน้าตรงไปกด แล้วพาไปวาง
     // มีโบนัสสองก้อนติดกัน: เยื้องหนีก้อนข้าง ๆ ไม่ให้ลากไปทั้งคู่ (โซนรับได้ก้อนเดียว) อันริมสุดเยื้องออกไม่ได้เพราะชนโครงกล่องปลายโต๊ะ จึงเอาก้อนถัดเข้ามาแทน
     const q = c => Math.abs(c[1]); if (o && q(b) > 1.1) [b, o] = [o, b]; const z = t * clamp(q(b) + (!o ? 0 : q(o) < q(b) ? .08 : q(b) > .6 ? -.08 : -.03), .44, .99); add('เลื่อนให้ตรงโบนัส ' + b[0], 'go', out, z, F); add('กดโบนัส ' + b[0], 'hook', s * HOOK, z, F); add('ลากออกจากโต๊ะ', 'line', X, z, F, .6); add('หันเข้าโซนโบนัส', 'go', X, t * .76, W); add('ลากเข้าโซนโบนัส', 'line', X, t * (D.exch.z - .235), W, .5);
@@ -1423,7 +1471,7 @@ export class Sim {
     const put = (txt, q, v) => { for (const [k, a, x, z, h] of this.moves(r, p, q)) out.push({ txt: (k === 'turn' ? `หมุน${a > 0 ? 'ซ้าย' : 'ขวา'} ${Math.round(Math.abs(a) * 180 / PI)}°` : (k === 'f' ? a > 0 ? 'เดินหน้า' : 'ถอยหลัง' : a > 0 ? 'สไลด์ขวา' : 'สไลด์ซ้าย') + ` ${n(a)} ซม.`) + ' · ' + txt, k, a, q: [k === 'turn' ? 'turn' : 'move', x, z, h, v] }); p = q };
     // ท่าเดิมทิศเดิมต่อกันรวมเป็นท่าเดียว ไม่ต้องหยุดคั่น
     const put2 = (...a) => { const i = out.length; put(...a); const A = out[i - 1], B = out[i]; if (A && B && A.k && A.k !== 'turn' && A.k === B.k && A.a * B.a > 0 && Math.abs((A.q[4] || SPEED.run) - (B.q[4] || SPEED.run)) < .5) { const d = A.a + B.a; B.a = d; B.q[4] = undefined; B.txt = B.txt.replace(/\d+ ซม\./, n(d) + ' ซม.'); out.splice(i - 1, 1) } };
-    for (const o of P) { const [op, x, z, h, a, b] = o.q; if (op === 'go') put2(o.txt, [x, z, h]); else if (op === 'line') put2(o.txt, [x, z, h], a); else { out.push(o); if (op !== 'lift') p = op === 'sweep' ? [b, z, h] : [x, z, h] } } return out;
+    for (const o of P) { const [op, x, z, h, a, b] = o.q; if (op === 'go') put2(o.txt, [x, z, h]); else if (op === 'line') put2(o.txt, [x, z, h], a); else { out.push(o); if (op !== 'lift' && op !== 'spew') p = op === 'sweep' ? [b, z, h] : [x, z, h] } } return out;
   }
   // ลองทุกลำดับท่าจากจุดหนึ่งไปอีกจุด (หมุนก่อน หมุนหลัง หรือหมุนคั่นกลาง) เลือกที่ไม่ชนสนามกับป้อมและใช้ท่าน้อย เดินหน้าก่อนสไลด์
   moves(r, [x0, z0, h0], [x1, z1, h1]) {
@@ -1461,12 +1509,13 @@ export class Sim {
     // หุ่นจริงไม่เคยวิ่งเหมือนเดิมทุกรอบ: ออกตัวช้าเร็วต่างกัน ล้อลื่นสะสมทีละท่า และบางรอบลื่นแรงจนเพี้ยน e = [x, z, มุม] ที่คลาดจากโปรแกรม
     const e = [0, 0, 0], slip = a => { const k = Math.random() < .07 ? 3 : 1; e[0] += G() * .010 * a * k; e[1] += G() * .014 * a * k; e[2] += G() * .012 * a * k }; yield* this.wait(Math.random() * .35);
     for (r.pc = 0; r.pc < P.length; r.pc++) {
-      const Q = P[r.pc].q, op = Q[0], a = Q[4]; let x = Q[1], z, h, b = Q[5]; r.quick = r.fast; if (op !== 'lift') { slip(op === 'dash' ? .5 : op === 'move' ? .4 + hyp(Q[1] - r.x, Q[2] - r.z) : op === 'turn' ? 1 : .3); x += e[0]; z = Q[2] + e[1]; h = Q[3] + e[2]; if (b != null) b += e[0] }
+      const Q = P[r.pc].q, op = Q[0], a = Q[4]; let x = Q[1], z, h, b = Q[5]; r.quick = r.fast; if (op !== 'lift' && op !== 'spew') { slip(op === 'dash' ? .5 : op === 'move' ? .4 + hyp(Q[1] - r.x, Q[2] - r.z) : op === 'turn' ? 1 : .3); x += e[0]; z = Q[2] + e[1]; h = Q[3] + e[2]; if (b != null) b += e[0] }
       if (op === 'dash') yield* this.dash(r, x, z, h, run);
       if (op === 'move') yield* this.move(r, x, z, h, a || (r.drag ? .75 : run));
       if (op === 'turn') yield* this.spinTo(r, x, z, h);
       if (op === 'lift') { r.drag = null; yield* this.wait(x) }
-      if (op === 'sweep') { yield* this.leg(r, x, z, h, .6, 1.6); const w = a * (1 + G() * .3); r.sweep = w + 1.6; yield* this.wait(w); yield* this.leg(r, b, z, h, .38, 1.7); r.sweep = 0 }
+      if (op === 'spew') { r.gulp = 0; r.spl = x; r.spew = 1; for (let t = 0; t < 1.4 && r.bay.some(i => i.ln === x); t += DT) { this.drive(r, 0, 0, 0); yield } r.spew = 0; r.spl = null; yield* this.wait(.15) }
+      if (op === 'sweep') { yield* this.leg(r, x, z, h, .6, 1.6); const w = a * (1 + G() * .3); r.sweep = w + 1.6; yield* this.wait(w); if (r.twin) { r.gulp = 1; for (let t = 0; t < 1.1 && this.items.some(i => i.st === 'free' && (i.kind === 'bonus' || i.own === r.s) && i.p.y > .09 && (() => { const [f, l] = this.loc(r, i.p.x, i.p.z); return f < .36 && f > 0 && Math.abs(l) < .2 })()); t += DT) yield } yield* this.leg(r, b, z, h, .38, 1.7); r.sweep = 0 }
       if (op === 'hook') { yield* this.leg(r, x, z, h, .4, 1.4); r.drag = true; yield* this.wait(.9) }
       if (op === 'feed') { yield* this.leg(r, x, z, h, .5, 1.6); r.intake = true; while (this.phase === 'auto') { r.tl = this.left; this.drive(r, -r.s * .12, 0, clamp(wrap(h - r.h) * 4, -.6, .6)); yield } }
     }
@@ -1477,34 +1526,35 @@ export class Sim {
     const ok = !this.crowd(r, x, z) && (yield* this.go(r, x, r.t * .93, h, 5, .04)) && (yield* this.straight(r, x, z, h, .5, 1.6)); if (!this.gate(r.s, r.t)) return false; yield* this.wait(ok ? 1.5 : 1.3); if (ok) yield* this.straight(r, x, r.t * .9, h, .8, 1); return true;
   }
   // ที่ปัดบนยื่นซ้ายมากกว่าขวา และก้ามอยู่ข้างซ้าย จึงเยื้องได้แต่ทางขวาของหุ่นก่อนชนเสาหอ
-  lane(r) { return t => t * (t * r.s < 0 ? .085 : -.015) }
-  dockAt(r, b, t) { const e = (b.p.z - this.lane(r)(t)) * -r.s; return b.st === 'dock' && b.p.x * r.s > -.03 && e > -.215 && e < .175 }
+  lane(r) { return r.twin ? t => t * .10 : t => t * (t * r.s < 0 ? .085 : -.015) }
+  dockAt(r, b, t) { const e = (b.p.z - this.lane(r)(t)) * -r.s; return b.st === 'dock' && b.p.x * r.s > -.03 && e > (r.twin ? -.165 : -.215) && e < (r.twin ? .165 : .175) }
   // บอลบนพื้นฝั่งเราที่ยังไม่มีใครไปเก็บ
   strays(r) { const s = r.s, f = this.fort[s]; return this.balls.filter(b => b.st === 'live' && b.p.y < .06 && b.p.x * s > .06 && b.b.velocity.length() < .9 && !(b.skip > this.t) && !(b.tg && b.tg[0] !== r && b.tg[1] > this.t) && hyp(b.p.x - f.x, b.p.z - f.z) > .34 && !this.crowd(r, b.p.x, b.p.z)) }
   // ท่าเข้าเก็บบอลพื้น: ลองหันทุก 15 องศา ให้บอลตรงปากช่องดูดโดยตัวหุ่นไม่ชนกำแพง โต๊ะ ชั้นวาง และป้อม เลือกท่าที่ไปถึงง่ายและกวาดได้หลายลูก
   ballPose(r) {
-    const L = this.strays(r), s = r.s, q = Object.create(r), C = [], m = this.robots.find(o => o !== r && o.s === s);
+    // หุ่นแบบ 2 ดูดทางท้าย: h = ทิศที่ท้ายหุ่นชี้ไป หัวหุ่นหันสวนทาง
+    const T = r.twin, G = T ? [[-.335, -.213], [-.335, .285], [.302, -.213], [.302, .285]] : [[-.165, -.285], [-.165, .213], [.333, -.285], [.333, .213]], L = this.strays(r), s = r.s, q = Object.create(r), C = [], m = this.robots.find(o => o !== r && o.s === s);
     for (const b of L) for (let i = 0; i < 24; i++) {
       const h = i * PI / 12, c = Math.cos(h), n = Math.sin(h); for (const f of [.24, .295, .322]) for (const l of [0, -.12, .12]) { if (f > .3 && Math.abs(b.p.x) > .3) continue;   // ชิดโต๊ะ: เข้าใกล้กว่านี้แขนปัดล่างจะพับหลบโต๊ะ
-        const x = b.p.x - f * c - l * n, z = b.p.z + f * n - l * c; if (x * s < .29 || [[-.165, -.285], [-.165, .213], [.333, -.285], [.333, .213]].some(([u, v]) => Math.abs(x + u * c + v * n) > D.ix - .002 || Math.abs(z - u * n + v * c) > D.iz - .002)) continue;
+        const x = b.p.x - f * c - l * n, z = b.p.z + f * n - l * c; if (x * s < .29 || G.some(([u, v]) => Math.abs(x + u * c + v * n) > D.ix - .002 || Math.abs(z - u * n + v * c) > D.iz - .002)) continue;
         const X = x - c * .2, Z = z + n * .2; let k = 0; for (const o of L) if (o !== b) { const dx = o.p.x - X, dz = o.p.z - Z, u = dx * c - dz * n, v = dx * n + dz * c; if (u > .16 && u < .52 && Math.abs(v) < .12) k++ }
-        C.push([hyp(X - r.x, Z - r.z) + .16 * Math.abs(wrap(h - r.h)) + (l ? .12 : 0) + (f > .25 ? .1 : 0) - .3 * k + (b.skip ? .5 : 0) + (m && hyp(m.x - X, m.z - Z) < .62 ? .8 : 0), b, x, z, h, f, l])
+        C.push([hyp(X - r.x, Z - r.z) + .16 * Math.abs(wrap(h + (T ? PI : 0) - r.h)) + (l ? .12 : 0) + (f > .25 ? .1 : 0) - .3 * k + (b.skip ? .5 : 0) + (m && hyp(m.x - X, m.z - Z) < .62 ? .8 : 0), b, x, z, h, f, l])
       }
     }
     C.sort((a, b) => a[0] - b[0]); let k = 0; const bad = {};
-    for (const o of C) { const id = L.indexOf(o[1]); if (++k > 260) break; if (bad[id] > 60) continue; q.h = o[4]; const c = Math.cos(q.h), n = Math.sin(q.h); let ok = true; for (const d of [0, .2]) { q.x = o[2] - c * d; q.z = o[3] + n * d; if (this.clear(q)[0] < .012 || this.solid(q, [-.15, .19, .05, .44, -.19, .19]) + this.solid(q, [.19, .32, .04, .13, -.15, .15]) + this.solid(q, [GF - .142, GF + .101, r.lift - .05, r.lift + .07, -.283, -.209]) > .004) { ok = false; break } } if (ok) return o; bad[id] = (bad[id] || 0) + 1 } return null;
+    for (const o of C) { const id = L.indexOf(o[1]); if (++k > 260) break; if (bad[id] > 60) continue; q.h = o[4] + (T ? PI : 0); const c = Math.cos(o[4]), n = Math.sin(o[4]); let ok = true; for (const d of [0, .2]) { q.x = o[2] - c * d; q.z = o[3] + n * d; if (this.clear(q)[0] < .012 || this.solid(q, T ? [-.18, .16, .05, .44, -.19, .19] : [-.15, .19, .05, .44, -.19, .19]) + this.solid(q, T ? [-.32, -.18, .04, .13, -.15, .15] : [.19, .32, .04, .13, -.15, .15]) + (T ? this.solid(q, [.22, .33, .31, .42, -.22, .18]) : 0) + this.solid(q, [GF - .142, GF + .101, r.lift - .05, r.lift + .07, -.283, -.209]) > .004) { ok = false; break } } if (ok) return o; bad[id] = (bad[id] || 0) + 1 } return null;
   }
   *pickBall(r) {
-    const C = this.ballPose(r); if (!C) { yield* this.wait(.1); return false } const [, b, x, z, h, f, l] = C, c = Math.cos(h), n = Math.sin(h), n0 = r.ammo, bx = b.p.x, bz = b.p.z; b.tg = [r, this.t + 4]; r.intake = true;
+    const C = this.ballPose(r); if (!C) { yield* this.wait(.1); return false } const [, b, x, z, hv, f, l] = C, h = hv + (r.twin ? PI : 0), c = Math.cos(hv), n = Math.sin(hv), n0 = r.ammo, bx = b.p.x, bz = b.p.z; b.tg = [r, this.t + 4]; r.intake = true;
     const F = f > .3 ? f : f - .035; if (yield* this.go(r, x - c * .2, z + n * .2, h, 1.8 + hyp(x - r.x, z - r.z) / .8, .07)) for (let t = 0; t < (f > .3 ? 1.8 : 1.3) && b.st === 'live' && hyp(b.p.x - bx, b.p.z - bz) < .3; t += DT) { const X = b.p.x - F * c - l * n - r.x, Z = b.p.z + F * n - l * c - r.z, L = hyp(X, Z) || 1, v = Math.min(.7, L * 6 + .08) / L; this.drive(r, X * v, Z * v, clamp(wrap(h - r.h) * 6, -3, 3)); yield }
-    b.tg = null; if (b.st === 'live') b.skip = this.t + (r.ammo > n0 ? 1 : 7); if (Math.abs(r.x) > 1.93 || Math.abs(r.z) > 1.18) yield* this.back(r, .16); return r.ammo > n0;
+    b.tg = null; if (b.st === 'live') b.skip = this.t + (r.ammo > n0 ? 1 : 7); if (Math.abs(r.x) > 1.93 || Math.abs(r.z) > 1.18) yield* this.back(r, r.twin ? -.16 : .16); return r.ammo > n0;
   }
   *tBalls(r, n) {
-    const lane = this.lane(r), mine = (b, t) => this.dockAt(r, b, t), q = Object.create(r); q.h = r.s < 0 ? 0 : PI;
+    const lane = this.lane(r), mine = (b, t) => this.dockAt(r, b, t), q = Object.create(r); q.h = (r.s < 0 ? 0 : PI) + (r.twin ? PI : 0);
     for (let k = 0; k < 4 && r.ammo < n; ) {
       yield; q.x = r.s * .5; q.z = 0; const d = this.clear(q)[0] < .03 || (this.crowd(r, r.s * .5, lane(r.t)) && this.crowd(r, r.s * .5, lane(-r.t))) ? [] : this.balls.filter(b => mine(b, 1) || mine(b, -1)), fl = this.strays(r).length;
       if (d.length < 4 && fl < 3 && this.phase !== 'auto' && (yield* this.tGate(r))) continue;
-      if (d.length > 2 || (d.length && !fl)) { const mt = this.robots.find(o => o !== r && o.s === r.s), n1 = d.filter(b => mine(b, r.t)).length, z = (n1 >= d.length - n1 || n1 > 5) && !this.crowd(r, r.s * .5, lane(r.t)) ? lane(r.t) : lane(-r.t); if (mt && Math.abs(mt.x) < .6 && Math.abs(mt.z - z) < .4) { if (!(yield* this.pickBall(r))) k++; continue } if (!(yield* this.dock(r, r.s * .31, z, r.s < 0 ? 0 : PI, .25))) { k++; continue } const n0 = r.ammo; for (let t = 0, q = 0, m = r.ammo; t < 2.2 && r.ammo < CAP && q < .7; t += DT) { if (r.ammo > m) { m = r.ammo; q = 0 } else q += DT; this.drive(r, -r.s * .12, 0, 0); yield } yield* this.back(r, .25); if (r.ammo === n0) k++ }
+      if (d.length > 2 || (d.length && !fl)) { const mt = this.robots.find(o => o !== r && o.s === r.s), n1 = d.filter(b => mine(b, r.t)).length, z = (n1 >= d.length - n1 || n1 > 5) && !this.crowd(r, r.s * .5, lane(r.t)) ? lane(r.t) : lane(-r.t); if (mt && Math.abs(mt.x) < .6 && Math.abs(mt.z - z) < .4) { if (!(yield* this.pickBall(r))) k++; continue } if (!(yield* this.dock(r, r.s * (r.twin ? .33 : .31), z, q.h, r.twin ? -.25 : .25))) { k++; continue } const n0 = r.ammo; for (let t = 0, k0 = 0, m = r.ammo; t < 2.2 && r.ammo < (r.twin ? TWIN.cap : CAP) && k0 < .7; t += DT) { if (r.ammo > m) { m = r.ammo; k0 = 0 } else k0 += DT; this.drive(r, -r.s * .12, 0, 0); yield } yield* this.back(r, r.twin ? -.25 : .25); if (r.ammo === n0) k++ }
       else if (fl) { if (!(yield* this.pickBall(r))) k++ }
       else if (!(this.phase !== 'auto' && (yield* this.tGate(r)))) return r.ammo > 0;
     } return r.ammo > 0;
@@ -1715,9 +1765,9 @@ export class Sim {
       yield* this.tGuard(r, .8);
     }
   }
-  // หุ่นแบบที่สองตอนบอตขับรอบสุดท้าย: ไม่มีช่องอมบล็อก จึงยิงบอล แย่งป้าย X และเก็บกรวย
+  // หุ่นแบบที่สองตอนบอตขับรอบสุดท้าย: ยิงบอล แย่งป้าย X และเก็บกรวย
   *planTwin(r) {
-    if (r.held) yield* this.drop(r); while (true) { yield; if (r.ammo && this.xFace() !== r.s) { yield* this.tX(r); r.aim = 'fort' } if (this.left > 12) yield* this.tBalls(r, CAP); if (r.ammo) yield* this.tHunt(r, 9, 4); else if (!(yield* this.tCones(r))) yield* this.wait(.3) }
+    if (r.held) yield* this.drop(r); while (true) { yield; if (r.ammo && this.xFace() !== r.s) { yield* this.tX(r); r.aim = 'fort' } if (this.left > 12) yield* this.tBalls(r, TWIN.cap); if (r.ammo) yield* this.tHunt(r, 9, 4); else if (!(yield* this.tCones(r))) yield* this.wait(.3) }
   }
   // ยืนปัดคนละด้านที่โล่ง (ด้าน z ของป้อม) ปัดเสร็จตัวที่ว่างก่อนจับป้อมหมุน 90 องศา อีกสองด้านก็มาอยู่ที่โล่งให้ปัดต่อ ไม่ต้องมุดเข้าซอกข้างโต๊ะหรือข้างกำแพง
   // จากนั้นสลับฝั่งกันโดยเดินคนละทาง เก็บบล็อกให้ครบตัวละ 4 ก้อน
