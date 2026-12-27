@@ -43,7 +43,7 @@ const CONE_PTS = [...[-.085, -.065].flatMap(y => [[-1, -1], [-1, 0], [-1, 1], [0
 const CLAW = [[-.111, -.045, -.051, .076, -.283, -.209], [.045, .061, -.051, .051, -.283, -.209], [-.139, .117, -.014, .105, -.236, -.193]];   // รูปทรงจริงของหัวก้ามตอนหนีบ: ขาหนีบหน้า/หลังกับโครงด้านใน ตรงกลางโล่งให้เสาลอด (เทียบ GF และความสูงลิฟต์)
 export const LOW = .055;   // ก้ามเปล่าลดต่ำสุด: ปลายนิ้วเกือบถึงพื้น ยอดนิ้วต่ำกว่าชั้นล่างของตะกร้า (131 มม.) จึงสอดเข้าใต้ตะกร้าได้
 export const LIFT_V = .40, LIFT_MAX = .522 - DROP, GRIP = { pin: .032, cone: .022 };   // ลิฟต์ก้ามท่อนเดียว: หัวเลื่อนขึ้นได้สุดปลายราง 533 มม. (ยืดท่อนสองไม่ได้), GRIP = หนีบใต้กึ่งกลางของเท่าไร
-export const GATE = { t: .5, travel: .2715, edge: .142, wall: .095 };   // แผ่นเลื่อน: เวลาดึงสุด (วิ) ระยะเลื่อน ขอบในกับแผ่นตั้งตอนปิดวัดจากกึ่งกลางช่อง (ม.) ปิด = แผ่นตั้งชิดแผ่นกั้น เปิด = เลยเสาออกมา 194 มม. ตามรูป
+export const GATE = { t: .5, travel: .196, edge: .137, wall: .1705 };   // แผ่นเลื่อน: เวลาดึงสุด (วิ) ระยะเลื่อน ขอบในกับแผ่นตั้งตอนปิดวัดจากกึ่งกลางช่อง (ม.) ปิด = ปีกชนหลังเสาด้านนอก เปิด = ปีกชนฝาปลายราง
 const TURRET_Y = .4517 - DROP, GUN = { f: 0, l: .2005 };   // หัวยิงยึดตายข้างขวาของหุ่น ยิงออกทางขวา: ตำแหน่งปากลำเทียบกลางหุ่น
 // ชุดยิงมุมตายตัว 50° รอบล้อเหวี่ยงคงที่ ปรับระยะไม่ได้ ต้องขับไปยืนให้ได้ระยะ: p = มุม, v = ความเร็วออกปากลำ (ม./วิ)
 const VB = .72, KICK = 1.35;   // ความเร็วผิวสายพานเขียวตอนพ่นบล็อก (ม./วิ): แรงพอให้บล็อกไถลไปเกือบกึ่งกลางโต๊ะ, KICK = ก้อนที่โดนชนกระเด็นเร็วกว่าก้อนที่ชน
@@ -219,7 +219,7 @@ export class Sim {
     }
     for (const y of D.towerLv) for (const [x, zs] of [[-.057, [-.232, -.139, -.046, .046, .139, .232]], [0, [-.093, 0, .093]], [.057, [-.232, -.139, -.046, .046, .139, .232]]]) for (const z of zs) this.ball('dock', x, y + D.ball - .0078, z);
   }
-  fill(g, n) { for (let k = 0; k < n; k++) { const i = g.balls.length, L = Math.floor(i / 11), j = i % 11, row = j < 4 ? 0 : j < 7 ? 1 : 2, col = row === 0 ? j - 1.5 : row === 1 ? j - 5 : j - 8.5; const b = this.ball('gate', g.s * D.resX + col * .073, D.resY + .036 + L * .06, g.t * (1.238 + row * .066)); g.balls.push(b); if (g.open) this.live(b, b.p.x, b.p.y, b.p.z) } }
+  fill(g, n) { for (let k = 0; k < n; k++) { const i = g.balls.length, L = Math.floor(i / 11), j = i % 11, row = j < 4 ? 0 : j < 7 ? 1 : 2, col = row === 0 ? j - 1.5 : row === 1 ? j - 5 : j - 8.5; const b = this.ball('gate', g.s * D.resX + col * .073, D.resY + .036 + L * .06, g.t * (1.231 + row * .061)); g.balls.push(b); if (g.open) this.live(b, b.p.x, b.p.y, b.p.z) } }
   ball(st, x, y, z) { const b = { st, p: V(x, y, z), t: 0, q: new C.Quaternion() }; b.q.setFromEuler(Math.random() * 6.3, Math.random() * 6.3, 0); this.balls.push(b); return b }
   live(b, x, y, z, vx = 0, vy = 0, vz = 0, by = 0) {
     if (!b.b) { b.b = new C.Body({ mass: .03, material: this.mB, sleepSpeedLimit: .06, sleepTimeLimit: .5, angularDamping: .35 }); b.b.addShape(this.shape(new C.Sphere(D.ball), G.BALL, -1)); b.b.shapes[0].material = this.mB }
