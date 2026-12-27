@@ -34,25 +34,25 @@ function capture(e) { // รับปุ่มใหม่ ถ้าซ้ำก
 }
 drawKeys(); drawTog();
 $('cards').innerHTML = [0, 1, 2, 3, 4, 5, 6].map(i => `<label><input type="radio" name="card" value="${i}" ${i ? '' : 'checked'}>${i || 'สุ่ม'}</label>`).join('');
-// แผน auto สำเร็จรูป (null = แนะนำตามการ์ด) และป้ายงานสามอย่างที่ผู้เล่นแตะเรียงลำดับเอง
-const PRE = [['แนะนำ', null], ['คู่ใน', ['in', 'out', 'ball']], ['คู่กลาง', ['mid', 'ball']], ['คู่ริม', ['out', 'in', 'ball']], ['บอล', ['ball', 'in', 'out']]], same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-$('apre').innerHTML = PRE.map(([n], i) => `<label><input type="radio" name="apre" value="${i}">${n}</label>`).join(''); const ROW = { in: [1, 2], mid: [2, 3], out: [3, 4] }; $('seq').innerHTML = Object.entries(TASKS).map(([k, v]) => `<button type="button" data-t="${k}"><i>1</i><span>${v}${ROW[k] ? `<small aria-label="อันที่ ${ROW[k].join(' กับ ')}">${[1, 2, 3, 4].map(n => `<b${ROW[k].includes(n) ? ' class="y"' : ''}>${n}</b>`).join('')}</small>` : ''}</span></button>`).join('');
+// งานของหุ่นเราช่วง auto: null = แนะนำตามการ์ด อีกคันในทีมทำงานที่เหลือ
+const PRE = [['แนะนำ', null], ['ปัด 2 3', ['mid']], ['ดูดบอล', ['ball']]], same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+$('apre').innerHTML = PRE.map(([n], i) => `<label><input type="radio" name="apre" value="${i}">${n}</label>`).join('');
 let cfg = { mode: 'match', side: -1, card: 0, opp: 'normal', ally: true, learn: true, assist: true, lock: false, hint: true, no: '', team: '', auto: { ...AUTO } }, played = false;
 try { const o = JSON.parse(localStorage.getItem('sb3d') || 'null'); if (o) { cfg = { ...cfg, ...o }; played = true } } catch { }
-delete cfg.prog; if (!['off', 'normal', 'hard', 'max'].includes(cfg.opp)) cfg.opp = 'normal'; if (cfg.auto && cfg.auto.first === 'balls') cfg.auto.seq = ['ball', 'in', 'out']; cfg.auto = { ...AUTO, ...cfg.auto }; delete cfg.auto.first; if (!Array.isArray(cfg.auto.seq) || !cfg.auto.seq.length) cfg.auto.seq = null;
+delete cfg.prog; if (!['off', 'normal', 'hard', 'max'].includes(cfg.opp)) cfg.opp = 'normal'; cfg.auto = { ...AUTO, ...cfg.auto }; delete cfg.auto.first; delete cfg.auto.balls; if (!PRE.some(p => same(p[1], cfg.auto.seq))) cfg.auto.seq = null;   // แผนหลายขั้นจากเวอร์ชันก่อน 1.5 เลิกใช้
 const pickR = (n, v) => { const e = document.querySelector(`[name=${n}][value="${v}"]`); if (e) e.checked = true }, getR = n => document.querySelector(`[name=${n}]:checked`).value;
 const digits = v => String(v || '').replace(/\D/g, '').slice(0, 4);   // เลขทีม: พิมพ์ CH001 หรือ 1 ก็ได้ เก็บเฉพาะตัวเลข
-for (const n of ['side', 'card', 'opp']) pickR(n, cfg[n]); for (const n of ['ally', 'learn', 'assist', 'lock', 'hint']) $(n).checked = cfg[n] !== false; $('tno').value = digits(cfg.no); $('team').value = String(cfg.team || '').slice(0, 14); pickR('half', cfg.auto.half); $('tblock').value = cfg.auto.block; $('tballs').value = cfg.auto.balls;
+for (const n of ['side', 'card', 'opp']) pickR(n, cfg[n]); for (const n of ['ally', 'learn', 'assist', 'lock', 'hint']) $(n).checked = cfg[n] !== false; $('tno').value = digits(cfg.no); $('team').value = String(cfg.team || '').slice(0, 14); pickR('half', cfg.auto.half); $('tblock').value = cfg.auto.block;
 const tagOf = () => ['CH' + (cfg.no || '1').padStart(3, '0'), cfg.team || 'TEAM1'];   // เว้นว่าง = CH001 TEAM1
-const readCfg = () => cfg = { mode: cfg.mode, side: +getR('side'), card: +getR('card'), opp: getR('opp'), ally: $('ally').checked, learn: $('learn').checked, assist: $('assist').checked, lock: $('lock').checked, hint: $('hint').checked, no: digits($('tno').value), team: $('team').value.trim(), auto: { half: +getR('half'), seq: cfg.auto.seq, block: +$('tblock').value, balls: +$('tballs').value } };
+const readCfg = () => cfg = { mode: cfg.mode, side: +getR('side'), card: +getR('card'), opp: getR('opp'), ally: $('ally').checked, learn: $('learn').checked, assist: $('assist').checked, lock: $('lock').checked, hint: $('hint').checked, no: digits($('tno').value), team: $('team').value.trim(), auto: { half: +getR('half'), seq: cfg.auto.seq, block: +$('tblock').value } };
 const save = () => { try { localStorage.setItem('sb3d', JSON.stringify(cfg)) } catch { } };
 const OPPN = { off: 'ไม่มีคู่แข่ง', normal: 'ง่าย', hard: 'ปกติ', max: 'ยาก' }, MODE = { match: 'แข่งเต็มแมตช์', practice: 'ซ้อมอิสระ' }, SIDE = s => s < 0 ? 'แดง' : 'น้ำเงิน';
-const seqTxt = () => cfg.auto.seq ? cfg.auto.seq.map(k => TASKS[k]).join(' → ') : 'แนะนำตามการ์ด';
+const seqTxt = () => cfg.auto.seq ? TASKS[cfg.auto.seq[0]] : 'แนะนำตามการ์ด';
 const menuSync = () => {
-  readCfg(); cfg.tag = tagOf(); for (const i of ['tblock', 'tballs']) $(i + 'o').textContent = (+$(i).value).toFixed(1) + ' วิ'; mindBox();
+  readCfg(); cfg.tag = tagOf(); $('tblocko').textContent = (+$('tblock').value).toFixed(1) + ' วิ'; mindBox();
   $('sh').textContent = MODE[cfg.mode]; $('aplan').hidden = cfg.mode !== 'match'; $('atxt').textContent = seqTxt(); $('quick').hidden = !played; $('qtxt').textContent = [MODE[cfg.mode], cfg.opp === 'off' ? OPPN.off : 'คู่แข่ง' + OPPN[cfg.opp], 'ฝั่ง' + SIDE(cfg.side)].join(' · ');
   const c = CARDS[cfg.card - 1]; $('prev').innerHTML = (c || Array(8).fill('?')).map((v, i) => (i === 4 ? '<i class="g"></i>' : '') + `<i class="${v === 'c' ? 'c' : ''}">${v === 'c' ? 'กรวย' : v === '?' ? '?' : '×' + v}</i>`).join('');
-  document.querySelectorAll('[name=apre]').forEach((e, i) => e.checked = same(PRE[i][1], cfg.auto.seq)); $('tdef').disabled = cfg.auto.block === AUTO.block && cfg.auto.balls === AUTO.balls; drawSeq();
+  document.querySelectorAll('[name=apre]').forEach((e, i) => e.checked = same(PRE[i][1], cfg.auto.seq)); $('tdef').disabled = cfg.auto.block === AUTO.block;
 };
 const padOk = {}; let sim, acc = 0, paused = false, sound = null; const view = new View($('c')), keys = new Set(), touch = { x: 0, y: 0 };
 const CAMS = { chase: 'ตามหุ่น', driver: 'ผู้ขับข้างสนาม', top: 'ด้านบน', orbit: 'หมุนอิสระ' };
@@ -121,20 +121,16 @@ let pv = null; function preview(next) {
   const card = cfg.card || (next && pv ? pv.card % 6 + 1 : pv ? pv.card : 1), first = !pv; sim = new Sim({ ...cfg, mode: 'match', opp: 'off', card, learn: false }); sim.me.human = false; sim.skip(); pv = { card, end: 0, t: 0 }; view.demo = true; view.show = 1; view.load(sim); if (first) { view.snap = 1; setCam('orbit'); view.orb = [cfg.side * 1.3, .92, 3.5]; view.glide = 1 } view.foc = [cfg.side * .45, .12, sim.me.t * .42];
 }
 // ลำดับงานจริงในโปรแกรมที่หุ่นเขียนไว้: [งาน, ขั้นที่]
-const jobs = P => P.map((p, i) => [p.q[0] === 'sweep' ? p.txt === TASKS.mid ? 'mid' : Math.abs(p.q[2]) < .8 ? 'in' : 'out' : p.q[0] === 'feed' ? 'ball' : p.q[0] === 'hook' ? 'drag' : '', i]).filter(j => j[0]);
+const jobs = P => P.map((p, i) => [{ sweep: 'mid', feed: 'ball', hook: 'drag' }[p.q[0]], i]).filter(j => j[0]);
 function pvTick(dt) {
   const r = sim.me, P = r.prog; if (!P) return; const over = r.pc >= P.length || sim.phase !== 'auto', J = jobs(P), at = J.findIndex(([, i]) => i >= r.pc), t = r.t; if (!over) pv.t = 30 - sim.left;
-  let c = 0; view.marks(J.map(([k, i], n) => [...(k === 'in' ? [0, .34, t * .58, .3, .16, .4] : k === 'mid' ? [0, .34, t * .80, .3, .16, .4] : k === 'out' ? [0, .34, t * 1.02, .3, .16, .4] : k === 'ball' ? [0, .36, 0, .28, .6, .6] : [cfg.side * D.exch.x, .05, t * D.exch.z, D.exch.w, .1, D.exch.d]), k === 'drag' ? '×' + P[i].txt.match(/\d+/)[0] : ++c, over || i < r.pc ? 2 : n === at ? 1 : 0]));
-  const got = sim.items.find(i => sim.inEx(i, r.s, t)), key = J.map(j => j[0]).join() + at + over; if (key !== pv.key) { pv.key = key; drawSeq(J, over ? -1 : at) }
-  const p = P[Math.min(r.pc, P.length - 1)], tx = over ? r.pc < P.length ? 'ทำไม่ทันใน 30 วิ' : got ? `จบแผน ได้โบนัส ×${got.val}` : 'จบแผน' : p.txt; $('ast').innerHTML = `<b>${pv.t.toFixed(1)}</b> / 30 วิ · การ์ด ${pv.card}<br>${tx}${cfg.auto.seq && cfg.auto.seq[0] === 'ball' && cfg.opp !== 'off' ? '<br><em>ดูดบอลก่อน: คู่แข่งมักปัดบล็อกไปก่อนเรา อาจไม่ได้โบนัส</em>' : ''}`;
+  let c = 0; view.marks(J.map(([k, i], n) => [...(k === 'mid' ? [0, .34, t * .80, .3, .16, .4] : k === 'ball' ? [0, .36, 0, .28, .6, .6] : [cfg.side * D.exch.x, .05, t * D.exch.z, D.exch.w, .1, D.exch.d]), k === 'drag' ? '×' + P[i].txt.match(/\d+/)[0] : ++c, over || i < r.pc ? 2 : n === at ? 1 : 0]));
+  const got = sim.items.find(i => sim.inEx(i, r.s, t));
+  const p = P[Math.min(r.pc, P.length - 1)], tx = over ? r.pc < P.length ? 'ทำไม่ทันใน 30 วิ' : got ? `จบแผน ได้โบนัส ×${got.val}` : 'จบแผน' : p.txt; $('ast').innerHTML = `<b>${pv.t.toFixed(1)}</b> / 30 วิ · การ์ด ${pv.card}<br>${tx}`;
   if (over && (pv.end += dt) > 2.2) preview(1);
 }
-function drawSeq(J, at) { // เลขบนป้าย = ลำดับที่หุ่นทำจริง
-  const o = cfg.auto.seq || (J ? J.map(j => j[0]).filter(k => k !== 'drag') : []), now = J && at >= 0 && J[at] ? J[at][0] : ''; for (const b of $('seq').children) { const n = o.indexOf(b.dataset.t); b.className = (n < 0 ? '' : 'on') + (now === b.dataset.t ? ' now' : ''); b.firstChild.textContent = n < 0 ? '+' : n + 1; b.setAttribute('aria-pressed', n >= 0) }
-}
-const replan = seq => { if (seq !== undefined) cfg.auto.seq = seq; menuSync(); save(); preview() };
-$('seq').onclick = e => { const b = e.target.closest('button'); if (!b) return; const k = b.dataset.t, q = cfg.auto.seq || []; const no = k === 'mid' ? ['in', 'out'] : k === 'ball' ? [] : ['mid'], hit = q.findIndex(x => no.includes(x)), n = q.filter(x => !no.includes(x)); n.splice(hit < 0 ? n.length : Math.min(hit, n.length), 0, k); replan(q.includes(k) ? q.length > 1 ? q.filter(x => x !== k) : null : n) };   // คู่กลาง (2 3) ทับกับคู่ในและคู่ริม เลือกแล้วแทนที่กัน
-$('tdef').onclick = () => { $('tblock').value = AUTO.block; $('tballs').value = AUTO.balls; replan() };
+const replan = () => { menuSync(); save(); preview() };
+$('tdef').onclick = () => { $('tblock').value = AUTO.block; replan() };
 function start() {
   readCfg(); cfg.tag = tagOf(); $('tno').value = cfg.no && cfg.tag[0].slice(2); { const { tag, ...o } = cfg; try { localStorage.setItem('sb3d', JSON.stringify(o)) } catch { } } played = true; try { sound = sound || new (window.AudioContext || window.webkitAudioContext)() } catch { }
   keep(); pv = null; view.show = 0; view.foc = null; view.glide = 0; sim = new Sim({ ...cfg, mind }); lockUi(); view.demo = false; view.load(sim); view.snap = 1; setCam('chase'); paused = false; keys.clear(); unlatch(); clean(); hold = null; was = null; document.body.classList.add('play');
