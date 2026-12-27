@@ -16,7 +16,7 @@ export class View {
     this.cam = new T.PerspectiveCamera(50, 1, .05, 60); this.mode = 'orbit'; this.yaw = 0; this.pit = 0; this.zoom = 1; this.orb = [-.9, .75, 6.2]; this.p = new T.Vector3(-4, 4, 4); this.l = new T.Vector3();
     const tex = (c, rep) => { const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; if (rep) { t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(...rep) } return t }; this.tex = tex;
     const M = (c, o = {}) => new T.MeshStandardMaterial({ color: c, roughness: .6, ...o });
-    this.m = { al: M('#2b2d33', { roughness: .42, metalness: .5 }), plate: M('#3d4048', { roughness: .7 }), dark: M('#191a1f'), cap: M('#9a9da3', { metalness: .4 }), tan: M('#c9a56a'), red: M(RED), blue: M(BLUE), yel: M(YEL, { roughness: .8 }), prof: M('#1d1f23', { roughness: .36, metalness: .55 }), ply: M('#e3c6b4', { roughness: .65 }), rub: M('#17181b', { roughness: .9 }), silver: M('#c9ccd1', { metalness: .6, roughness: .35 }), glass: M('#b9c7d1', { transparent: true, opacity: .22, roughness: .1, depthWrite: false }), white: M('#f3f4f5'), tray: M('#363940', { roughness: .5, metalness: .35 }), panel: M('#1d1f24', { roughness: .45, metalness: .15 }), ridge: M('#4a4d55', { roughness: .4, metalness: .5 }), wire: M('#5b5f67', { metalness: .6, roughness: .4 }), tire: M('#2b2d32', { roughness: .85 }), hub: M('#aeb2b9', { roughness: .5 }), clip: M('#1596d6', { roughness: .4 }), carbon: M('#3d4149', { roughness: .45, metalness: .3 }), cyan: M('#1a94cc', { roughness: .35, metalness: .5 }), pow: M('#c4161c'), belt: M('#3f9d4b', { roughness: .6 }), star: M('#e3e8e4', { roughness: .55 }) };
+    this.m = { al: M('#2b2d33', { roughness: .42, metalness: .5 }), plate: M('#3d4048', { roughness: .7 }), dark: M('#191a1f'), cap: M('#9a9da3', { metalness: .4 }), tan: M('#c9a56a'), red: M(RED), blue: M(BLUE), yel: M(YEL, { roughness: .8 }), prof: M('#1d1f23', { roughness: .36, metalness: .55 }), ply: M('#e3c6b4', { roughness: .65 }), rub: M('#17181b', { roughness: .9 }), silver: M('#dfe2e6', { metalness: .35, roughness: .35 }), glass: M('#b9c7d1', { transparent: true, opacity: .22, roughness: .1, depthWrite: false }), white: M('#f3f4f5'), tray: M('#363940', { roughness: .5, metalness: .35 }), panel: M('#1d1f24', { roughness: .45, metalness: .15 }), ridge: M('#4a4d55', { roughness: .4, metalness: .5 }), wire: M('#5b5f67', { metalness: .6, roughness: .4 }), tire: M('#2b2d32', { roughness: .85 }), hub: M('#aeb2b9', { roughness: .5 }), clip: M('#1596d6', { roughness: .4 }), carbon: M('#3d4149', { roughness: .45, metalness: .3 }), cyan: M('#1a94cc', { roughness: .35, metalness: .5 }), pow: M('#c4161c'), belt: M('#3f9d4b', { roughness: .6 }), star: M('#e3e8e4', { roughness: .55 }) };
     this.coat = new Coat(this); this.m.kraft = M('#ffffff', { map: tex(F.kraftCanvas(0, '#b23a34')), roughness: .85 }); this.m.board = M('#ffffff', { map: tex(F.kraftCanvas(1, '#3f8a52')), roughness: .85 });
     this.geo = { ball: new T.SphereGeometry(D.ball, 28, 18), cube: new T.BoxGeometry(.12, .12, .12), box: new T.BoxGeometry(1, 1, 1), hex: (() => { const g = new T.CylinderGeometry(1 / Math.sqrt(3), 1 / Math.sqrt(3), 1, 6).toNonIndexed(); g.computeVertexNormals(); return g })(), pin: new T.LatheGeometry([[0, -.145], [.034, -.145], [.05, -.085], [.049, -.05], [.042, -.012], [.029, .035], [.0268, .062], [.0315, .098], [.0315, .124], [.026, .14], [0, .145]].map(p => new T.Vector2(...p)), 20), band: new T.CylinderGeometry(.0275, .029, .007, 18), cone: new T.LatheGeometry([[.05, -.065], [.03, .085], [.025, .085], [.044, -.065], [.044, -.085]].map(p => new T.Vector2(...p)), 24), cbase: this.coneBase() };
   }
@@ -29,6 +29,29 @@ export class View {
       [[x0, x1], [y0, y1], [z0, z1]] = e;
     }
     const b = new T.Mesh(this.geo.box, m); b.scale.set(Math.abs(x1 - x0), y1 - y0, Math.abs(z1 - z0)); b.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); b.castShadow = b.receiveShadow = true; g.add(b); return b
+  }
+  // ชิ้นส่วนโครงสนามวัดจากรูปถ่ายของจริง: เสาแปดเหลี่ยม 40 มม. ร่องแปดด้าน, คานหนา 15 สูง 50 มม. ร่อง 5 มม. บนล่างและข้าง (ข้างอยู่ต่ำจากขอบบน 10 มม.), สกรูหัวฝัง 13 มม. ห่างปลายคาน 47 มม.
+  parts() {
+    if (this.geo.oct) return; const V = (x, y) => new T.Vector2(x, y), tone = (g, dark) => { g = g.index ? g.toNonIndexed() : g; const p = g.attributes.position, C = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i += 3) { const c = [0, 1, 2].reduce((a, k) => [a[0] + p.getX(i + k) / 3, a[1] + p.getY(i + k) / 3, a[2] + p.getZ(i + k) / 3], [0, 0, 0]), v = dark(...c) ? .10 : 1; C.fill(v, i * 3, i * 3 + 9) } g.setAttribute('color', new T.BufferAttribute(C, 3)); return g };
+    // เสา: ด้านเรียบแปดด้าน (ระยะด้านถึงด้าน = 1) เซาะร่องกลางทุกด้าน
+    const P = []; for (let k = 0; k < 8; k++) { const A = k * PI / 4, c = Math.cos(A), n = Math.sin(A), at = (r, u) => P.push(V(c * r - n * u, n * r + c * u)), h = Math.tan(PI / 8) / 2; at(.5, -h); at(.5, -.0625); at(.385, -.0625); at(.385, .0625); at(.5, .0625) }
+    this.geo.oct = tone(new T.ExtrudeGeometry(new T.Shape(P), { depth: 1, bevelEnabled: false }).rotateX(-PI / 2).translate(0, -.5, 0), (x, y, z) => { if (Math.abs(y) > .499) return false; const a = Math.round(Math.atan2(z, x) / (PI / 4)) * PI / 4; return x * Math.cos(a) + z * Math.sin(a) < .49 });
+    this.geo.octc = (() => { const r = .5 / Math.cos(PI / 8), g = new T.CylinderGeometry(r * .97, r, 1, 8).rotateY(PI / 8).toNonIndexed(); g.computeVertexNormals(); return g })();
+    // คาน: หน้าตัดตามจริง ขอบบนอยู่ที่ y = 0 ยาวตามแกน z หนึ่งหน่วย
+    const R = [[.0025, 0], [.0075, 0], [.0075, -.010], [.0036, -.010], [.0036, -.015], [.0075, -.015], [.0075, -.050], [.0025, -.050], [.0025, -.045]], S = [...R, ...R.map(([x, y]) => [-x, y]).reverse(), [-.0025, -.005], [.0025, -.005]];
+    this.geo.bar = tone(new T.ExtrudeGeometry(new T.Shape(S.map(p => V(...p))), { depth: 1, bevelEnabled: false }).translate(0, 0, -.5), (x, y, z) => Math.abs(z) < .499 && Math.abs(x) < .0074 && y < -.0001 && y > -.0499);
+    this.geo.scr = new T.LatheGeometry([[.0065, 0], [.0057, .0012], [.0028, .0010], [.0024, .0002]].map(p => V(...p)), 14); this.geo.scd = new T.CircleGeometry(.0028, 6).rotateX(-PI / 2).translate(0, .0004, 0);
+    this.m.bar = new T.MeshStandardMaterial({ color: '#3a3d43', roughness: .38, metalness: .35, vertexColors: true }); this.m.lid = new T.MeshStandardMaterial({ color: '#34383d', roughness: .75, metalness: .1 });
+  }
+  put(g, ge, m, x, y, z, ry = 0) { const o = new T.Mesh(ge, m); o.position.set(x, y, z); o.rotation.y = ry; o.castShadow = o.receiveShadow = true; g.add(o); return o }
+  // เสาแปดเหลี่ยมจาก y0 ถึง y1 ปิดหัวด้วยฝาดำหนา 5 มม. (รวมอยู่ใน y1)
+  pole(g, x, z, y0, y1, lid = true) { this.parts(); const h = lid ? y1 - .005 : y1, b = this.put(g, this.geo.oct, this.m.bar, x, (y0 + h) / 2, z); b.scale.set(.04, h - y0, .04); if (lid) { const c = this.put(g, this.geo.octc, this.m.lid, x, h + .0025, z); c.scale.set(.0415, .005, .0415) } return b }
+  screw(g, x, y, z, nx, nz) { this.parts(); for (const [ge, m] of [[this.geo.scr, this.m.silver], [this.geo.scd, this.m.dark]]) { const o = this.put(g, ge, m, x, y, z); o.castShadow = false; if (nx) o.rotation.z = -nx * PI / 2; else if (nz) o.rotation.x = nz * PI / 2 } }
+  // คานยาวตามแกน ax จาก u0 ถึง u1 แกนกลางที่ c ขอบบนที่ y: sc = ระยะสกรูจากปลาย, face = หน้าที่เห็นสกรู (-1, 1, 0 = ทั้งสอง), cap = ปลายที่มีฝาปิด
+  bar(g, ax, c, u0, u1, y, { sc = [.047, .047], face = 0, cap = 0, k = 1 } = {}) {
+    this.parts(); if (u0 > u1) [u0, u1] = [u1, u0]; const X = ax === 'x', L = u1 - u0, at = (u, w) => X ? [u, w] : [w, u], [x, z] = at((u0 + u1) / 2, c), b = this.put(g, this.geo.bar, this.m.bar, x, y, z, X ? PI / 2 : 0); b.scale.set(1, k, L);
+    const U = L < .13 ? [(u0 + u1) / 2] : [sc[0] != null && u0 + sc[0], sc[1] != null && u1 - sc[1]].filter(u => u !== false && u != null); for (const u of U) for (const e of [-1, 1]) if (!face || face === e) { const [p, q] = at(u, c + e * .0075); this.screw(g, p, y - .0306 * k, q, X ? 0 : e, X ? e : 0) }
+    if (cap) { const e = cap > 0 ? u1 : u0, k = [e, e + cap * .003].sort((p, q) => p - q), r = [c - .0076, c + .0076]; X ? this.bx(g, this.m.lid, ...k, y - .0502, y + .0002, ...r) : this.bx(g, this.m.lid, ...r, y - .0502, y + .0002, ...k) } return b
   }
   // เสาหกเหลี่ยม: w = ระยะระหว่างด้านขนาน ด้านเรียบหันตามแกน X (turn = หันตามแกน Z)
   hx(g, m, x, z, y0, y1, w = .04, turn = false) { if (this.slim && w > .025) w *= 2 / 3; const b = new T.Mesh(this.geo.hex, m); b.scale.set(w, y1 - y0, w); b.position.set(x, (y0 + y1) / 2, z); if (turn) b.rotation.y = PI / 2; b.castShadow = b.receiveShadow = true; g.add(b); return b }
@@ -61,83 +84,78 @@ export class View {
   }
   fall(dt) { const O = this.po = this.po || new T.Object3D(); this.pt.a.forEach((p, i) => { if (p[1] > .02) { p[1] -= p[4] * dt; p[3] += p[5] * dt; O.position.set(p[0] + Math.sin(p[3] * .6) * .07, Math.max(.012, p[1]), p[2]); if (p[1] > .02) O.rotation.set(p[3], p[3] * .7, 0); else O.rotation.set(PI / 2, 0, p[3]); O.updateMatrix(); this.pt.m.setMatrixAt(i, O.matrix) } }); this.pt.m.instanceMatrix.needsUpdate = true }
   // รวมกล่องนิ่งเป็น InstancedMesh ต่อวัสดุ ลดจำนวนครั้งที่ต้องวาด
-  merge(g) { const by = new Map(); for (const o of [...g.children]) if (o.geometry === this.geo.box || o.geometry === this.geo.hex) { const k = o.geometry.uuid + o.material.uuid; if (!by.has(k)) by.set(k, []); by.get(k).push(o); g.remove(o) } for (const a of by.values()) { const m = a[0].material, I = new T.InstancedMesh(a[0].geometry, m, a.length); a.forEach((o, i) => { o.updateMatrix(); I.setMatrixAt(i, o.matrix) }); I.castShadow = m !== this.m.glass; I.receiveShadow = true; I.frustumCulled = false; g.add(I) } }
+  merge(g) { const by = new Map(); const one = ['box', 'hex', 'oct', 'octc', 'bar', 'scr', 'scd'].map(k => this.geo[k]).filter(Boolean); for (const o of [...g.children]) if (one.includes(o.geometry)) { const k = o.geometry.uuid + o.material.uuid; if (!by.has(k)) by.set(k, []); by.get(k).push(o); g.remove(o) } for (const a of by.values()) { const m = a[0].material, I = new T.InstancedMesh(a[0].geometry, m, a.length); a.forEach((o, i) => { o.updateMatrix(); I.setMatrixAt(i, o.matrix) }); I.castShadow = m !== this.m.glass && a[0].castShadow; I.receiveShadow = true; I.frustumCulled = false; g.add(I) } }
   mesh(g, w, h, x, y, z, ry) { w += .014; h += .02; this.gt = this.gt || F.meshCanvas(); const t = this.tex(this.gt, [w / .05, h / .05]), m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshStandardMaterial({ map: t, transparent: true, side: 2, depthWrite: false })); m.position.set(x, y, z); m.rotation.y = ry; g.add(m) }
   panel(g, w, h, x, y, z, ry, s) { w += .014; h += .034; this.wt = this.wt || { '-1': this.tex(F.wallCanvas(RED)), 1: this.tex(F.wallCanvas(BLUE)) }; this.wm = this.wm || {}; const mt = this.wm[s] = this.wm[s] || new T.MeshStandardMaterial({ map: this.wt[s], roughness: .7 }); for (const k of [0, PI]) { const m = new T.Mesh(new T.PlaneGeometry(w, h), mt); m.position.set(x, y, z); m.rotation.y = ry + k; m.receiveShadow = true; g.add(m) } }
   arena(g) {
-    const { al, plate, dark, cap, tan, panel, silver } = this.m, b = (m, ...a) => this.bx(g, m, ...a), post = (x, z, h, y = 0, turn) => { this.hx(g, al, x, z, y, h, .04, turn); this.hx(g, cap, x, z, h, h + .006, .042, turn) };
-    const bolt = (x, y, z, side) => { const q = this.hx(g, silver, x, z, 0, .003, .012); q.position.y = y; if (side) q.rotation.z = PI / 2; else q.rotation.x = PI / 2 };
+    const { al, plate, dark, panel } = this.m, b = (m, ...a) => this.bx(g, m, ...a), pole = (...a) => this.pole(g, ...a), bar = (...a) => this.bar(g, ...a), W = D.wall, F = D.frame, top = F - .005;
+    // กรอบดำบางรอบตะแกรงในช่องระหว่างเสา: ax = แกนที่กำแพงยาว
+    const net = (ax, c, u0, u1, y0, y1) => { const o = ax === 'z' ? (m, u, v, p, q) => b(m, c - .004, c + .004, p, q, u, v) : (m, u, v, p, q) => b(m, u, v, p, q, c - .004, c + .004); if (u0 > u1) [u0, u1] = [u1, u0]; o(dark, u0, u0 + .008, y0, y1); o(dark, u1 - .008, u1, y0, y1); o(dark, u0, u1, y0, y0 + .008); o(dark, u0, u1, y1 - .008, y1); ax === 'z' ? this.mesh(g, u1 - u0, y1 - y0, c, (y0 + y1) / 2, (u0 + u1) / 2, PI / 2) : this.mesh(g, u1 - u0, y1 - y0, (u0 + u1) / 2, (y0 + y1) / 2, c, 0) };
     for (const s of [-1, 1]) {
-      const X = s * 2.32; for (const z of [-1.5, -.5, .5, 1.5]) post(X, z, D.frame, 0, true);                 // กำแพงหลัง + ตาข่าย
-      for (const [z0, z1] of [[-1.48, -.52], [-.48, .48], [.52, 1.48]]) { b(al, X - .02, X + .02, 0, .035, z0, z1); b(al, X - .02, X + .02, .385, .42, z0, z1); b(al, X - .02, X + .02, .93, D.frame, z0, z1); this.panel(g, z1 - z0, .35, X, .21, (z0 + z1) / 2, PI / 2, s); this.mesh(g, z1 - z0, .51, X, .675, (z0 + z1) / 2, PI / 2) }
-      const Z = s * 1.52; for (const a of [-1, 1]) {
-        for (const [x0, x1] of [[.33, 1.30], [1.34, 2.30]]) { b(al, a * x0, a * x1, 0, .035, Z - .02, Z + .02); b(al, a * x0, a * x1, .365, .40, Z - .02, Z + .02); this.panel(g, x1 - x0, .33, a * (x0 + x1) / 2, .2, Z, 0, a) }
-        for (const x of [.31, 1.32]) post(a * x, Z, D.frame); b(al, a * .33, a * 1.30, .93, D.frame, Z - .02, Z + .02); this.mesh(g, .97, .30, a * D.resX, .55, Z, 0); for (const [x0, x1] of [[.33, D.resX - .19], [D.resX + .19, 1.30]]) this.mesh(g, x1 - x0, .195, a * (x0 + x1) / 2, .8325, Z, 0); b(al, a * .33, a * 1.30, .70, .735, Z - .02, Z + .02);   // เว้นช่องให้แผ่นเลื่อนลอดออก
-        // ชั้นทรัพยากรของตนเอง
-        const x0 = D.resX - .52, x1 = D.resX + .52; this.seats(g, a, s, x0, D.resX - .155, D.pinDX.slice(0, 2)); this.seats(g, a, s, D.resX + .155, x1, D.pinDX.slice(2)); b(al, a * (x0 + .034), a * (x1 - .034), D.resY - .04, D.resY + .002, s * 1.164, s * 1.2); for (const x of [x0 + .018, x1 - .018]) b(al, a * x - .018, a * x + .018, D.resY - .04, D.resY + .001, s * 1.2, s * 1.5);
-        for (const x of [D.resX - .17, D.resX + .17]) { post(a * x, s * 1.182, D.frame, D.resY - .04); b(al, a * x - .012, a * x + .012, .935, D.frame, s * 1.2, s * 1.5); b(this.m.board, a * x - .004, a * x + .004, D.resY, .945, s * 1.193, s * 1.508); post(a * x, Z, D.frame, D.resY - .04); this.rail(g, a, s, x) }
-        b(al, a * (D.resX - .15), a * (D.resX + .15), .935, D.frame, s * 1.17, s * 1.194); 
-        // กล่องใส่ลูกบอล: แผ่นดำทึบทั้งสี่ด้าน ด้านหลังเว้นช่องล่างให้แผ่นเลื่อนลอด
-        b(this.m.board, a * (D.resX - .158), a * (D.resX + .158), D.resY, .945, s * 1.178, s * 1.186); b(this.m.board, a * (D.resX - .158), a * (D.resX + .158), D.resY + .008, .945, s * 1.516, s * 1.524);
-        // ข้อต่อหกเหลี่ยมที่มุมหน้าของชั้น เชื่อมคานหน้ากับคานข้าง
-        for (const [x, o] of [[x0 + .018, -1], [x1 - .018, 1]]) { this.hx(g, al, a * x, s * 1.182, D.resY - .046, D.resY + .006, .044); this.hx(g, cap, a * x, s * 1.182, D.resY + .006, D.resY + .009, .040); bolt(a * (x - o * .05), D.resY - .019, s * 1.169); bolt(a * (x + o * .0125), D.resY - .019, s * 1.235, true) }
+      // กำแพงหลัง: เสาอยู่กลางแนวกำแพง ด้านในคานเสมอขอบสนาม 4600 มม. ผิวนอกเสาเสมอ 4655 มม. ตามคู่มือ
+      const X = s * 2.3075, Z = s * 1.5075; for (const z of [-1.5075, -.5, .5, 1.5075]) pole(X, z, 0, F);
+      for (const [z0, z1] of [[-1.4875, -.52], [-.48, .48], [.52, 1.4875]]) { for (const y of [.05, W, top]) bar('z', X, z0, z1, y); this.panel(g, z1 - z0, W - .10, X, W / 2, (z0 + z1) / 2, PI / 2, s); net('z', X, z0, z1, W, top - .05) }
+      for (const a of [-1, 1]) {
+        const xa = .31, xb = 1.32, R = D.resX, Y = D.resY + .0125, Zf = s * 1.184;   // Y = ขอบบนคานชั้น แผ่นชั้นสอดในร่องต่ำลงมา 12.5 มม.
+        for (const x of [xa, xb]) pole(a * x, Z, 0, F);
+        for (const [x0, x1] of [[xa + .02, xb - .02], [xb + .02, 2.2875]]) { for (const y of [.05, W]) bar('x', Z, a * x0, a * x1, y); this.panel(g, x1 - x0, W - .10, a * (x0 + x1) / 2, W / 2, Z, 0, a) }
+        bar('x', Z, a * (xa + .02), a * (xb - .02), top); for (const [x0, x1] of [[xa + .02, R - .19], [R + .19, xb - .02]]) { bar('x', Z, a * x0, a * x1, Y); net('x', Z, a * x0, a * x1, Y, top - .05) }
+        bar('x', Z, a * (xa + .02), a * (xb - .02), Y - .0525); net('x', Z, a * (xa + .02), a * (xb - .02), W, Y - .1025);
+        // ชั้นทรัพยากร: คานรอบแผ่นเจาะรู ข้อต่อแปดเหลี่ยมสั้นที่มุมหน้า
+        this.seats(g, a, s, xa, R - .168, D.pinDX.slice(0, 2)); this.seats(g, a, s, R + .168, xb, D.pinDX.slice(2));
+        for (const x of [xa, xb]) { pole(a * x, Zf, Y - .054, Y + .005); bar('z', a * x, Zf + s * .02, Z - s * .02, Y) }
+        for (const [x0, x1] of [[xa + .02, R - .19], [R - .15, R + .15], [R + .19, xb - .02]]) bar('x', Zf, a * x0, a * x1, Y);
+        // กล่องใส่ลูกบอล: เสาสี่มุม คานบน แผ่นไม้สามด้าน ด้านหลังเปิดโล่งให้แผ่นเลื่อนลอดออก
+        for (const x of [R - .17, R + .17]) { pole(a * x, Zf, Y - .054, F); pole(a * x, Z, Y - .1025, F); bar('z', a * x, Zf + s * .02, Z - s * .02, top); bar('z', a * x, Zf + s * .02, Z - s * .02, Y); b(this.m.board, a * x - .003, a * x + .003, Y - .004, top - .046, Zf + s * .016, Z - s * .016); this.rail(g, a, s, x) }
+        bar('x', Zf, a * (R - .15), a * (R + .15), top); b(this.m.board, a * (R - .154), a * (R + .154), Y - .004, top - .046, Zf - .003, Zf + .003);
         // แท่งเอียงค้ำใต้คานข้างทั้งสองปลายชั้น และแท่งฐานยื่นเข้าสนามจากโคนเสาด้านนอก
-        for (const [x, o] of [[.306, -1], [1.312, 1]]) { const q = b(al, a * x - .011, a * x + .011, .634, .664, s * 1.4225 - .105, s * 1.4225 + .105); q.rotation.x = s * .76; for (const k of [-.05, .05]) bolt(a * (x + o * .0078), .649 - k * .69, s * (1.4225 + k * .725), true) }
-        b(al, a * 1.30, a * 1.34, 0, .04, s * D.footZ, s * 1.50); b(cap, a * 1.309, a * 1.331, .003, .024, s * (D.footZ - .008), s * (D.footZ - .0065)); bolt(a * 1.3336, .0135, s * 1.46, true); bolt(a * 1.3064, .0135, s * 1.46, true);
-        for (const y of [.785, .915]) { for (const q of [-.115, .115]) for (const z of [1.177, 1.525]) bolt(a * (D.resX + q), y, s * z); for (const q of [-.175, .175]) for (const z of [1.225, 1.475]) bolt(a * (D.resX + q), y, s * z, true) }
-        post(a * D.postX, s * D.postZ, D.postY);
-        b(al, a * 2.085, a * 2.12, 0, .04, s * .52, s * .64); this.hx(g, al, a * 2.1025, s * .51, 0, D.pinY + .004, .032); { const q = this.hx(g, al, a * (D.rodX + 2.3) / 2, s * D.rodZ, D.rodY - .0175 - (2.3 - D.rodX) / 2, D.rodY - .0175 + (2.3 - D.rodX) / 2, .035); q.rotation.set(0, PI / 2, PI / 2) }
-        // โครงกล่องโปร่งปลายโต๊ะกลาง: เสาหกเหลี่ยมมุมโต๊ะและมุมนอก คานบนล่างเข้าหากำแพง
-        for (const x of [.0875, .285]) { this.hx(g, al, a * x, s * 1.30, 0, D.tableY); this.hx(g, cap, a * x, s * 1.30, D.tableY, D.tableY + .003, .038) }
-        for (const y of [0, .222]) { b(al, a * .106, a * .267, y, y + .036, s * 1.286, s * 1.314); b(al, a * .271, a * .299, y, y + .036, s * 1.318, s * 1.50); for (const x of [.135, .235]) bolt(a * x, y ? .24 : .012, s * 1.290); for (const z of [1.355, 1.465]) bolt(a * .2948, y ? .24 : .012, s * z, true) }
+        for (const x of [xa, xb]) { const q = this.put(g, this.geo.bar, this.m.bar, a * x, .672, s * 1.436); q.scale.set(1, .62, .20); q.rotation.x = s * .80; for (const k of [-.05, .05]) for (const e of [-1, 1]) this.screw(g, a * x + e * .0075, .661 - k * .717, s * (1.425 + k * .697), e, 0) }
+        bar('z', a * xb, s * D.footZ, s * 1.4875, .05, { sc: [null, null], cap: -s }); for (const e of [-1, 1]) this.screw(g, a * xb + e * .0075, .0194, s * 1.455, e, 0);
+        // ชั้นวางหมุดกับเสาเสียบกรวย: เสามุมชั้นและเสากรวยต่อกันด้วยคานติดพื้น
+        const Xp = a * D.postX; pole(Xp, s * .5, 0, W + .005); pole(Xp, s * D.postZ, 0, D.postY); bar('z', Xp, s * .52, s * (D.postZ - .02), .05); for (const y of [.05, W]) bar('x', s * .5, Xp + a * .02, a * 2.2875, y);
+        { const q = this.hx(g, al, a * (D.rodX + 2.3) / 2, s * D.rodZ, D.rodY - .0175 - (2.3 - D.rodX) / 2, D.rodY - .0175 + (2.3 - D.rodX) / 2, .035); q.rotation.set(0, PI / 2, PI / 2) }
+        // โครงกล่องโปร่งปลายโต๊ะกลาง
+        for (const x of [.0875, .285]) pole(a * x, s * 1.30, 0, D.tableY); for (const y of [.05, D.tableY - .006]) { bar('x', s * 1.30, a * .1075, a * .265, y); bar('z', a * .285, s * 1.32, s * 1.50, y) }
       }
-      b(panel, -.298, .298, 0, D.wall, s * 1.505, s * 1.515);   // แผ่นดำเรียบช่วงกลาง ไม่มีลายและไม่มีเสากลาง
-      // พื้นที่กลยุทธ์
-      const [z0, z1] = D.tableZ, t = D.tableX; b(al, -t, t, 0, D.slotFloor, s * z0, s * z1); b(al, -t, t, .20, D.tableF, s * z0, s * z1);
-      const top = this.fused('ttop', () => { const o = new T.Group(), h = D.hole, sh = new T.Shape([[-t + .002, z0 + .002], [t - .002, z0 + .002], [t - .002, z1 - .002], [-t + .002, z1 - .002]].map(p => new T.Vector2(...p))); for (const z of D.slotZ) sh.holes.push(new T.Path([[-h, z - h], [-h, z + h], [h, z + h], [h, z - h]].map(p => new T.Vector2(...p)))); const m = new T.Mesh(new T.ExtrudeGeometry(sh, { depth: D.tableY - D.tableF, bevelEnabled: false }).rotateX(-PI / 2), this.m.tray); m.userData.edge = new T.Color('#5a4d38'); o.add(m); return o }); top.position.y = D.tableF; if (s > 0) top.rotation.y = PI; g.add(top);
-      for (const e of [-1, 1]) for (const y of [.026, .226]) for (const z of [z0 + .03, .80, z1 - .03]) bolt(e * (t + .0015), y, s * z, true);
+      b(panel, -.29, .29, 0, W, s * 1.505, s * 1.511);   // แผ่นดำเรียบช่วงกลาง ไม่มีลายและไม่มีเสากลาง
+      // โต๊ะกลาง: คานข้างสองชั้น (ติดพื้นและใต้แผ่นบน) ผิวนอกเสมอขอบโต๊ะ
+      const [z0, z1] = D.tableZ, t = D.tableX, tw = t - .0145; b(al, -tw, tw, 0, D.slotFloor, s * z0, s * z1); b(al, -tw, tw, .2025, D.tableF, s * z0, s * z1); for (const e of [-1, 1]) for (const y of [.0515, D.tableF]) { bar('z', e * (t - .0075), s * z0, s * z1, y, { face: e, sc: [.03, .03] }); this.screw(g, e * t, y - .0306, s * .80, e, 0) }
+      const tp = this.fused('ttop', () => { const o = new T.Group(), h = D.hole, sh = new T.Shape([[-t + .002, z0 + .002], [t - .002, z0 + .002], [t - .002, z1 - .002], [-t + .002, z1 - .002]].map(p => new T.Vector2(...p))); for (const z of D.slotZ) sh.holes.push(new T.Path([[-h, z - h], [-h, z + h], [h, z + h], [h, z - h]].map(p => new T.Vector2(...p)))); const m = new T.Mesh(new T.ExtrudeGeometry(sh, { depth: D.tableY - D.tableF, bevelEnabled: false }).rotateX(-PI / 2), this.m.tray); m.userData.edge = new T.Color('#5a4d38'); o.add(m); return o }); tp.position.y = D.tableF; if (s > 0) tp.rotation.y = PI; g.add(tp);
       for (const z of D.slotZ) b(plate, -t + .003, t - .003, D.slotFloor, D.slotFloor + .001, s * z - .07, s * z + .07);
-      for (const [p, q] of [[.32, .40], [.54, .62], [.76, .84], [.98, 1.06], [1.20, 1.28]]) b(plate, -t + .003, t - .003, D.slotFloor, .20, s * p, s * q);
+      for (const [p, q] of [[.32, .40], [.54, .62], [.76, .84], [.98, 1.06], [1.20, 1.28]]) b(plate, -t + .003, t - .003, D.slotFloor, .2025, s * p, s * q);
       for (const z of D.slotZ) for (const e of [-1, 1]) for (const q of [-.073, .073]) b(dark, e * t - .003, e * t - .0015, D.slotFloor, .2, s * z + q - .002, s * z + q + .002);
-      // ชั้นวางหมุด
-      b(plate, s * 2.12, s * 2.3, D.pinY - .012, D.pinY, -.49, .49); b(al, s * D.pinX, s * 2.125, D.pinY - .036, D.pinY + .002, -.4975, .4975);
+      // ชั้นวางหมุด: แผ่นดำสอดในร่องคาน
+      b(plate, s * 2.106, s * 2.303, D.pinY - .006, D.pinY, -.494, .494); bar('z', s * D.postX, -.48, .48, W);
       // หอทรัพยากรส่วนกลาง
       { const p = this.fused('tshelf', () => { const o = new T.Group(), sh = new T.Shape([[-.0914, -.288], [.0914, -.288], [.0914, .288], [-.0914, .288]].map(p => new T.Vector2(...p))); for (const [x, zs] of [[-.057, [-.232, -.139, -.046, .046, .139, .232]], [0, [-.186, -.093, 0, .093, .186]], [.057, [-.232, -.139, -.046, .046, .139, .232]]]) for (const z of zs) { const c = new T.Path(); c.absarc(x, z, .022, 0, PI * 2, true); sh.holes.push(c) } o.add(new T.Mesh(new T.ExtrudeGeometry(sh, { depth: .008, bevelEnabled: false, curveSegments: 20 }).rotateX(-PI / 2), this.m.tray)); return o }); p.position.y = D.towerLv[(s + 1) / 2] - .008; g.add(p) }
     }
     this.slim = false; this.tower(g); this.slim = true;
   }
-  // หอกลางตามรูปสนามจริง: เสาหกเหลี่ยม 4 ต้น คานโปรไฟล์สูง คานยื่นสองข้างจบด้วยข้อต่อหกเหลี่ยมดำ แผ่นบนฝังต่ำกว่าขอบคาน
+  // หอกลางตามรูปสนามจริง: เสาแปดเหลี่ยม 4 ต้น คานชุดเดียวกับทั้งสนาม คานบนยื่นสองข้างจบด้วยข้อต่อแปดเหลี่ยม แผ่นบนฝังต่ำกว่าขอบคาน
   tower(g) {
-    const { prof, ridge, silver, dark, tray } = this.m, b = (m, ...a) => this.bx(g, m, ...a), Y = D.towerTop, H = .054, w = .011;
-    const bolt = (x, y, z, side) => { const q = this.hx(g, silver, x, z, 0, .0025, .0115); q.position.y = y; if (side) q.rotation.z = PI / 2; else q.rotation.x = PI / 2 };
-    // คานหนึ่งท่อน: ร่องยาวกลางหน้า ตามแกน z (x คงที่) หรือแกน x (z คงที่)
-    const beam = (ax, c, u, v, y0, y1, out) => { const m = (y0 + y1) / 2; for (const [p, q, W] of [[y0, y0 + .016, w], [y1 - .016, y1, w], [y0 + .016, y1 - .016, w - .0018]]) ax === 'z' ? b(prof, c - W, c + W, p, q, u, v) : b(prof, u, v, p, q, c - W, c + W); for (const e of [-1, 1]) for (const y of [m - .006, m + .006]) { const o = c + e * (w - .0014); ax === 'z' ? b(ridge, o - .0006, o + .0006, y - .0006, y + .0006, u, v) : b(ridge, u, v, y - .0006, y + .0006, o - .0006, o + .0006) } };
+    const Y = D.towerTop, y = Y - .003;
     for (const a of [-1, 1]) {
-      beam('z', a * .262, -.285, .285, Y - H, Y); beam('z', a * .100, -.285, .285, Y - H, Y); for (const y of D.towerLv) { beam('z', a * .1025, -.287, .287, y - .052, y); for (const z of [-.245, .245]) bolt(a * .1145, y - .026, z, true) }
-      for (const z of [-.245, .245]) for (const x of [.262, .100]) { bolt(a * (x + .012), Y - H / 2, z, true); bolt(a * (x - .012), Y - H / 2, z, true) }
-      for (const s of [-1, 1]) {
-        this.hx(g, prof, a * .10, s * .30, 0, Y + .003, .036); for (let k = 0; k < 6; k++) { const A = k * PI / 3, q = b(ridge, -.0007, .0007, 0, Y - .004, -.0007, .0007); q.position.x = a * .10 + Math.cos(A) * .0181; q.position.z = s * .30 + Math.sin(A) * .0181; q.rotation.y = -A }
-        this.hx(g, prof, a * .262, s * .302, Y - H - .006, Y + .003, .042, true); for (const [x, z] of [[.10, .30], [.262, .302]]) { this.hx(g, dark, a * x, s * z, Y + .003, Y + .0055, x > .2 ? .036 : .030, x > .2) }
-        beam('x', s * .302, a > 0 ? .115 : -.245, a > 0 ? .245 : -.115, Y - H, Y); if (a > 0) beam('x', s * .302, -.086, .086, Y - H, Y); for (const x of [.145, .165, .195, .215]) if (x < .15 || x > .2) bolt(a * x, Y - H / 2, s * .3142); for (const x of [.045, .066]) bolt(a * x, Y - H / 2, s * .3142);
-      }
+      this.bar(g, 'z', a * .26, -.28, .28, y); this.bar(g, 'z', a * .10, -.28, .28, y); for (const v of D.towerLv) this.bar(g, 'z', a * .10, -.28, .28, v - .0005);
+      for (const s of [-1, 1]) { this.pole(g, a * .10, s * .30, 0, Y + .003); this.pole(g, a * .26, s * .30, Y - .056, Y + .003); this.bar(g, 'x', s * .30, a * .12, a * .24, y); if (a > 0) for (const v of [y, ...D.towerLv.map(v => v - .0005)]) this.bar(g, 'x', s * .30, -.08, .08, v) }
     }
-    b(tray, -.0895, .0895, Y - .028, Y - .020, -.2905, .2905);
+    this.bx(g, this.m.tray, -.0945, .0945, Y - .028, Y - .020, -.2945, .2945);
   }
   // แผ่นชั้นวางหมุดเจาะรูทะลุ มองเห็นข้างล่าง มีขอบวงแหวน
   seats(g, a, s, x0, x1, dx) {
-    const y = D.resY, c = (x0 + x1) / 2, w = (x1 - x0) / 2, h = .165, k = 'seat' + a + x0;
+    const y = D.resY, c = (x0 + x1) / 2, w = (x1 - x0) / 2, h = .152, k = 'seat' + a + x0;
     if (!this.geo[k]) { const sh = new T.Shape([[-w, -h], [w, -h], [w, h], [-w, h]].map(p => new T.Vector2(...p))); for (const d of dx) { const o = new T.Path(); o.absarc(a * (D.resX + d - c), 0, D.seatR, 0, PI * 2, true); sh.holes.push(o) } this.geo[k] = new T.ExtrudeGeometry(sh, { depth: .012, bevelEnabled: false, curveSegments: 32 }); this.geo[k].rotateX(-PI / 2); this.geo.rim = this.geo.rim || new T.RingGeometry(D.seatR - .0005, D.seatR + .002, 40).rotateX(-PI / 2) }
     const sg = new T.Group(), p = new T.Mesh(this.geo[k], this.m.plate); p.position.set(a * c, y - .012, 0); sg.add(p);
     for (const d of dx) { const r = new T.Mesh(this.geo.rim, this.m.cap); r.position.set(a * (D.resX + d), y + .0006, 0); sg.add(r) } const f = this.fused(k, () => sg); f.position.z = s * D.resZ; g.add(f);
   }
-  // รางแผ่นเลื่อนยื่นออกนอกสนาม: คานดำ ร่องอะลูมิเนียม น็อต บ่ารับแผ่น และเสาสั้นปิดปลาย
+  // รางแผ่นเลื่อนยื่นออกนอกสนาม 228 มม. ตามรูปถ่ายชิ้นจริง: คานท่อนเดียวกัน สกรูใกล้เสา รูทะลุใกล้ปลาย และฝาดำปิดปลาย
   rail(g, a, s, x) {
-    const { al, dark, silver } = this.m, b = (m, ...q) => this.bx(g, m, ...q), X = a * x, n = Math.sign(x - D.resX) * a, y = D.resY;   // n = ด้านนอกของราง
-    b(al, X - .015, X + .015, y - .018, y + .024, s * 1.50, s * 1.85);
-    b(silver, X + n * .010, X + n * .0112, y + .001, y + .005, s * 1.55, s * 1.82);
-    b(al, X - n * .009, X - n * .032, y - .018, y - .009, s * 1.20, s * 1.83);
-    this.hx(g, al, X, s * 1.865, y - .03, y + .036, .05); this.hx(g, dark, X, s * 1.865, y + .036, y + .042, .046);
-    for (const z of [1.60, 1.78]) { const q = this.hx(g, silver, X + n * .011, s * z, 0, .004, .012); q.position.y = y - .008; q.rotation.z = PI / 2 }
+    this.parts(); if (!this.geo.arm) {
+      const o = new T.Group(), L = .228, side = new T.Shape([[0, -.050], [L, -.050], [L, -.015], [0, -.015]].map(p => new T.Vector2(...p))), h = new T.Path(); h.absarc(L - .049, -.0306, .0065, 0, PI * 2, true); side.holes.push(h);
+      const add = (w, x0) => { const m = new T.Mesh(new T.ExtrudeGeometry(side, { depth: w, bevelEnabled: false, curveSegments: 20 }).rotateY(-PI / 2), this.m.prof); m.position.x = x0 + w; o.add(m) }; add(.003, -.0075); add(.003, .0045);
+      const k = (m, ...q) => this.bx(o, m, ...q); k(this.m.prof, -.0036, .0036, -.015, -.010, 0, L); for (const e of [-1, 1]) k(this.m.prof, e * .0025, e * .0075, -.010, 0, 0, L); k(this.m.prof, -.0025, .0025, -.010, -.005, 0, L); k(this.m.prof, -.0045, .0045, -.018, -.015, 0, L); k(this.m.prof, -.0045, .0045, -.050, -.047, 0, L); k(this.m.lid, -.0076, .0076, -.0502, .0002, L, L + .003);
+      this.geo.arm = this.fuse(o);
+    }
+    const y = D.resY + .0125, m = new T.Mesh(this.geo.arm, this.fm = this.fm || new T.MeshStandardMaterial({ vertexColors: true, roughness: .5, metalness: .12 })); m.position.set(a * x, y, s * 1.5275); if (s < 0) m.rotation.y = PI; m.castShadow = m.receiveShadow = true; g.add(m); for (const e of [-1, 1]) this.screw(g, a * x + e * .0075, y - .0306, s * 1.5745, e, 0);
   }
   // หดเส้นรอบรูปเข้าด้านในเท่ากันทุกด้าน
   inset(P, d) {
@@ -170,16 +188,11 @@ export class View {
   }
   xOut(m) { return [[13, 0], [13, 44], [118, 146], [223, 146], [223, 117], [106, 16], [106, -16], [223, -117], [223, -146], [118, -146], [13, -44]].slice(1).map(([a, b]) => [m * a, b]) }
   fortMesh(s) {
-    const g = new T.Group(), { al, plate, cap, wire } = this.m, b = (m, ...a) => this.bx(g, m, ...a);
+    const g = new T.Group(), { plate, wire } = this.m, b = (m, ...a) => this.bx(g, m, ...a);
     const cast = g.userData.cast = [];
-    for (const i of [-1, 1]) for (const j of [-1, 1]) { this.hx(g, al, i * .30, j * .30, .075, D.fortRim); this.hx(g, cap, i * .30, j * .30, D.fortRim, D.fortRim + .006, .042); cast.push(this.caster(g, i * .30, j * .30, i * .9 + j * 2.1)) }
-    for (const y of [D.fortLow, D.fortTop]) for (const i of [-1, 1]) { b(al, i * .285, i * .32, y - .04, y, -.28, .28); b(al, -.28, .28, y - .04, y, i * .285, i * .32) }
+    for (const i of [-1, 1]) for (const j of [-1, 1]) { this.pole(g, i * .30, j * .30, .075, D.fortRim + .005); cast.push(this.caster(g, i * .30, j * .30, i * .9 + j * 2.1)) }
+    for (const y of [D.fortLow, D.fortTop]) for (const i of [-1, 1]) for (const ax of ['x', 'z']) this.bar(g, ax, i * .30, -.28, .28, y, { k: .8 });
     b(plate, -.291, .291, D.fortLow - .012, D.fortLow - .0005, -.291, .291); g.add(this.fused('slots', () => this.slots()));
-    const bolt = (x, y, z, side) => { const q = this.hx(g, this.m.silver, x, z, 0, .003, .012); q.position.y = y; if (side) q.rotation.z = PI / 2; else q.rotation.x = PI / 2 };
-    for (const i of [-1, 1]) for (const j of [-1, 1]) for (const y of [D.fortLow, D.fortTop]) { bolt(j * .235, y - .02, i * .315); bolt(i * .315, y - .02, j * .235, true) }
-    // ร่องอะลูมิเนียมโปรไฟล์: เส้นนูนตามเสาและคาน
-    for (const i of [-1, 1]) for (const j of [-1, 1]) for (let k = 0; k < 6; k++) for (const e of [-.0036, .0036]) { const a = k * PI / 3, q = b(this.m.ridge, -.0008, .0008, .08, D.fortRim - .004, -.001, .001); q.position.x = i * .30 + Math.cos(a) * .0135 - Math.sin(a) * e; q.position.z = j * .30 + Math.sin(a) * .0135 + Math.cos(a) * e; q.rotation.y = -a }
-    for (const y of [D.fortLow, D.fortTop]) for (const i of [-1, 1]) for (const e of [-.0155, -.0245]) { b(this.m.ridge, i * .3138, i * .3149, y + e - .0007, y + e + .0007, -.284, .284); b(this.m.ridge, -.284, .284, y + e - .0007, y + e + .0007, i * .3138, i * .3149) }
     // ตะแกรงก้นตะกร้าเป็นเส้นลวดจริง มองทะลุช่องได้ ส่วนลูกบอลยังถูกรับไว้ด้วยพื้นฟิสิกส์ใน sim.js
     for (let k = -5; k <= 5; k++) { const p = k * D.grid, r = .0016; b(wire, p - r, p + r, D.fortTop - .0035, D.fortTop - .0003, -.292, .292); b(wire, -.292, .292, D.fortTop - .0065, D.fortTop - .0033, p - r, p + r) }
     const sh = new T.Shape([[-.2865, -.0065], [.2865, -.0065], [.2865, .239], [.17, .239], [.11, .10], [-.11, .10], [-.17, .239], [-.2865, .239]].map(p => new T.Vector2(...p))), ge = new T.ExtrudeGeometry(sh, { depth: .006, bevelEnabled: false }), col = [new T.MeshStandardMaterial({ color: '#24262c', roughness: .5 }), new T.MeshStandardMaterial({ color: '#8f7c58', roughness: .7 })];   // หน้าแผ่นดำ ขอบตัดสีไม้
@@ -223,20 +236,19 @@ export class View {
     const v = f.b.velocity, w = f.b.angularVelocity.y, c = Math.cos(f.yaw), n = Math.sin(f.yaw), lx = v.x * c - v.z * n, lz = v.x * n + v.z * c;
     for (const k of cast) { const vx = lx + w * k.z, vz = lz - w * k.x, sp = Math.hypot(vx, vz); if (sp < .03) continue; const e = Math.atan2(-vz, vx) - k.sw.rotation.y; k.sw.rotation.y += Math.atan2(Math.sin(e), Math.cos(e)) * (1 - Math.exp(-dt * sp * 40)); k.wh.rotation.z -= sp * Math.max(0, Math.cos(e)) * dt / .027 }
   }
-  // แผ่นเลื่อน: แผ่นดำมุมมน เจาะช่องมือจับที่ปลายนอก มีตัวล็อกสีฟ้าและน็อตยึด (แกน +Z ของกลุ่ม = ออกนอกสนาม)
+  // แผ่นเลื่อนตามรูปถ่าย: แผ่นดำเลื่อนระหว่างราง ปีกปลายนอกค้ำปลายราง ช่องมือจับยาว แผ่นกั้นบอลตั้งขวาง และฉากฟ้า 3×3 รูยึดกลางแผ่น (แกน +Z ของกลุ่ม = ออกนอกสนาม)
   gateMesh(g) {
-    let m = new T.Group(); const { tray, clip, silver, dark } = this.m, y = D.resY, w = .148, z0 = -GATE.edge, z1 = .32, q = .018;
+    const { clip, silver, dark } = this.m, y = D.resY - .002, zp = .3675, o = new T.Group(), sheet = this.m.sheet = this.m.sheet || new T.MeshStandardMaterial({ color: '#26282c' });
     if (!this.geo.tray) {
-      const s = new T.Shape(); s.moveTo(-w, -z0); s.lineTo(w, -z0); s.lineTo(w, -z1 + q); s.quadraticCurveTo(w, -z1, w - q, -z1); s.lineTo(-w + q, -z1); s.quadraticCurveTo(-w, -z1, -w, -z1 + q); s.closePath();
-      const h = new T.Path(), hx = .055, r = .016, hy = -.272; h.absarc(hx, hy, r, -PI / 2, PI / 2, false); h.absarc(-hx, hy, r, PI / 2, PI * 1.5, false); h.closePath(); s.holes.push(h);
-      this.geo.tray = new T.ExtrudeGeometry(s, { depth: .006, bevelEnabled: true, bevelThickness: .001, bevelSize: .001, bevelSegments: 1, curveSegments: 10 }); this.geo.tray.rotateX(-PI / 2);
+      const w = .147, n = .134, e = .168, z0 = -GATE.edge, z1 = .455, q = .008, s = new T.Shape(); s.moveTo(-w, -z0); s.lineTo(w, -z0); s.lineTo(w, -.380 + q); s.quadraticCurveTo(w, -.380, w - q * .7, -.380); s.quadraticCurveTo(n, -.380, n, -.380 - q); s.lineTo(n, -.427 + q); s.quadraticCurveTo(n, -.427, n + q, -.427); s.lineTo(e - q, -.427); s.quadraticCurveTo(e, -.427, e, -.427 - q); s.lineTo(e, -z1 + q); s.quadraticCurveTo(e, -z1, e - q, -z1);
+      s.lineTo(-e + q, -z1); s.quadraticCurveTo(-e, -z1, -e, -z1 + q); s.lineTo(-e, -.427 - q); s.quadraticCurveTo(-e, -.427, -e + q, -.427); s.lineTo(-n - q, -.427); s.quadraticCurveTo(-n, -.427, -n, -.427 + q); s.lineTo(-n, -.380 - q); s.quadraticCurveTo(-n, -.380, -w + q * .7, -.380); s.quadraticCurveTo(-w, -.380, -w, -.380 + q); s.closePath();
+      const h = new T.Path(), hx = .055, r = .011, hy = -.418; h.absarc(hx, hy, r, -PI / 2, PI / 2, false); h.absarc(-hx, hy, r, PI / 2, PI * 1.5, false); h.closePath(); s.holes.push(h);
+      this.geo.tray = new T.ExtrudeGeometry(s, { depth: .004, bevelEnabled: false, curveSegments: 10 }).rotateX(-PI / 2);
     }
-    const p = new T.Mesh(this.geo.tray, tray); p.position.y = y - .008; p.castShadow = p.receiveShadow = true; m.add(p);
-    this.bx(m, dark, -.032, .032, y - .001, y + .005, .212, .240); this.bx(m, clip, -.022, .022, y + .005, y + .013, .216, .236);
-    const k = new T.Mesh(new T.CylinderGeometry(.008, .010, .018, 14), clip); k.position.set(0, y + .021, .226); k.castShadow = true; m.add(k);
-    for (const x of [-.115, .115]) for (const z of [.226, .295]) this.hx(m, silver, x, z, y - .001, y + .002, .011);
-    const o = m; m = new T.Group(); m.add(this.fused('gate', () => o));
-    m.rotation.y = g.t > 0 ? 0 : PI; m.position.set(g.s * D.resX, 0, g.t * D.resZ); this.sc.add(m); return m;
+    const p = new T.Mesh(this.geo.tray, sheet); p.position.y = y - .004; o.add(p); this.bx(o, sheet, -.146, .146, y, y + .108, zp - .0015, zp + .0015);
+    this.bx(o, clip, -.012, .012, y, y + .002, zp + .0015, zp + .0275); this.bx(o, clip, -.012, .012, y, y + .026, zp + .0015, zp + .0035);
+    this.parts(); for (const u of [-.008, 0, .008]) for (const v of [.0075, .0155, .0235]) { const pin = u === 0 && v !== .0155; for (const up of [0, 1]) { const d = new T.Mesh(pin ? this.geo.scr : this.geo.scd, pin ? silver : dark); d.scale.setScalar(pin ? .5 : .62); if (up) { d.rotation.x = PI / 2; d.position.set(u, y + v, zp + .0036) } else d.position.set(u, y + .0021, zp + v + .001); o.add(d) } }
+    const m = new T.Group(); m.add(this.fused('gate', () => o)); m.rotation.y = g.t > 0 ? 0 : PI; m.position.set(g.s * D.resX, 0, g.t * D.resZ); this.sc.add(m); return m;
   }
   addItem(i) {
     let g; const s = i.own < 0 ? RED : BLUE;

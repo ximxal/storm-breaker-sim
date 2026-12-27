@@ -63,7 +63,7 @@ export function floorCanvas() {
         const ew = 78.2, ed = 52.7, ex = 617 - ew / 2, ey = 218.5 - ed / 2;
         g.fillStyle = c.a; g.beginPath(); g.roundRect(ex, ey, ew, ed, 5); g.fill(); g.strokeStyle = 'rgba(255,255,255,.28)'; g.lineWidth = .8; g.strokeRect(ex + 4, ey + 4, ew - 8, ed - 8); xmark(g, 617, 218.5, 9, 'rgba(255,255,255,.55)');
         poly(g, [[540, 262], [560, 250], [674, 250], [694, 262]], 0, c.a, 2);
-        g.strokeStyle = c.a; g.lineWidth = 1.5; g.beginPath(); g.arc(310, 410, 9, 0, 7); g.stroke(); poly(g, [[319, 410], [344, 410]], 0, c.a, 2);
+        poly(g, [...Array(9).keys()].map(i => [298 + 13 * Math.cos((i + .5) * Math.PI / 4), 410 + 13 * Math.sin((i + .5) * Math.PI / 4)]), 0, c.a, 2); poly(g, [[311, 410], [344, 410]], 0, c.a, 2);   // กรอบแปดเหลี่ยมรอบโคนเสามุมชั้นวางหมุด
         g.restore();
       }
       poly(g, [[575, 470], [603, 470], [628, 500], [628, 566], [603, 596], [575, 596], [588, 566], [588, 500]], c.b2);

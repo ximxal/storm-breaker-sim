@@ -161,7 +161,7 @@ export class Sim {
         for (const q of [-1, 1]) b(a * D.resX + q * .165 - .008, a * D.resX + q * .165 + .008, D.resY, D.frame, s * D.resFront, s * D.iz);
         b(a * D.resX - .17, a * D.resX + .17, D.resY, D.frame, s * D.resFront, s * (D.resFront + .016)); b(a * .284, a * 1.344, D.wall, D.frame, s * D.iz, s * (D.iz + .1), G.WALL);
         for (const [y0, y1] of [[0, .037], [.222, D.tableY]]) { b(a * .06, a * .30, y0, y1, s * 1.282, s * 1.318); b(a * .27, a * .30, y0, y1, s * 1.318, s * D.iz) } b(a * .265, a * .305, 0, D.tableY, s * 1.28, s * 1.32);   // โครงกล่องโปร่งปลายโต๊ะกลาง
-        b(a * 1.3066, a * 1.3334, 0, .027, s * D.footZ, s * D.iz);   // แท่งฐานยื่นจากโคนเสา
+        b(a * 1.3125, a * 1.3275, 0, .05, s * D.footZ, s * D.iz);   // แท่งฐานยื่นจากโคนเสา
         b(a * (D.postX - .0134), a * (D.postX + .0134), 0, D.postY, s * (D.postZ - .0134), s * (D.postZ + .0134));
         b(a * 2.085, a * 2.115, 0, .045, s * .5, s * .68);
         { const f = new C.Body({ mass: 0, material: this.mS }); f.addShape(this.shape(new C.Box(V(.050, .006, .050)), G.SEAT, G.CONE)); f.position.set(a * D.postX, .039, s * D.postZ); this.w.addBody(f) }   // บ่ารองฐานกรวยรอบโคนเสา: กรวยที่สวมอยู่นั่งเต็มฐาน โดนชนแล้วโยกกลับมาตั้งตรง
