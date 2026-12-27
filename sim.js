@@ -46,7 +46,7 @@ export const LIFT_V = .40, LIFT_MAX = .522 - DROP, GRIP = { pin: .032, cone: .02
 export const GATE = { t: .5, travel: .196, edge: .137, wall: .1705 };   // แผ่นเลื่อน: เวลาดึงสุด (วิ) ระยะเลื่อน ขอบในกับแผ่นตั้งตอนปิดวัดจากกึ่งกลางช่อง (ม.) ปิด = ปีกชนหลังเสาด้านนอก เปิด = ปีกชนฝาปลายราง
 const TURRET_Y = .4517 - DROP, GUN = { f: 0, l: .2005 };   // หัวยิงยึดตายข้างขวาของหุ่น ยิงออกทางขวา: ตำแหน่งปากลำเทียบกลางหุ่น
 // ชุดยิงมุมตายตัว 50° รอบล้อเหวี่ยงคงที่ ปรับระยะไม่ได้ ต้องขับไปยืนให้ได้ระยะ: p = มุม, v = ความเร็วออกปากลำ (ม./วิ)
-const VB = .72, KICK = 1.35, HEFT = 6;   // ความเร็วผิวสายพานเขียวตอนพ่นบล็อก (ม./วิ): แรงพอให้บล็อกไถลไปเกือบกึ่งกลางโต๊ะ, KICK = ก้อนที่โดนชนกระเด็นเร็วกว่าก้อนที่ชน
+const VB = .72, KICK = 1.35, FORCE = [.16, .14];   // ความเร็วผิวสายพานเขียวตอนพ่นบล็อก (ม./วิ): แรงพอให้บล็อกไถลไปเกือบกึ่งกลางโต๊ะ, KICK = ก้อนที่โดนชนกระเด็นเร็วกว่าก้อนที่ชน
 export const SHOT = { p: 50 * Math.PI / 180, v: 4.7 };
 const SK = 9.81 / (2 * (SHOT.v * Math.cos(SHOT.p)) ** 2), ST = Math.tan(SHOT.p), RANGE = (y, far = 1) => { const q = ST * ST - 4 * SK * (y - TURRET_Y); return q > 0 ? (ST + far * Math.sqrt(q)) / 2 / SK : 0 };   // ระยะราบที่วิถีผ่านความสูง y (ขาลง = far 1)
 const AIR = .75;   // เวลาตั้งแต่สั่งยิงจนลูกตกถึงปากป้อม (วิ) และสัดส่วนความเร็วป้อมที่ใช้ทาย
@@ -343,13 +343,24 @@ export class Sim {
   // ก้อนที่กำลังพ่น: วิ่งตามผิวสายพาน ดันก้อนที่ขวางหน้าไปด้วย พอพ้นสายพานก็หลุดเป็นอิสระพร้อมความเร็ว
   spit(r) {
     const it = r.out, q = r.ej; r.vb = Math.min(it.kind === 'bonus' ? .45 : VB, r.vb + 14 * DT); const w = .058 * (Math.cos(it.sk || 0) + Math.abs(Math.sin(it.sk || 0))), nl = it.bl + q * r.vb * DT; if (this.jam(r, q, nl, w) > this.jam(r, q, it.bl, w) + 1e-5) { r.vb = .1; return }
-    const c = Math.cos(r.h), n = Math.sin(r.h); let at = nl, af = BF, ch = 0; for (const [o, f, l] of this.items.filter(o => o.st === 'free' && Math.abs(o.p.y - BY) < .11).map(o => [o, ...this.loc(r, o.p.x, o.p.z)]).filter(e => (e[2] - nl) * q >= .02).sort((a, b) => (a[2] - b[2]) * q)) {   // ดันทั้งแถวที่ชิดกันไปพร้อมกัน สายพานไม่เสียแรงให้ก้อนที่ขวาง
-      const d = (l - at) * q, light = o.kind === 'cone' && o.b.quaternion.vmult(YAX).y < .6; if (Math.abs(f - af) > .105 || d < .02 || d > (light ? .15 : ch ? .130 : .121) || (ch && this.inSlot(o) >= 0)) continue; const v = o.b.velocity, k = (v.x * n + v.z * c) * q; o.b.wakeUp(); if (k < r.vb) { v.x += n * q * (r.vb * KICK - k); v.z += c * q * (r.vb * KICK - k) } if (!ch && d < .110 && !light) { if (this.inSlot(o) >= 0) r.vb *= .9; return } at = l; af = f; ch++ }
+    const c = Math.cos(r.h), n = Math.sin(r.h); const [px, pz] = this.pt(r, BF, nl), A = this.ejRow(px, pz, n * q, c * q, .121); if (A.length) { this.rowPush(A, n * q, c * q, r.vb * KICK); if (A[0][1] < .110 && !A[0][2]) { if (this.inSlot(A[0][0]) >= 0) r.vb *= .9; return } }
    
-    const R = it.R, U = [XAX, YAX, ZAX].map(a => R.vmult(a)).sort((a, b) => Math.abs(b.y) - Math.abs(a.y))[0], s = Math.sign(U.y), w0 = [-U.z * s * 14, 0, U.x * s * 14]; spin(R, w0, DT); it.X[1] += (BY - it.X[1]) * .2; it.X[2] = it.bl = nl; this.bayPose(r, it); if (nl * q < .275) return; const [x, z] = this.pt(r, it.bf, nl); r.bay.splice(r.bay.indexOf(it), 1); this.free(it, x, BY, z, it.yaw); if (it.q) it.b.quaternion.copy(it.q); it.b.velocity.set(r.b.velocity.x + n * q * r.vb, 0, r.b.velocity.z + c * q * r.vb); it.cd = this.t + 1.6; if (this.inSlot(it) < 0) this.heft(it, HEFT); r.out = null; r.push = r.pass ? 0 : .12;
+    const R = it.R, U = [XAX, YAX, ZAX].map(a => R.vmult(a)).sort((a, b) => Math.abs(b.y) - Math.abs(a.y))[0], s = Math.sign(U.y), w0 = [-U.z * s * 14, 0, U.x * s * 14]; spin(R, w0, DT); it.X[1] += (BY - it.X[1]) * .2; it.X[2] = it.bl = nl; this.bayPose(r, it); if (nl * q < .275) return; const [x, z] = this.pt(r, it.bf, nl); r.bay.splice(r.bay.indexOf(it), 1); this.free(it, x, BY, z, it.yaw); if (it.q) it.b.quaternion.copy(it.q); it.b.velocity.set(r.b.velocity.x + n * q * r.vb, 0, r.b.velocity.z + c * q * r.vb); it.cd = this.t + 1.6; it.ej = this.inSlot(it) < 0 ? { x: n * q, z: c * q, v: r.vb, t: this.t, n: 0 } : null; r.out = null; r.push = r.pass ? 0 : .12;
   }
-  // บล็อกที่เพิ่งพ่นออกมามีแรงดันมาก (มวลส่งแรงเพิ่ม) แต่ความเร็วเท่าเดิม จนช้าลง ลงช่อง หรือครบ 0.8 วิ
-  heft(it, k) { const m = it.m0 = it.m0 || it.b.mass; it.hv = k > 1 ? this.t + .8 : 0; it.b.mass = m * k; it.b.updateMassProperties() }
+  // ของที่ขวางหน้าก้อนที่พ่น เรียงชิดกันเป็นแถวตามทิศ (dx, dz): [ของ, ระยะจากก้อนก่อนหน้า, เป็นกรวยล้มไหม]
+  ejRow(x, z, dx, dz, gap, skip) {
+    const N = new C.Vec3(dx, 0, dz), wide = o => o.kind === 'cone' || o.kind === 'pin' ? 0 : .06 * ([XAX, YAX, ZAX].reduce((a, k) => a + Math.abs(o.b.quaternion.vmult(k).dot(N)), 0) - 1);   // ก้อนที่เอียงกินที่ยาวกว่าก้อนที่วางราบ
+    const L = this.items.filter(o => o !== skip && o.st === 'free' && Math.abs(o.p.y - BY) < .11).map(o => [o, (o.p.x - x) * dx + (o.p.z - z) * dz, (o.p.x - x) * dz - (o.p.z - z) * dx]).filter(e => e[1] >= .02).sort((a, b) => a[1] - b[1]), A = []; let at = 0, af = 0, w = skip ? wide(skip) : 0;
+    for (const [o, l, f] of L) { const e = wide(o), d = l - at - e - w, light = o.kind === 'cone' && o.b.quaternion.vmult(YAX).y < .6; if (Math.abs(f - af) > .105 || d < .02 || d > (light ? .15 : A.length ? .135 : gap) || (A.length && this.inSlot(o) >= 0)) continue; A.push([o, d, light]); at = l; af = f; w = e } return A;
+  }
+  // ดันทั้งแถวให้เคลื่อนไปตามทิศด้วยความเร็วอย่างน้อย v
+  rowPush(A, dx, dz, v) { for (const [o] of A) { const u = o.b.velocity, k = u.x * dx + u.z * dz; o.b.wakeUp(); if (k < v) { u.x += dx * (v - k); u.z += dz * (v - k) } } }
+  // ก้อนที่เพิ่งพ่นออกไปยังมีแรงดันต่อ: ชนของที่ขวางแล้วไม่เสียความเร็ว ดันของไปด้วยกันจนหมดแรงส่ง (ไม่มีของขวาง = ไถลเท่าเดิม) ติดของแข็งแล้วหยุดดัน
+  ejPush(it) {
+    const e = it.ej, a = this.t - e.t; if (a > FORCE[0] + FORCE[1] || it.st !== 'free' || this.inSlot(it) >= 0 || e.n > 5) { it.ej = null; return }
+    const p = it.b.position, A = this.ejRow(p.x, p.z, e.x, e.z, .135, it); if (!A.length) return; const o = A[0][0].b.velocity; if (e.on && o.x * e.x + o.z * e.z < .12) e.n++; e.on = 1;
+    const v = e.v * clamp(1 - (a - FORCE[0]) / FORCE[1], 0, 1); this.rowPush([[it]], e.x, e.z, v); this.rowPush(A, e.x, e.z, v);
+  }
   // ดูดบล็อก: บล็อกในช่องเป็นวัตถุแข็งเต็มตัว (ตำแหน่ง มุม ความเร็ว เทียบกับหุ่น) ทุกแรงมาจากการสัมผัส: พื้นสนาม ขอบแผ่นท้องหุ่น ล้อยาง สายพาน แผ่นประคอง ที่กัน และบล็อกก้อนอื่น
   // ไม่มีแผ่นลาด: ล้อจับด้านข้างสูงกว่าขอบท้องหุ่น จึงดึงหน้าบล็อกไปงัดกับขอบแล้วพลิกตัวขึ้นไปเอง เข้าเบี้ยวก็ครูดหรือค้างปากช่องได้
   bayTick(r, live) {
@@ -1139,7 +1150,7 @@ export class Sim {
     // บล็อกที่วางนิ่งในช่องแล้วมีแรงยึดกับพื้นช่อง: อีกฝั่งพ่นบล็อกมาชนก็ไม่ไถลหลุดออกไป
     for (const it of this.items) if (it.kind === 'letter' && it.st === 'free') { if (this.inSlot(it) < 0) { it.seat = 0; continue } const v = it.b.velocity, d = it.p.x * it.own; if (d < .066 && v.x * it.own < 0) v.x *= .72;   // ครึ่งช่องพอดี: ฝืดลงก่อนล้ำไปครึ่งของอีกฝั่ง
       if (it.seat >= .2) { v.x *= .5; v.z *= .5 } else it.seat = hyp(v.x, v.z) < .06 ? (it.seat || 0) + DT : 0 }
-    for (const it of this.items) if (it.hv && (this.t > it.hv || it.st !== 'free' || hyp(it.b.velocity.x, it.b.velocity.z) < .08 || this.inSlot(it) >= 0)) this.heft(it, 1);
+    for (const it of this.items) if (it.ej) this.ejPush(it);
     this.w.step(DT); this.syncFort(); this.track(this.fort[-1]); this.track(this.fort[1]); for (const r of this.robots) { r.b.angularVelocity.y = clamp(r.b.angularVelocity.y, -3.5, 3.5); this.square(r); this.carry(r) }
     for (const it of this.items) {
       if (it.ph) { it.p.copy(it.b.position); const a = it.b.quaternion.vmult(XAX); it.yaw = Math.atan2(-a.z, a.x) }
