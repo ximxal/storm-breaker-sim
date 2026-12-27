@@ -207,13 +207,14 @@ const tipHint = (r, i) => { const [f, l] = sim.loc(r, i.p.x, i.p.z), q = i.b.qua
   if (Math.abs(af) > .75 && Math.hypot(i.p.x - gx, i.p.z - gz) < .13) return `กรวยล้มอยู่ใต้ก้าม — ค้าง ${kn('KeyF')} กดก้ามทับ แล้ว${back} กรวยจะพลิกตั้ง`;
   if (r.twin) return `กรวยล้ม — เอาก้ามข้างซ้ายไปทับให้ปลายกรวยชี้ไปทางหน้าหรือหลังหุ่น กด ${kn('KeyF')} ค้างแล้วถอย กรวยจะพลิกตั้ง`;
   if (af > .55) return `กรวยล้ม ฐานหันหาหน้าหุ่น — ${Math.abs(l) > .1 ? 'ขยับให้ตรงแล้ว' : ''}เดินหน้าช้า ๆ ให้ที่ปัดล่างกดขอบฐาน กรวยจะตั้ง`; if (af < -.6) return `กรวยล้ม ปลายหันหาหน้าหุ่น — อ้อมไปทางฐานแล้วเดินหน้าให้ที่ปัดล่างกดขอบฐาน หรือเอาก้ามไปทับ กด ${kn('KeyF')} แล้วถอย`; if (al < -.55 && l < 0) return `กรวยล้ม ฐานหันหาข้างซ้าย — ค้าง ${kn('KeyK')} แล้วสไลด์ซ้าย ล้อจะดึงฐานลงให้กรวยตั้ง`; return `กรวยล้ม — หันหน้าหุ่นเข้าหาฐานกรวยแล้วใช้ที่ปัดล่างตั้ง หรือเอาก้ามไปทับ กด ${kn('KeyF')} แล้วถอย` };
-// หุ่นแบบ 2: บอกว่าบล็อกในช่องหน้าตรงช่อง MAKE หรือยัง บล็อกตรงหน้าปัดหรือดูดได้ไหม และเตือนให้หันท้ายเข้าหอตอนเก็บลูก
+// หุ่นแบบ 2: บอกว่าบล็อกในช่องหน้าตรงช่อง MAKE หรือยัง บล็อกตรงหน้าปัดหรือดูดได้ไหม และเตือนให้หันข้างเข้าหอตอนเก็บลูก
 const twinHint = r => {
   const N = r.bay.length, c = Math.cos(r.h), face = Math.abs(c) > .97 && c * r.x < 0;
   if (N && face && Math.abs(r.x) < .36) { let b = null; for (const i of r.bay) if (i.kind === 'letter') { const d = sim.slotAt(r, TWIN.lane[i.ln]); if (!b || Math.abs(d) < Math.abs(b[0])) b = [d, i] }
     if (b && Math.abs(b[0]) < .16) return [Math.abs(b[0]) < .045 ? `ตัว ${b[1].ch} ตรงช่อง MAKE แล้ว — ค้าง ${kn('KeyH')} พ่น` : `ตัว ${b[1].ch} ยังไม่ตรงช่อง MAKE — ${kn(b[0] * c > 0 ? 'KeyD' : 'KeyA')} สไลด์${b[0] * c > 0 ? 'ขวา' : 'ซ้าย'} ${Math.ceil(Math.abs(b[0]) * 100)} ซม.`] }
-  if (!N && face && Math.abs(r.x) < .56 && Math.abs(r.z) < .22) return ['ที่ดูดลูกอยู่ท้ายหุ่น — หันท้ายเข้าหอกลางเพื่อเก็บลูก', 1];
-  if (N < 2 && !r.suck && sim.nearIn(r)) return [`บล็อกอยู่หน้าช่องแล้ว — ค้าง ${kn('KeyK')} ดูด แล้วเดินหน้า`, 1]; return N ? [`มีบล็อกในช่องหน้า ${N} ก้อน — ค้าง ${kn('KeyH')} พ่นออกข้างหน้า`, 1] : null;
+  if (!N && face && Math.abs(r.x) < .56 && Math.abs(r.z) < .22) return ['ที่ดูดลูกอยู่ข้างหุ่น — หันข้างซ้ายหรือขวาเข้าหอกลาง', 1];
+  if (Math.abs(c) < .3 && Math.abs(r.x) < .50 && Math.abs(r.z) < .55 && sim.balls.some(b => b.st === 'dock' && b.p.y < .4 && b.p.x * r.x > 0)) return [`ชิดหอกลางแล้ว ${kn('KeyW')} ${kn('KeyS')} เลียบไปช้า ๆ ใบพัดข้างกวาดลูกเข้าตัว`, 1];
+  if (N < 4 && !r.suck && sim.nearIn(r)) return [`บล็อกอยู่หน้าช่องแล้ว — ค้าง ${kn('KeyK')} ดูด แล้วเดินหน้า`, 1]; return N ? [`มีบล็อกในช่องหน้า ${N} ก้อน — ค้าง ${kn('KeyH')} พ่นออกข้างหน้า`, 1] : null;
 };
 const IT = i => i.kind === 'letter' ? 'ตัว ' + i.ch : i.kind === 'bonus' ? 'โบนัส ×' + i.val : i.kind === 'cone' ? 'กรวย' : 'หมุด';
 // แถบคะแนน: เลขเด้งตอนได้แต้ม ใต้แถบบอกว่าได้จากอะไร เส้นใต้แถบ = ใครนำอยู่แค่ไหน
@@ -233,14 +234,14 @@ function drawHud(dt) {
   const s = sim.scores, r = sim.me, L = Math.max(0, Math.ceil(sim.left)), P = sim.phase, put = (i, t) => { if ($(i).textContent !== t) $(i).textContent = t }; setScore(s); put('ph', PH[P]); put('clock', P === 'practice' ? Math.floor(sim.t / 60) + ':' + String(Math.floor(sim.t % 60)).padStart(2, '0') : Math.floor(L / 60) + ':' + String(L % 60).padStart(2, '0')); $('clock').className = sim.running && P !== 'practice' && L <= 10 ? 'hot' : '';
   if (L !== drawHud.l) { if (P === 'manual' && L === 15) toast('อีก 15 วินาที ใกล้หมดช่วงบังคับเอง', 'w'); if (['ready', 'pre1', 'pre2'].includes(P) && L && L <= 3) { call(L, 1); beep(440, .08) } if (sim.running && P !== 'practice' && L <= 5 && L) beep(440, .08) } drawHud.l = L;
   if (!$('mis').hidden) $('mis').innerHTML = table(s);
-  let a = '', soft = 0; const TW = r.twin && !r.held && !(aimT > 0) && twinHint(r), BAYS = r.bay.filter(b => sim.inBay(b)), at = Math.abs(r.x) < .62 && Math.abs(r.z) < .42 && r.lift > .02 && r.lift < .36 && !(r.twin && Math.cos(r.h) * r.x > 0), touchy = document.body.classList.contains('touch');
+  let a = '', soft = 0; const TW = r.twin && !r.held && !(aimT > 0) && twinHint(r), BAYS = r.bay.filter(b => sim.inBay(b)), at = Math.abs(r.x) < .62 && Math.abs(r.z) < .42 && r.lift > .02 && r.lift < .36 && !r.twin, touchy = document.body.classList.contains('touch');
   if (!sim.running || P === 'auto') { if (P === 'modify') a = touchy ? 'แตะ “ข้าม” เพื่อเริ่มรอบสุดท้ายเลย' : `กด ${kn('KeyN')} เพื่อเริ่มรอบสุดท้ายเลย` }
   else if (r.tow) { a = `กำลังลากป้อม — ${kn('KeyX')} เพื่อปล่อย`; soft = 1 } else if (at && !r.held) a = `ก้ามติดชั้นหอกลาง — ${kn('KeyR')} ยกให้พ้นก่อน`;
   else if (Math.abs(r.x) < .62 && Math.abs(r.x) > .3 && Math.abs(r.z) > .4 && Math.abs(r.z) < 1.2 && Math.abs(Math.cos(r.h)) > .97 && Math.cos(r.h) * r.x < 0 && Math.abs(TABZ(r.z, Math.sign(Math.cos(r.h))) - r.z) > .015) { const g = Math.sign(Math.cos(r.h)), d = (TABZ(r.z, g) - r.z) * g; a = `ชิดโต๊ะไม่สุด ติด${Math.abs(r.z) < .7 ? 'เสาหอกลาง' : 'ขาโต๊ะ'} — ${kn(d > 0 ? 'KeyD' : 'KeyA')} สไลด์${d > 0 ? 'ขวา' : 'ซ้าย'} ${Math.ceil(Math.abs(d) * 100)} ซม.` }
   else if (r.held && r.held.kind === 'cone' && (sim.overPost(r) || [9])[0] < .6) a = postHint(r);
   else if (r.held) { a = `ถือ${IT(r.held)} — ${kn('KeyR')} ${kn('KeyF')} ยก/ลด ${kn('KeyG')} ปล่อย`; soft = 1 } else if (TW) [a, soft = 0] = TW; else if (r.stuck) a = `ที่กันปิดไม่ได้ มีบล็อกบังอยู่ — ค้าง ${kn('KeyH')} ปล่อยออกต่อ หรือค้าง ${kn('KeyK')} ดูดกลับเข้ามา`;
   else if (!r.held && !BAYS.length && fallen(r)) a = tipHint(r, fallen(r)); else if (r.bay.length > BAYS.length && r.suck && !r.twin && BAYS.length < 3 && r.bay.some(b => !sim.inBay(b) && Math.abs(b.vl) < .03)) a = `บล็อกค้างที่ปากช่อง — สไลด์ซ้ายดันเข้าไปอีกนิด`; else if (!r.twin && !r.suck && BAYS.length < 3 && (r.bay.length > BAYS.length || sim.nearIn(r))) { a = `บล็อกอยู่หน้าปากช่อง — ค้าง ${kn('KeyK')} ดูด แล้วสไลด์ซ้าย`; soft = 1 } else if (!r.twin && BAYS.some(b => Math.abs(b.sk || 0) > .1 && Math.abs(b.vl) < .03)) a = `บล็อกเข้าเบี้ยว ลงช่องไม่ได้ — ค้าง ${kn('KeyH')} ปล่อยออก แล้วดูดใหม่`;
-  else if (aimT > 0) a = r.ammo ? `บอล ${r.ammo} ลูก · ${reach(r, 1)}` : `ไม่มีบอล — ${r.twin ? 'ท้าย' : 'หน้า'}หุ่นชนหอกลาง หรือจอดใต้กล่องบนชั้นเพื่อรับบอล`; else if (BAYS.length) { a = `มีบล็อกในท้อง ${BAYS.length} ก้อน — ค้าง ${kn('KeyH')} ปล่อยออกข้างขวา`; soft = 1 }
+  else if (aimT > 0) a = r.ammo ? `บอล ${r.ammo} ลูก · ${reach(r, 1)}` : `ไม่มีบอล — ${r.twin ? 'เอาข้างหุ่นเลียบ' : 'หน้าหุ่นชน'}หอกลาง หรือจอดใต้กล่องบนชั้นเพื่อรับบอล`; else if (BAYS.length) { a = `มีบล็อกในท้อง ${BAYS.length} ก้อน — ค้าง ${kn('KeyH')} ปล่อยออกข้างขวา`; soft = 1 }
   tip(a, soft);
 }
 /* ประกาศผล: นับทีละภารกิจให้คะแนนวิ่ง แล้วแถบสีผู้ชนะกวาดเต็มจอ คลิกเพื่อข้ามการนับ */
