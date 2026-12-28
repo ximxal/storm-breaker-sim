@@ -1,5 +1,5 @@
 // หน้าจอ ปุ่มบังคับ และวงรอบเกม
-import { Sim, TWIN, TABZ, DT, TASKS, AUTO, PHASES, LOW, SPEED, recall, calm } from './sim.js';
+import { Sim, TWIN, TWALK, TABZ, DT, TASKS, AUTO, PHASES, LOW, SPEED, recall, calm } from './sim.js';
 import { View } from './view.js';
 import { CARDS, D } from './field.js';
 import { SLOTS, PAINTS, RANK, COST, PRIZE, WALLET, redeem, paintOf, roll, swatch } from './paint.js';
@@ -183,6 +183,13 @@ function input() {
   const c = Math.cos(a), n = Math.sin(a); f = f / L * v; l = l / L * v; sim.drive(r, f * c + l * n, -f * n + l * c, w * SPEED.turn);
   // เดินหน้าเข้าหอกลางโดยเยื้องเล็กน้อย: เลื่อนข้างเข้าแนวให้ที่ปัดกับก้ามข้างซ้ายสอดระหว่างเสา (เฉพาะตอนผู้เล่นไม่ได้สั่งสไลด์เอง)
   if (sim.cfg.assist && !r.twin && !r.held && f > .2 && Math.abs(l) < .05 && !w && view.mode === 'chase') { const x = r.b.position.x, g = Math.cos(r.h) > 0 ? 1 : -1, e = r.b.position.z * g, d = e > .085 ? e - .085 : e < .012 ? e - .012 : 0; if (d && Math.abs(d) < .25 && Math.abs(x) < .9 && Math.cos(r.h) * -Math.sign(x) > .97) r.cmd.vz -= g * Math.sign(d) * Math.min(.6, (Math.abs(d) + .01) * 6) }
+  // หุ่นแบบ 2: เดินหน้าเข้าโต๊ะ เลื่อนข้างให้บล็อกในท้องตรงช่อง MAKE ที่ใกล้สุด (ไม่มีบล็อก = แค่หลบเสาหัวท้ายโต๊ะ) สไลด์ขวาเข้าหอกลาง เลื่อนให้ที่ปัดอยู่ระหว่างเสาหอ
+  if (sim.cfg.assist && r.twin && !r.held && !w && view.mode === 'chase') {
+    const x = r.b.position.x, z = r.b.position.z, C = Math.cos(r.h), g = C > 0 ? 1 : -1; let d = 0;
+    if (f > .1 && Math.abs(l) < .05 && C * -Math.sign(x) > .97 && Math.abs(x) < .75 && Math.abs(z) > .38 && Math.abs(z) < 1.24) { d = TABZ(z, g, true) - z; if (r.bay.length) { const o = [-1.13, -.91, -.69, -.47, .47, .69, .91, 1.13].map(q => q - g * TWIN.lane - z).sort((a, b) => Math.abs(a) - Math.abs(b))[0]; if (Math.abs(o) < .08) d = o } }
+    else if (l > .1 && Math.abs(f) < .05 && Math.sin(r.h) * -Math.sign(x) > .97 && Math.abs(x) < .75 && Math.abs(z) < .30) d = Math.max(-TWALK, Math.min(TWALK, z)) - z;
+    if (Math.abs(d) > .0008 && Math.abs(d) < .18) r.cmd.vz += Math.sign(d) * Math.min(.45, Math.abs(d) * 7 + .004);
+  }
   // ลิฟต์: กดค้าง = มอเตอร์เดินทันทีด้วยความเร็วคงที่ ปล่อย = หยุดตรงนั้นเลย ไม่ไหลต่อ
   const jog = K('KeyR') - K('KeyF');
   if (jog) { r.manualLift = 2; r.jog = 1; r.want = jog > 0 ? r.max : LOW } else if (r.jog) { r.jog = 0; r.want = r.lift }
@@ -202,7 +209,7 @@ const postHint = r => {
 };
 // กรวยล้มที่อยู่ใกล้หุ่น และวิธีใช้หุ่นตั้งมันขึ้นตามทิศที่ฐานหันอยู่
 const fallen = r => { let b = null; for (const i of sim.items) if (sim.lying(i) && i.p.y < .2) { const d = Math.hypot(i.p.x - r.x, i.p.z - r.z); if (d < .62 && (!b || d < b[0])) b = [d, i] } return b && b[1] };
-const tipHint = (r, i) => { const [f, l] = sim.loc(r, i.p.x, i.p.z), q = i.b.quaternion, ax = 2 * (q.x * q.y - q.w * q.z), az = 2 * (q.y * q.z + q.w * q.x), c = Math.cos(r.h), n = Math.sin(r.h), af = ax * c - az * n, al = ax * n + az * c, back = af > 0 ? `ถอยหลัง ${kn('KeyS')}` : `เดินหน้า ${kn('KeyW')}`, [gx, gz] = sim.gp(r, .29);
+const tipHint = (r, i) => { const [f, l] = sim.loc(r, i.p.x, i.p.z), q = i.b.quaternion, ax = 2 * (q.x * q.y - q.w * q.z), az = 2 * (q.y * q.z + q.w * q.x), c = Math.cos(r.h), n = Math.sin(r.h), af = ax * c - az * n, al = ax * n + az * c, back = af > 0 ? `ถอยหลัง ${kn('KeyS')}` : `เดินหน้า ${kn('KeyW')}`, [gx, gz] = sim.gp(r, r.twin ? TWIN.reach : .29);
   if ((r.pr && r.pr.it === i) || (i.hk && i.hk.side === 3)) return Math.abs(af) > .7 * Math.hypot(ax, az) || i.hk ? `ก้ามทับกรวยแล้ว — ค้าง ${kn('KeyF')} ไว้แล้ว${back} ก้ามจะเกี่ยวขอบฐานพลิกกรวยตั้ง` : 'ก้ามทับกรวยแล้ว แต่กรวยนอนขวาง — ยกก้าม หมุนหุ่นให้ปลายกรวยชี้ไปทางหน้าหรือหลังหุ่นก่อน';
   if (Math.abs(af) > .75 && Math.hypot(i.p.x - gx, i.p.z - gz) < .13) return `กรวยล้มอยู่ใต้ก้าม — ค้าง ${kn('KeyF')} กดก้ามทับ แล้ว${back} กรวยจะพลิกตั้ง`;
   if (r.twin) return `กรวยล้ม — เอาก้ามข้างซ้ายไปทับให้ปลายกรวยชี้ไปทางหน้าหรือหลังหุ่น กด ${kn('KeyF')} ค้างแล้วถอย กรวยจะพลิกตั้ง`;

@@ -11,7 +11,7 @@ const { D, RED, BLUE, YEL } = F, PI = Math.PI;
 const KEEP2 = [2, 3, 16, 33, 61, 67, 75, 77, 80];   // หุ่นแบบ 2 ใช้จากไฟล์เดิมเฉพาะแผ่นพื้น มอเตอร์ล้อ และเสามุมหน้าขวา (รางหัวดูดบล็อก) ที่เหลือปั้นใหม่ใน parts.js
 // กล่องที่ตัดออกจากชิ้นเดิมของหุ่นแบบ 2 [หน้า0, หน้า1, สูง0, สูง1, ขวา0, ขวา1]: ช่องลูกบอลข้างขวาระหว่างล้อ ร่องเพลาใบแดงปากช่องบล็อก และยอดเสาราง
 // แผ่นพื้นและมอเตอร์ของหุ่นแบบ 2 บีบเข้าตามความกว้างใหม่: ข้างซ้ายเข้ามา 34 มม. ข้างขวา 45 มม.
-const SLIM = z => z <= -.110 ? z + .034 : z >= .110 ? z - .045 : -.076 + (z + .110) * .141 / .220;
+const SLIM = z => z <= -.110 ? z + .0605 : z >= .110 ? z - .0685 : -.0495 + (z + .110) * .0910 / .220;
 const HOLES = [[-.0885, .0785, -.02, .090, .0680, .23], [.1245, .175, .030, .0556, -.1470, .0290], [.12, .175, .5200, .60, .155, .175]];
 const MOTOR = 13;   // ลำดับก้อนมอเตอร์ encoder ในไฟล์ cad.js
 const CAD = Uint8Array.from(atob(DATA), c => c.charCodeAt(0)).buffer;
@@ -319,7 +319,7 @@ export class View {
       for (const [m, q] of L) for (let i = 0; i < m.n; i++, o++) { const j = i * 3, k = o * 3, x = m.pos[j], y = m.pos[j + 1], z = m.pos[j + 2], u = m.nor[j], v = m.nor[j + 1], w = m.nor[j + 2], t = i - i % 3, c = q[0] === MOTOR && [0, 1, 2].every(e => m.pos[(t + e) * 3 + 1] > .0309) && [0, 1, 2].some(e => m.pos[(t + e) * 3 + 1] > .0315) ? can : mats[m.mat[i]];   // กระบอกมอเตอร์เป็นเทาออกขาว กล่องเกียร์และวงแหวนตรงกลางเป็นฟ้า
         for (let r = 0; r < 3; r++) { const a = q[1 + r * 4], b = q[2 + r * 4], d = q[3 + r * 4]; pos[k + r] = a * x + b * y + d * z + q[4 + r * 4]; nor[k + r] = a * u + b * v + d * w } col[k] = c.r; col[k + 1] = c.g; col[k + 2] = c.b }
       if (key === 'jawW') for (const j of [0, 2]) { let a = 9, b = -9; for (let k = j; k < pos.length; k += 3) { a = Math.min(a, pos[k]); b = Math.max(b, pos[k]) } for (let k = j; k < pos.length; k += 3) pos[k] -= (a + b) / 2; this.jw = [...(this.jw || []), (a + b) / 2] }   // ล้อที่ก้ามหมุนรอบแกนตัวเอง
-      if (base) [pos, nor, col] = this.notch(L, pos, nor, col, tw); if (base && tw) for (let k = 2; k < pos.length; k += 3) pos[k] = SLIM(pos[k]);
+      if (base) [pos, nor, col] = this.notch(L, pos, nor, col, tw); if (base && tw) for (let k = 2; k < pos.length; k += 3) pos[k] = pos[k - 2] > .1355 && pos[k - 1] > .0549 && pos[k] > .1600 && pos[k] < .1710 ? pos[k] - .045 : SLIM(pos[k]);   // รางหัวดูดบล็อกอยู่ที่เดิม
       if (base) for (let k = 0; k < pos.length; k += 3) if (pos[k] > -.012 && pos[k] < .030 && pos[k + 1] > .612 && pos[k + 1] < .622) pos[k + 1] = .611 + DROP;   // ขอบล่างของแผ่นข้างหอลิฟต์ส่วนที่ยื่นหน้า ยกพ้นเหนือคานแท่นกลาง 6 มม. ล้อจึงเข้าไปชนแท่งล่างได้
       if (base) for (let k = 1; k < pos.length; k += 3) if (pos[k] < DROP + .005) pos[k] = DROP + .005;   // ขอบล่างปากช่องบอลไม่จมพื้นหลังลดตัวหุ่น
       const G = this.cg[key] = new T.BufferGeometry(); G.setAttribute('position', new T.BufferAttribute(pos, 3)); G.setAttribute('normal', new T.BufferAttribute(nor, 3)); G.setAttribute('color', new T.BufferAttribute(col, 3));
@@ -333,7 +333,7 @@ export class View {
   extras() { const km = this.km, g = new T.Group(); g.add(K.crossBelt(km), K.shooter(km, [WHEEL[0] + DROP, WHEEL[1]]), K.battery(km), K.blockIntake(km)); return g }
   // หุ่นแบบ 2: โครงล่างกับช่องบล็อก (พิกัดหุ่น) และชุดบน = หอป้อน ตะกร้า ชุดยิง (พิกัดชุดบน หมุน 90° ทั้งชุด)
   twinBase() {
-    const km = this.km, g = new T.Group(), X = (...a) => this.truss(...a), pack = K.battery(km); pack.position.set(.0100, .2020, -.1580); pack.quaternion.set(.5, .5, .5, .5); g.add(pack, K.twinFrame(km, TWIN, X), K.twinPosts(km, TWIN.post), K.twinBay(km, TWIN, X)); return g;   // แบตยืนอยู่มุมหน้าขวา ข้างช่องบล็อก
+    const km = this.km, g = new T.Group(), X = (...a) => this.truss(...a), pack = K.battery(km); pack.position.set(-.0650, -.1475, .0242); pack.rotation.y = PI; g.add(pack, K.twinFrame(km, TWIN, X), K.twinPosts(km, TWIN.post), K.twinBay(km, TWIN, X)); return g;   // แบตนอนข้างซ้าย ระหว่างช่องบล็อกกับเสาก้าม
   }
   twinTop() { const km = this.km, g = new T.Group(), b = [0, 1].map(i => { const o = K.crossBelt(km, K.CROSS2); o.position.set(i * 2 * TWIN.half, -DROP, 0); return o }); g.add(...b, K.twinBin(km, TWIN, HOP2, (...a) => this.truss(...a)), K.twinGun(km, TWIN)); return g }
   // เพลาใบปัด: pos = ตำแหน่งใบตามแนวขวาง ทุกใบหันแฉกตรงกัน (ขนานกันทั้งแถว)
@@ -346,9 +346,9 @@ export class View {
     const root = new T.Group(), g = new T.Group(); g.position.y = -DROP; root.add(g); const { silver, dark, rub } = this.m, km = this.km, b = (p, m, ...a) => this.bx(p, m, ...a), cad = (k, p = g) => { const m = this.cad(k); p.add(m); return m };
     const tw = !!r.twin; { const m = this.cad('base', tw); g.add(m) } this.plate(g, r); const mod = new T.Group(), mg = tw ? mod : g, C2 = tw ? K.CROSS2 : undefined; if (tw) { mod.position.set(MOD[0], -DROP, MOD[1]); mod.rotation.y = PI / 2; const top = this.fused('twTop', () => this.twinTop()); top.position.y = DROP; mod.add(top); root.add(mod, this.fused('twBase', () => this.twinBase())) } else g.add(this.fused('extras', () => this.extras()));   // mod = ชุดบนของแบบ 2
     // ล้อหลังอยู่ในกรอบ 50 ซม.: ล้อ 62 มม. ให้ก้นบล็อกผ่านเหนือล้อได้พอดี
-    const WR = .031, wheels = []; for (const x of [-.128, .120]) for (const z of tw ? [-.1530, .1420] : [-.1895, .1895]) { const w = cad('wheel', root); w.scale.set(WR / .040, WR / .040, 1); w.position.set(x, WR, z); wheels.push(w) }
+    const WR = .031, wheels = []; for (const x of [-.128, .120]) for (const z of tw ? [-.1260, .1185] : [-.1895, .1895]) { const w = cad('wheel', root); w.scale.set(WR / .040, WR / .040, 1); w.position.set(x, WR, z); wheels.push(w) }
     // ลูกกลิ้งยาง: ช่องหน้า 3 ชุด หอลิฟต์ 5 ชุด จานแดงครบสองข้าง มีเส้นยางขึงระหว่างจาน
-    const roll = (k, R, x, y) => { const o = this.fused(k, () => K.bandRoller(R, tw ? .0790 : .0980, km)); o.position.set(x, y, tw ? .0218 : 0); o.rotation.z = PI / 4; mg.add(o); return o }, stars = []; for (const [x, y] of tw ? K.LINK2 : K.LINK.slice(3)) stars.push(roll(tw ? 'rollT' : 'rollL', .0335, x, y)); if (!tw) for (const [x, y] of K.LINK.slice(0, 3)) stars.push(roll('rollF', .028, x, y));
+    const roll = (k, R, x, y, h = .0980, z = 0) => { const o = this.fused(k, () => K.bandRoller(R, h, km)); o.position.set(x, y, z); o.rotation.z = PI / 4; mg.add(o); return o }, stars = []; if (tw) K.LINK2.forEach(([x, y], i) => stars.push(i < 3 ? roll('rollT', .0190, x, y, .0370, -.0265) : roll('rollU', .0190, x, y, .0790, .0158))); else for (const [x, y] of K.LINK.slice(3)) stars.push(roll('rollL', .0335, x, y)); if (!tw) for (const [x, y] of K.LINK.slice(0, 3)) stars.push(roll('rollF', .028, x, y));
     const drum = tw ? new T.Group() : cad('drum'); if (!tw) { const o = this.fused('drumS', () => { const o = new T.Group(); this.cy(o, silver, 0, 0, -.035, .0025, .310, 'z', 6); return o }); drum.add(o) }
     const pair = (tw ? [] : [K.PAIR.up, K.PAIR.down]).map(([x, y]) => { const o = this.fused('pair', () => K.feedPulley(km)); o.position.set(x, y, K.PAIR.z); g.add(o); return o }), cross = (tw ? [0, 2 * TWIN.half] : [0]).flatMap(dx => (C2 || K.CROSS).z.map(z => { const C = C2 || K.CROSS, o = this.fused('cross' + +tw, () => K.crossPulley(km, C2)); o.position.set(C.x + dx, C.y, z); mg.add(o); return o }));
     // ล้อที่ปากช่องดูดบล็อก (ซ้าย): ล้อแฉกระหว่างแผ่นประคอง ล้อยางซี่ด้านบน หมุนสวนกันดึงบล็อกเข้าท้องหุ่น
@@ -376,8 +376,8 @@ export class View {
   twinParts(root, mod) {
     const km = this.km, S = TWIN.side, F = [BLADE2[0][0], BLADE2[0].at(-1)], stage = TWIN.post.map(f => { const o = this.fused('twStage', () => K.twinStage(km)); o.position.x = f; root.add(o); return o }), lip = this.fused('twLip', () => K.twinLip(km, TWIN.lane)), collar = this.fused('twCol', () => K.twinCollar(km, HOP2)), net = this.fused('twNet', () => K.twinNet(km, HOP2));
     const hold = this.fused('twHold', () => K.twinHold(km, TWIN.seat[1])); hold.position.set(0, BY, TWIN.lane); root.add(hold);
-    const roll = () => { const o = new T.Group(), w = this.sweeper('sdS', S.R, BLADE2[0], F[0] - .008, F[1] + .008); o.rotation.y = PI / 2; o.add(w); return [o, w] }, arm = new T.Group(), rise = this.fused('twRise', () => K.twinRise(km, K.SPOST)), slide = new T.Group(), [a, w] = roll(), [b, u] = roll();
-    arm.position.set(0, S.y, S.p); a.position.y = S.L; arm.add(this.fused('sdA', () => K.sideArm(km, S.L, F)), a); slide.add(this.fused('sdB', () => K.twinReach(km, F)), b); root.add(arm, rise, slide); lip.position.set(TWIN.lip - .012, .0480, 0); root.add(lip); mod.add(collar, net); return { stage, lip, collar, net, hold, side: { arm, rise, slide, spin: [w, u] } };
+    const roll = () => { const o = new T.Group(), w = this.sweeper('sdS', S.R, BLADE2[0], F[0] - .008, F[1] + .008); o.rotation.y = PI / 2; o.add(w); return [o, w] }, arm = new T.Group(), rise = this.fused('twRise', () => K.twinRise(km, K.SPOST, F)), slide = new T.Group(), mid = [1, 2].map(k => this.fused('twMid' + k, () => K.twinSlide(km, F, k))), [a, w] = roll(), [b, u] = roll();
+    arm.position.set(0, S.y, S.p); a.position.y = S.L; arm.add(this.fused('sdA', () => K.sideArm(km, S.L, F)), a); slide.add(this.fused('sdB', () => K.twinReach(km, F)), b); root.add(arm, rise, slide, ...mid); lip.position.set(TWIN.lip - .012, .0480, 0); root.add(lip); mod.add(collar, net); return { stage, lip, collar, net, hold, side: { arm, rise, slide, mid, spin: [w, u] } };
   }
   // ป้ายชื่อทีม ติดกลางแผ่นหลังช่วงทึบใต้โครงสามเหลี่ยม บรรทัดบนเลขทีม บรรทัดล่างชื่อทีม หุ่นผู้เล่นใช้ค่าที่ตั้งในเมนู
   plate(g, r) {
@@ -416,10 +416,10 @@ export class View {
   pose(R, dt) {
     const r = R.r; R.g.position.set(r.b.position.x, 0, r.b.position.z); R.g.rotation.y = r.h; const v = r.b.velocity, c = Math.cos(r.h), q = Math.sin(r.h), vf = v.x * c - v.z * q, vl = v.x * q + v.z * c, w = r.b.angularVelocity.y;
     R.wheels.forEach((o, i) => { const d = i % 2 ? 1 : -1, e = i < 2 ? -1 : 1; o.rotation.z -= (vf + d * e * vl * .9 + d * w * .2) * dt / .040 }); const cy = r.lift; R.cy = cy; if (Math.abs(cy - R.cy) < .012) R.cy = cy; R.car.position.y = R.cy; R.low.rotation.z = r.la - PI / 2; R.up.position.y = r.ua;
-    const gw = R.claw && r.held && r.held.kind === 'pin' ? this.waist(r.held.p.y - cy) : r.gw || .06, wide = r.rel ? gw + .006 : .077, to = wide + (gw - wide) * r.close, op = R.op + Math.max(-dt * .16, Math.min(dt * .16, to - R.op)), tw = (R.op - op) / K.LEAD * 2 * PI; R.op = op; R.scr.rotation.x += tw; R.mot.rotation.x += tw; R.fing.forEach((f, i) => { if (R.claw) { f.position.set(i ? GF + op + .003 : GF - op - .003, 0, -.1675); f.rotation.y = r.cf * PI / 2 } else f.position.x = i ? GF + op - .229 : GF - op - .199 }); R.gate.rotation.z = -PI / 2 * r.gate;
+    const gw = R.claw && r.held && r.held.kind === 'pin' ? this.waist(r.held.p.y - cy) : r.gw || .06, wide = r.rel ? gw + .006 : .077, to = wide + (gw - wide) * r.close, op = R.op + Math.max(-dt * .16, Math.min(dt * .16, to - R.op)), tw = (R.op - op) / K.LEAD * 2 * PI; R.op = op; R.scr.rotation.x += tw; R.mot.rotation.x += tw; R.fing.forEach((f, i) => { if (R.claw) { f.position.set(TWIN.gf + (i ? op + .003 : -op - .003), 0, TWIN.hinge) } else f.position.x = i ? GF + op - .229 : GF - op - .199 }); R.gate.rotation.z = -PI / 2 * r.gate;
     if (R.claw) {
       const q = R.claw, S = TWIN.side; for (const o of q.stage) o.position.y = Math.max(.533, cy + .045); q.collar.position.y = r.rim + DROP; q.net.position.y = TWIN.rim[0] - .004 + DROP; q.net.scale.y = Math.max(.004, r.rim - TWIN.rim[0]); q.hold.position.y = r.bh; if (r.conv) q.lip.rotation.z += dt * 22 * r.conv;
-      const o = q.side, A = r.sd[0], [l, y] = this.sim.rollAt(A); o.arm.rotation.x = PI / 2 - A.la; o.rise.position.y = y; o.slide.position.set(0, y, l); if (r.intake && A.la < 1.2) for (const w of o.spin) w.rotation.z += dt * 18 * A.tw[0];
+      const o = q.side, A = r.sd[0], [l, y] = this.sim.rollAt(A); o.arm.rotation.x = PI / 2 - A.la; o.rise.position.y = y; o.slide.position.set(0, y, l); o.mid.forEach((m, k) => m.position.set(0, y, (l - S.dock) * (k + 1) / 3)); if (r.intake && A.la < 1.2) for (const w of o.spin) w.rotation.z += dt * 18 * A.tw[0];
       const h = R.head, k = r.sweep > 0 ? r.tw[1] : r.conv || 0; if (k) { const d = dt * 24 * k; for (const w of h.roll) w.rotation.z -= d; h.grip.go(h.u = (h.u + d * HEAD.R) % 9) }   // หัวดูดบล็อก: ใต้สายพานวิ่งเข้าหาตัว ตอนพ่นวิ่งกลับ
     }
     if (r.conv) { const d = r.conv * dt * (r.push > 0 ? r.vb || 0 : MOUTH.U); for (const o of R.shafts) o.rotation.y += o.userData.d * d / .0188 }
