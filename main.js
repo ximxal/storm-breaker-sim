@@ -186,7 +186,7 @@ function input() {
   // หุ่นแบบ 2: เดินหน้าเข้าโต๊ะ เลื่อนข้างให้บล็อกในท้องตรงช่อง MAKE ที่ใกล้สุด (ไม่มีบล็อก = แค่หลบเสาหัวท้ายโต๊ะ) สไลด์ขวาเข้าหอกลาง เลื่อนให้ที่ปัดอยู่ระหว่างเสาหอ
   if (sim.cfg.assist && r.twin && !r.held && !w && view.mode === 'chase') {
     const x = r.b.position.x, z = r.b.position.z, C = Math.cos(r.h), g = C > 0 ? 1 : -1; let d = 0;
-    if (f > .1 && Math.abs(l) < .05 && C * -Math.sign(x) > .97 && Math.abs(x) < .75 && Math.abs(z) > .38 && Math.abs(z) < 1.24) { d = TABZ(z, g, true) - z; if (r.bay.length) { const o = [-1.13, -.91, -.69, -.47, .47, .69, .91, 1.13].map(q => q - g * TWIN.lane - z).sort((a, b) => Math.abs(a) - Math.abs(b))[0]; if (Math.abs(o) < .08) d = o } }
+    if (f > .1 && Math.abs(l) < .05 && C * -Math.sign(x) > .97 && Math.abs(x) < .75 && Math.abs(z) > .38 && Math.abs(z) < 1.24) { d = TABZ(z, g, true) - z; if (r.bay.length) { const o = [-1.13, -.91, -.69, -.47, .47, .69, .91, 1.13].map(q => TABZ(q - g * TWIN.lane, g, true) - z).sort((a, b) => Math.abs(a) - Math.abs(b))[0]; if (Math.abs(o) < .08) d = o } }
     else if (l > .1 && Math.abs(f) < .05 && Math.sin(r.h) * -Math.sign(x) > .97 && Math.abs(x) < .75 && Math.abs(z) < .30) { const k = Math.sign(x), v = z * k; d = (Math.max(TWALK[0], Math.min(TWALK[1], v)) - v) * k }
     if (Math.abs(d) > .0008 && Math.abs(d) < .18) r.cmd.vz += Math.sign(d) * Math.min(.45, Math.abs(d) * 7 + .004);
   }
