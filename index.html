@@ -121,7 +121,7 @@ body.touch #tip{bottom:auto;top:calc(122px + var(--st));font-size:14px}body.touc
 <div id="cform" class="tag"><label for="code">มีโค้ดรับเหรียญ<span><input type="text" id="code" maxlength="40" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done"></span></label><button type="button" id="cgo">รับเหรียญ</button><p class="fine" id="cmsg" aria-live="polite"></p></div></section>
 <section data-s="opts" hidden><div class="top"><button type="button" data-back aria-label="ย้อนกลับ"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 5-7 7 7 7"/></svg></button><h2>ตั้งค่า</h2></div>
 <button type="button" class="lnk" id="mkeys"><b>ปุ่มบังคับ</b><span>เปลี่ยนปุ่ม เลือกกดค้างหรือกดครั้งเดียว</span><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="nx"><path d="m10 5 7 7-7 7"/></svg></button>
-<fieldset><legend>ตัวช่วย</legend><label class="chk"><input type="checkbox" id="hint" checked>บอกวิธีทำระหว่างเล่น</label><label class="chk"><input type="checkbox" id="assist" checked>ช่วยเข้าแนวหอกลางตอนเดินหน้าเข้าหา</label><label class="chk"><input type="checkbox" id="lock" checked>ยิงลงเป้าให้เอง: หุ่นหันและปรับแรงยิงตามระยะ</label></fieldset>
+<fieldset><legend>ตัวช่วย</legend><label class="chk"><input type="checkbox" id="hint" checked>บอกวิธีทำระหว่างเล่น</label><label class="chk"><input type="checkbox" id="assist" checked>ช่วยเข้าแนวหอกลางตอนเดินหน้าเข้าหา</label><label class="chk"><input type="checkbox" id="lock">ยิงลงเป้าให้เอง: หุ่นหันและปรับแรงยิงตามระยะ</label></fieldset>
 <fieldset><legend>คู่แข่ง</legend><label class="chk"><input type="checkbox" id="learn" checked>เรียนรู้จากการเล่นของเรา</label><div id="mbox" class="st"><p class="fine" id="mtxt"></p><button type="button" id="mclr" hidden>ล้างความจำคู่แข่ง</button></div></fieldset>
 <p class="fine">โปรแกรมซ้อมที่ทำขึ้นเอง ไม่ใช่ผลิตภัณฑ์ของ MakeX ขนาดที่คู่มือไม่ได้ระบุเป็นค่าประมาณ</p></section>
 </form>
@@ -135,6 +135,6 @@ body.touch #tip{bottom:auto;top:calc(122px + var(--st));font-size:14px}body.touc
 <script>window.addEventListener('error',e=>{if(document.getElementById('load'))document.getElementById('lt').textContent='โหลดไม่สำเร็จ ลองรีเฟรชหน้าอีกครั้ง ('+(e.message||'เครือข่าย')+')'},true)</script>
 <script>
 // เลขเดียวกับบนสุดของ version.js: ต่อท้ายทุกไฟล์ เบราว์เซอร์จึงไม่หยิบไฟล์เก่ามาปนกับไฟล์ใหม่
-const V=79;{const h=document.head,m=document.createElement('script'),s=document.createElement('script');m.type='importmap';m.textContent=JSON.stringify({imports:Object.fromEntries(['version','sim','view','field','parts','cad','paint','garage'].map(f=>['./'+f+'.js','./'+f+'.js?v='+V]))});h.append(m);s.type='module';s.src='main.js?v='+V;h.append(s)}
+const V=80;{const h=document.head,m=document.createElement('script'),s=document.createElement('script');m.type='importmap';m.textContent=JSON.stringify({imports:Object.fromEntries(['version','sim','view','field','parts','cad','paint','garage'].map(f=>['./'+f+'.js','./'+f+'.js?v='+V]))});h.append(m);s.type='module';s.src='main.js?v='+V;h.append(s)}
 </script>
 </body></html>
