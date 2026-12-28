@@ -210,7 +210,7 @@ const tipHint = (r, i) => { const [f, l] = sim.loc(r, i.p.x, i.p.z), q = i.b.qua
 // หุ่นแบบ 2: บอกว่าบล็อกในช่องหน้าตรงช่อง MAKE หรือยัง บล็อกตรงหน้าดูดได้ไหม และเตือนให้หันข้างขวาเข้าหอตอนเก็บลูก
 const twinHint = r => {
   const N = r.bay.length, c = Math.cos(r.h), face = Math.abs(c) > .97 && c * r.x < 0, right = Math.sin(r.h) * r.x < 0;
-  if (N && face && Math.abs(r.x) < .36) { let b = null; for (const i of r.bay) if (i.kind === 'letter') { const d = sim.slotAt(r, TWIN.lane[i.ln]); if (!b || Math.abs(d) < Math.abs(b[0])) b = [d, i] }
+  if (N && face && Math.abs(r.x) < .36) { const i = r.bay[0], b = i.kind === 'letter' ? [sim.slotAt(r, TWIN.lane), i] : null;
     if (b && Math.abs(b[0]) < .16) return [Math.abs(b[0]) < .045 ? `ตัว ${b[1].ch} ตรงช่อง MAKE แล้ว — ค้าง ${kn('KeyH')} พ่น` : `ตัว ${b[1].ch} ยังไม่ตรงช่อง MAKE — ${kn(b[0] * c > 0 ? 'KeyD' : 'KeyA')} สไลด์${b[0] * c > 0 ? 'ขวา' : 'ซ้าย'} ${Math.ceil(Math.abs(b[0]) * 100)} ซม.`] }
   if (!N && face && Math.abs(r.x) < .56 && Math.abs(r.z) < .22) return ['ที่ดูดลูกอยู่ข้างขวา — หันข้างขวาเข้าหอกลาง', 1];
   if (Math.abs(c) < .3 && Math.abs(r.x) < .50 && Math.abs(r.z) < .55 && sim.balls.some(b => b.st === 'dock' && b.p.y < .4 && b.p.x * r.x > 0)) return [right ? `ชิดหอกลางแล้ว ${kn('KeyW')} ${kn('KeyS')} เลียบไปช้า ๆ ที่ปัดข้างขวากวาดลูกขึ้นตะกร้า` : 'ข้างซ้ายเป็นก้าม ดูดลูกไม่ได้ — หมุนกลับหลัง เอาข้างขวาเข้าหอกลาง', 1];
