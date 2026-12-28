@@ -126,7 +126,7 @@ let pv = null; function preview(next) {
 const jobs = P => P.map((p, i) => [{ sweep: 'mid', feed: 'ball', hook: 'drag' }[p.q[0]], i]).filter(j => j[0]);
 function pvTick(dt) {
   const r = sim.me, P = r.prog; if (!P) return; const over = r.pc >= P.length || sim.phase !== 'auto', J = jobs(P), at = J.findIndex(([, i]) => i >= r.pc), t = r.t; if (!over) pv.t = 30 - sim.left;
-  let c = 0; view.marks(J.map(([k, i], n) => [...(k === 'mid' ? [0, .34, sim.spot(r), .3, .16, .4] : k === 'ball' ? [0, .36, 0, .28, .6, .6] : [cfg.side * D.exch.x, .05, t * D.exch.z, D.exch.w, .1, D.exch.d]), k === 'drag' ? '×' + P[i].txt.match(/\d+/)[0] : ++c, over || i < r.pc ? 2 : n === at ? 1 : 0]));
+  let c = 0; view.marks(J.map(([k, i], n) => [...(k === 'mid' ? [0, .34, P[i].c ?? sim.spot(r), .3, .16, .4] : k === 'ball' ? [0, .36, 0, .28, .6, .6] : [cfg.side * D.exch.x, .05, t * D.exch.z, D.exch.w, .1, D.exch.d]), k === 'drag' ? '×' + P[i].txt.match(/\d+/)[0] : ++c, over || i < r.pc ? 2 : n === at ? 1 : 0]));
   const got = sim.items.find(i => sim.inEx(i, r.s, t));
   const p = P[Math.min(r.pc, P.length - 1)], tx = over ? r.pc < P.length ? 'ทำไม่ทันใน 30 วิ' : got ? `จบแผน ได้โบนัส ×${got.val}` : 'จบแผน' : p.txt; $('ast').innerHTML = `<b>${pv.t.toFixed(1)}</b> / 30 วิ · การ์ด ${pv.card}<br>${tx}`;
   if (over && (pv.end += dt) > 2.2) preview(1);

@@ -1571,7 +1571,11 @@ export class Sim {
   // จุดกึ่งกลางของคู่ที่จะปัดในแถวสี่อัน: 0 = ตรงกลาง (2 3), -1 = คู่ซ้าย, 1 = คู่ขวา มองจากหุ่นที่หันเข้าโต๊ะ
   spot(r) { return r.t * MID - (this.autoOf(r).at || 0) * r.s * .22 }
   // บล็อกโบนัสในคู่ที่จะปัด: [แต้ม, z] เรียงจากแต้มมาก
-  prize(r) { const m = this.spot(r); return CARDS[this.card - 1].map((c, i) => [c, CARD_Z[i]]).filter(([c, z]) => c !== 'c' && Math.abs(z - m) < .2).sort((a, b) => b[0] - a[0]) }
+  prize(r, m = this.spot(r)) { return CARDS[this.card - 1].map((c, i) => [c, CARD_Z[i]]).filter(([c, z]) => c !== 'c' && Math.abs(z - m) < .2).sort((a, b) => b[0] - a[0]) }
+  // คู่ที่จะปัดเป็นกรวยล้วน (เช่น การ์ด 1 อันที่ 2 3): ปัดเสร็จแล้วไปต่อคู่ข้าง ๆ ในครึ่งเดียวกันที่มีโบนัสแต้มมากสุด ถ้าทั้งครึ่งไม่มีโบนัสเลยก็ปัดกรวยที่เหลือลงมาให้หมด
+  more(r) {
+    const m = this.spot(r); if (this.prize(r)[0]) return []; const C = [-.22, .22].map(d => r.t * (MID + d)).concat(r.t * MID).filter(c => Math.abs(c - m) > .3 || Math.abs(m - r.t * MID) < .01 && c !== m).map(c => [c, (this.prize(r, c)[0] || [0])[0]]).sort((a, b) => b[1] - a[1]); return (C[0][1] ? C.slice(0, 1) : C).map(c => c[0]);
+  }
   // ฝั่งละสองคันแบ่งงานกัน: คันที่คู่ที่จะปัดมีบล็อกแต้มมากกว่าเป็นตัวปัด อีกคันดูดบอล คู่แข่งสลับหน้าที่ได้ถ้ามีบล็อกทั้งสองครึ่ง
   baller(s) {
     const R = this.robots.filter(o => o.s === s), q = s === this.cfg.side && Array.isArray(this.cfg.auto.seq) && this.cfg.auto.seq[0], v = R.map(o => (this.prize(o)[0] || [0])[0]); if (R.length < 2) return q === 'mid' || (!q && v[0]) ? null : R[0];
@@ -1580,13 +1584,14 @@ export class Sim {
   program(r) {
     const s = r.s, t = r.t, A = this.autoOf(r), F = s < 0 ? 0 : PI, W = -t * PI / 2, P = [], add = (txt, ...q) => P.push({ txt, q }), out = s * .72, X = s * D.exch.x;
     if (this.baller(s) === r) { if (r.twin) { const z = s * TWALK[t * s > 0 ? 1 : 0], h = -s * PI / 2; const z1 = z - Math.sign(z) * .025; add('วิ่งเฉียงพร้อมหันข้างขวาเข้าหอกลาง', 'swing', s * .46, z1, h); add('เลียบหอกลางดูดบอลจนจบ auto', 'feed', s * TDOCK, z1, h); return this.split(r, P) } const z = t * s < 0 ? t * .085 : -t * .015; add('เข้าหอกลาง', 'go', s * .60, z, F); add('ดูดบอลจากหอกลางจนจบ auto', 'feed', s * .31, z, F); return this.split(r, P) }
-    const m = this.spot(r), at = A.at || 0;
+    const m = this.spot(r), at = A.at || 0, M = [m, ...this.more(r)], last = M[M.length - 1];   // M = คู่ที่ปัดตามลำดับ โบนัสที่จะพาไปวางอยู่ในคู่สุดท้าย
     // หุ่นแบบ 2: ปากช่องกว้างก้อนเดียว ปัดทีละอัน โบนัสสองก้อนเอาก้อนแต้มมากไว้ท้ายจะได้พ่นออกก่อน ถ้าคู่กับกรวยเก็บโบนัสก่อนแล้วค่อยปัดกรวย
     if (r.twin) {
-      const [b, o] = this.prize(r), Z = CARD_Z.filter(z => Math.abs(z - m) < .2).sort((p, q) => b ? (Math.abs(q - b[1]) - Math.abs(p - b[1])) * (o ? 1 : -1) : p - q).map(z => z - TWIN.lane * Math.cos(F)), x = X + t * TWIN.lane, mid = s * .44; add('เอียงแล้วพุ่งไปหน้าบล็อกอันแรก', 'dash', out, Z[0], F); Z.forEach((z, i) => { if (i) add('เลื่อนไปหน้าบล็อกอันที่สอง', 'line', mid, z, F, .8); add('ปัดบล็อกลงช่อง', 'sweep', s * .30, z, F, A.block, i ? out : mid) });
+      const [b, o] = this.prize(r, last), Z = [], c = []; M.forEach((n, i) => CARD_Z.filter(z => Math.abs(z - n) < .2 && !Z.includes(z)).sort((p, q) => b && n === last ? (Math.abs(q - b[1]) - Math.abs(p - b[1])) * (o ? 1 : -1) : p - q).forEach(z => { Z.push(z); c.push(n) })); Z.forEach((z, i) => Z[i] = z - TWIN.lane * Math.cos(F)); const x = X + t * TWIN.lane, mid = s * .44; add('เอียงแล้วพุ่งไปหน้าบล็อกอันแรก', 'dash', out, Z[0], F); Z.forEach((z, i) => { if (i) add(c[i] === m ? 'เลื่อนไปหน้าบล็อกอันที่สอง' : b ? 'เลื่อนไปหน้าโบนัส ' + b[0] : 'เลื่อนไปหน้ากรวยอันถัดไป', 'line', mid, z, F, .8); add('ปัดบล็อกลงช่อง', 'sweep', s * .30, z, F, A.block, i && i === Z.length - 1 ? out : mid); P[P.length - 1].c = c[i] });
       if (!b) return this.split(r, P); add('พาโบนัส ' + b[0] + ' ไปหน้าโซน', 'go', x, t * .80, W); add('เข้าโซนโบนัส', 'line', x, t * (D.exch.z - .27), W, .6); add('พ่นโบนัสลงโซน', 'spew'); add('ถอยพ้นบล็อก', 'line', x, t * .72, W, .9); return this.split(r, P);
     }
-    add('เอียงแล้วพุ่งไปหน้า' + (at ? at < 0 ? 'คู่ซ้าย' : 'คู่ขวา' : 'อันที่ 2 3'), 'dash', out, m, F); add(at ? at < 0 ? 'ปัดคู่ซ้าย' : 'ปัดคู่ขวา' : 'ปัด 2 3', 'sweep', s * .30, m, F, A.block, out); let [b, o] = this.prize(r); if (!b) return this.split(r, P);
+    add('เอียงแล้วพุ่งไปหน้า' + (at ? at < 0 ? 'คู่ซ้าย' : 'คู่ขวา' : 'อันที่ 2 3'), 'dash', out, m, F); add(at ? at < 0 ? 'ปัดคู่ซ้าย' : 'ปัดคู่ขวา' : 'ปัด 2 3', 'sweep', s * .30, m, F, A.block, out); P[P.length - 1].c = m; let [b, o] = this.prize(r, last);
+    for (const c of M.slice(1)) { add('เลื่อนไปหน้า' + (b ? 'โบนัส ' + b[0] : 'กรวยที่เหลือ'), 'go', out, c, F); add(b ? 'ปัดโบนัส ' + b[0] : 'ปัดกรวยที่เหลือ', 'sweep', s * .30, c, F, A.block, out); P[P.length - 1].c = c } if (!b) return this.split(r, P);
     // หันหน้าตรงเข้าโต๊ะตลอด ไม่หมุนตามบล็อกที่ตก: เลื่อนข้างให้ตรงแนวบล็อกแต้มมากสุด เดินหน้าตรงไปกด แล้วพาไปวาง
     // มีโบนัสสองก้อนติดกัน: เยื้องหนีก้อนข้าง ๆ ไม่ให้ลากไปทั้งคู่ (โซนรับได้ก้อนเดียว) อันริมสุดเยื้องออกไม่ได้เพราะชนโครงกล่องปลายโต๊ะ จึงเอาก้อนถัดเข้ามาแทน
     const q = c => Math.abs(c[1]); if (o && q(b) > 1.1) [b, o] = [o, b]; const z = t * clamp(q(b) + (!o ? 0 : q(o) < q(b) ? .08 : q(b) > .6 ? -.08 : -.03), .44, .99); add('เลื่อนให้ตรงโบนัส ' + b[0], 'go', out, z, F); add('กดโบนัส ' + b[0], 'hook', s * HOOK, z, F); add('ลากออกจากโต๊ะ', 'line', X, z, F, .6); add('หันเข้าโซนโบนัส', 'go', X, t * .76, W); add('ลากเข้าโซนโบนัส', 'line', X, t * (D.exch.z - .235), W, .5);
