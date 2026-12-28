@@ -1579,7 +1579,7 @@ export class Sim {
   }
   program(r) {
     const s = r.s, t = r.t, A = this.autoOf(r), F = s < 0 ? 0 : PI, W = -t * PI / 2, P = [], add = (txt, ...q) => P.push({ txt, q }), out = s * .72, X = s * D.exch.x;
-    if (this.baller(s) === r) { if (r.twin) { const z = s * TWALK[t * s > 0 ? 1 : 0], h = -s * PI / 2; add('หันข้างขวาเข้าหอกลาง', 'go', s * .62, z, h); add('เลียบหอกลางดูดบอลจนจบ auto', 'feed', s * TDOCK, z, h); return this.split(r, P) } const z = t * s < 0 ? t * .085 : -t * .015; add('เข้าหอกลาง', 'go', s * .60, z, F); add('ดูดบอลจากหอกลางจนจบ auto', 'feed', s * .31, z, F); return this.split(r, P) }
+    if (this.baller(s) === r) { if (r.twin) { const z = s * TWALK[t * s > 0 ? 1 : 0], h = -s * PI / 2; const z1 = z - Math.sign(z) * .025; add('วิ่งเฉียงพร้อมหันข้างขวาเข้าหอกลาง', 'swing', s * .46, z1, h); add('เลียบหอกลางดูดบอลจนจบ auto', 'feed', s * TDOCK, z1, h); return this.split(r, P) } const z = t * s < 0 ? t * .085 : -t * .015; add('เข้าหอกลาง', 'go', s * .60, z, F); add('ดูดบอลจากหอกลางจนจบ auto', 'feed', s * .31, z, F); return this.split(r, P) }
     const m = this.spot(r), at = A.at || 0;
     // หุ่นแบบ 2: ปากช่องกว้างก้อนเดียว ปัดทีละอัน โบนัสสองก้อนเอาก้อนแต้มมากไว้ท้ายจะได้พ่นออกก่อน ถ้าคู่กับกรวยเก็บโบนัสก่อนแล้วค่อยปัดกรวย
     if (r.twin) {
@@ -1631,20 +1631,25 @@ export class Sim {
     yield* this.leg(r, r.home.x - r.s * .10, r.home.z, r.home.h, .6, .8); const h0 = Math.atan2(-(z - r.z), x - r.x); for (let t = 0; t < .8 && Math.abs(wrap(h0 - r.h)) > .015; t += DT) { this.drive(r, 0, 0, clamp(wrap(h0 - r.h) * 8, -2.6, 2.6)); yield }
     let u = 0; for (let t = 0, still = 0; t < max; t += DT) { const d = hyp(x - r.x, z - r.z), e = wrap(h - r.h); if (d < .02 && Math.abs(e) < .04) break; if (t > .4 && hyp(r.b.velocity.x, r.b.velocity.z) < .02 && Math.abs(e) < .1) { if ((still += DT) > .3) break } else still = 0; u = Math.min(v, u + 3.2 * DT, Math.sqrt(6.4 * d) * .92 + .015); this.drive(r, (x - r.x) / (d || 1) * u, (z - r.z) / (d || 1) * u, d > .55 ? clamp(wrap(h0 - r.h) * 6, -1, 1) : clamp(e * 6, -1.6, 1.6)); yield }
   }
+  // หุ่นแบบ 2 ไปหอกลาง: วิ่งเฉียงตรงไปหน้าหอ หมุนเอาข้างขวาเข้าหาหอไประหว่างทาง ถึงแล้วไม่หยุด ไหลต่อเข้าชิดหอเลย
+  *swing(r, x, z, h, v, max = 4) {
+    const x0 = r.x, z0 = r.z; let u = 0, w = 0; for (let t = 0, still = 0; t < max; t += DT) { const d = hyp(x - r.x, z - r.z), e = wrap(h - r.h); if (d < .03 && Math.abs(e) < .06) return; if (t > .4 && hyp(r.b.velocity.x, r.b.velocity.z) < .02 && Math.abs(e) < .1) { if ((still += DT) > .3) return } else still = 0; u = Math.min(v, u + 3.2 * DT, Math.sqrt(6.4 * d) * .92 + .10); w = hyp(r.x - x0, r.z - z0) < .28 ? 0 : clamp(e * 6, -Math.min(3, w + 12 * DT), Math.min(3, w + 12 * DT)); this.drive(r, (x - r.x) / (d || 1) * u, (z - r.z) / (d || 1) * u, w); w = Math.abs(w); yield }
+  }
   *autoRun(r) {
     r.pc = 0; const P = r.prog = this.program(r), run = SPEED.run * (r.fast ? 1 : .96) * r.k, G = () => (Math.random() + Math.random() + Math.random()) / 1.5 - 1; r.intake = false;
     // หุ่นจริงไม่เคยวิ่งเหมือนเดิมทุกรอบ: ออกตัวช้าเร็วต่างกัน ล้อลื่นสะสมทีละท่า และบางรอบลื่นแรงจนเพี้ยน e = [x, z, มุม] ที่คลาดจากโปรแกรม
     const e = [0, 0, 0], slip = a => { const k = Math.random() < .07 ? 3 : 1; e[0] += G() * .010 * a * k; e[1] += G() * .014 * a * k; e[2] += G() * .012 * a * k }; yield* this.wait(Math.random() * .35);
     for (r.pc = 0; r.pc < P.length; r.pc++) {
-      const Q = P[r.pc].q, op = Q[0], a = Q[4]; let x = Q[1], z, h, b = Q[5]; r.quick = r.fast; if (op !== 'lift' && op !== 'spew') { slip(op === 'dash' ? .5 : op === 'move' ? .4 + hyp(Q[1] - r.x, Q[2] - r.z) : op === 'turn' ? 1 : .3); x += e[0]; z = Q[2] + e[1]; h = Q[3] + e[2]; if (b != null) b += e[0] }
+      const Q = P[r.pc].q, op = Q[0], a = Q[4]; let x = Q[1], z, h, b = Q[5]; r.quick = r.fast; if (op !== 'lift' && op !== 'spew') { slip(op === 'dash' || op === 'swing' ? .5 : op === 'move' ? .4 + hyp(Q[1] - r.x, Q[2] - r.z) : op === 'turn' ? 1 : .3); x += e[0]; z = Q[2] + e[1]; h = Q[3] + e[2]; if (b != null) b += e[0] }
       if (op === 'dash') yield* this.dash(r, x, z, h, run);
+      if (op === 'swing') yield* this.swing(r, x, z, h, run);
       if (op === 'move') yield* this.move(r, x, z, h, a || (r.drag ? .75 : run));
       if (op === 'turn') yield* this.spinTo(r, x, z, h);
       if (op === 'lift') { r.drag = null; yield* this.wait(x) }
       if (op === 'spew') { r.gulp = 0; const o = r.spl = r.bay[0]; r.spew = 1; for (let t = 0; t < 1.4 && r.bay.includes(o); t += DT) { this.drive(r, 0, 0, 0); yield } r.spew = 0; r.spl = null; yield* this.wait(.15) }
       if (op === 'sweep') { yield* this.leg(r, x, z, h, .6, 1.6); const w = a * (1 + G() * .3); r.sweep = w + 1.6; yield* this.wait(w); if (r.twin) { r.gulp = 1; for (let t = 0; t < 1.3 && (r.bay.some(i => i.fl) || this.items.some(i => i.st === 'free' && (i.kind === 'bonus' || i.own === r.s) && i.p.y > .09 && (() => { const [f, l] = this.loc(r, i.p.x, i.p.z); return f < .36 && f > 0 && Math.abs(l - TWIN.lane) < .14 })())); t += DT) yield } yield* this.leg(r, b, z, h, .38, 1.7); r.sweep = r.gulp = 0 }
       if (op === 'hook') { yield* this.leg(r, x, z, h, .4, 1.4); r.drag = true; yield* this.wait(.9) }
-      if (op === 'feed') { yield* this.leg(r, x, z, h, .5, 1.6); r.intake = true; let d = -r.t, st = 0; while (this.phase === 'auto') { r.tl = this.left; if (r.twin) { st = Math.abs(r.b.velocity.z) < .03 ? st + DT : 0; if (r.z * d > (d * r.s > 0 ? TWALK[1] : -TWALK[0]) || st > .5) { d = -d; st = 0 } } this.drive(r, -r.s * .12, r.twin ? d * .22 : 0, clamp(wrap(h - r.h) * 4, -.6, .6)); yield } }
+      if (op === 'feed') { yield* this.leg(r, x, z, h, .5, 1.6); r.intake = true; let d = -r.t, st = 0, fo = 0; while (this.phase === 'auto') { r.tl = this.left; if (r.twin && (fo = r.sd[0].la > .32 ? fo + DT : 0) > .5) { fo = 0; const z1 = clamp(r.z, -.09, .09); yield* this.leg(r, r.s * .46, z1, h, .5, 1); yield* this.leg(r, x, z1, h, .5, 1) } if (r.twin) { st = Math.abs(r.b.velocity.z) < .03 ? st + DT : 0; if (r.z * d > (d * r.s > 0 ? TWALK[1] : -TWALK[0]) || st > .5) { d = -d; st = 0 } } this.drive(r, -r.s * .12, r.twin ? d * .22 : 0, clamp(wrap(h - r.h) * 4, -.6, .6)); yield } }
     }
   }
   // จอดใต้กล่องบนชั้น ท้ายชิดกำแพง ให้ปากถังด้านบนอยู่ใต้กล่อง แล้วดึงแผ่นเลื่อนให้ลูกบอลร่วงลงถัง
