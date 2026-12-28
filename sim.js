@@ -1684,7 +1684,7 @@ export class Sim {
   }
   *pickBall(r) {
     const C = this.ballPose(r); if (!C) { yield* this.wait(.1); return false } const [, b, x, z, hv, f, l, h = hv, e] = C, c = Math.cos(hv), n = Math.sin(hv), n0 = r.ammo, bx = b.p.x, bz = b.p.z; b.tg = [r, this.t + 4]; r.intake = true;
-    const wall = f > .3, F = wall || r.twin ? f : f - .035; if (yield* this.go(r, x - c * .2, z + n * .2, h, 1.8 + hyp(x - r.x, z - r.z) / .8, .07)) for (let t = 0; t < (wall ? 1.8 : 1.3) && b.st === 'live' && hyp(b.p.x - bx, b.p.z - bz) < .3; t += DT) { const X = b.p.x - F * c - l * n - r.x, Z = b.p.z + F * n - l * c - r.z, L = hyp(X, Z) || 1, v = Math.min(.7, L * 6 + .08) / L; this.drive(r, X * v, Z * v, clamp(wrap(h - r.h) * 6, -3, 3)); yield }
+    const wall = f > .3, F = wall || r.twin ? f : f - .035; if (yield* this.go(r, x - c * .2, z + n * .2, h, 1.8 + hyp(x - r.x, z - r.z) / .8, .07)) for (let t = 0; t < (wall ? 1.8 : 1.3) && b.st === 'live' && hyp(b.p.x - bx, b.p.z - bz) < .3; t += DT) { const X = b.p.x - F * c - l * n - r.x, Z = b.p.z + F * n - l * c - r.z, L = hyp(X, Z) || 1, v = r.twin && this.loc(r.sd[0], b.p.x, b.p.z)[0] < F + .006 ? 0 : Math.min(.7, L * 6 + .08) / L; this.drive(r, X * v, Z * v, clamp(wrap(h - r.h) * 6, -3, 3)); yield }
     b.tg = null; if (b.st === 'live') b.skip = this.t + (r.ammo > n0 ? 1 : 7); if (Math.abs(r.x) > 1.93 || Math.abs(r.z) > 1.18) yield* (r.twin ? this.away(r, e, .16) : this.back(r, .16)); return r.ammo > n0;
   }
   // หุ่นแบบ 2 เก็บลูกจากหอกลาง: เอาข้างขวาชิดหอที่ปลายด้านหนึ่ง แล้ววิ่งเลียบไปอีกปลาย ดูดทั้งสองชั้นไปตลอดทาง
