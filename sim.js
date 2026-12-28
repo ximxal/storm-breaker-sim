@@ -73,6 +73,7 @@ export const SHOT = { p: 50 * Math.PI / 180, v: 4.7, min: 2.2, max: 6.6 };
 const SK = 9.81 / (2 * (SHOT.v * Math.cos(SHOT.p)) ** 2), ST = Math.tan(SHOT.p), RANGE = (y, far = 1) => { const q = ST * ST - 4 * SK * (y - TURRET_Y); return q > 0 ? (ST + far * Math.sqrt(q)) / 2 / SK : 0 };   // ระยะราบที่วิถีผ่านความสูง y (ขาลง = far 1)
 const speedFor = (d, y) => { const q = d * ST - (y - TURRET_Y); return q > .03 ? Math.sqrt(9.81 / 2 / q) * d / Math.cos(SHOT.p) : 99 };   // ความเร็วลูกที่มุม 50° แล้วผ่านจุดห่าง d สูง y พอดี
 const KNOCK = [.85, .75];
+const SHOVE = { in: -.005, y: .14, v: .7, max: 2.2 };   // ยิงบล็อกในช่อง MAKE: จุดเล็งห่างปากช่อง (ม.) ความสูงจุดเล็ง (ม.) ความเร็วที่บล็อกได้จากลูกหนึ่งลูก และสูงสุด (ม./วิ)
 const AIR = .75;   // เวลาตั้งแต่สั่งยิงจนลูกตกถึงปากป้อม (วิ) และสัดส่วนความเร็วป้อมที่ใช้ทาย
 const FAR = (RANGE(.50) + RANGE(.555)) / 2 - .04;   // ระยะพอดีเข้ากลางตะกร้าป้อม: ข้ามขอบใกล้และไม่เลยขอบไกล
 export const gateEase = k => k * k * (3 - 2 * k);
@@ -1137,20 +1138,20 @@ export class Sim {
   }
   // ผู้เล่นกดยิง (ล็อกเป้าเปิด): หุ่นหมุนเข้าหาเป้าเอง ล้อเหวี่ยงหมุนเร็วช้าตามระยะ มุมยิงยังตายตัว 50°
   own(r) { return !!r.human && this.cfg.lock && this.phase !== 'auto' }
-  adj(r) { return this.own(r) || (!r.human && r.aim === 'fort' && !!r.lv && !!r.lv.gun && this.phase !== 'auto') }   // ปรับแรงยิงตามระยะได้: ผู้เล่น และคู่แข่งโหมดยากตอนยิงตะกร้า
+  adj(r) { return this.own(r) || (r.human && r.aim !== 'fort' && this.phase !== 'auto') || (!r.human && r.aim === 'fort' && !!r.lv && !!r.lv.gun && this.phase !== 'auto') }   // ปรับแรงยิงตามระยะได้: ผู้เล่นตอนเปิดล็อกเป้าหรือยิง X/บล็อก และคู่แข่งโหมดยากตอนยิงตะกร้า
   // คู่แข่งโหมดยากยิงคลาดได้เหมือนคน: ยิ่งไกล ยิ่งวิ่ง ตะกร้ายิ่งหนี ยิ่งคลาด (ม. ที่ปากตะกร้า) wob = มือตก/มือขึ้นที่ต่อเนื่องจากลูกก่อน
   shake(r) { const f = this.fort[-r.s].b.velocity, u = r.b.velocity; return SHAKE[0] + SHAKE[1] * Math.max(0, r.sol.d - 1.2) + SHAKE[2] * Math.min(1, hyp(u.x, u.z)) + SHAKE[3] * Math.min(1, hyp(f.x, f.z)) }
-  // บล็อกที่ยิงได้: อยู่บนโต๊ะกลาง เลือกก้อนที่หันหาแล้วใกล้สุด (ในช่อง MAKE ลูกโด่ง 50° เข้าไม่ถึง)
+  // บล็อกที่ยิงได้: อยู่ในช่อง MAKE เลือกก้อนที่หันหาใกล้สุด ก้อนของคู่แข่งมาก่อน
   cube(r) {
     let best = null, bq = 9; for (const i of this.items) {
-      if ((i.kind !== 'letter' && i.kind !== 'bonus') || i.st !== 'free') continue; if (Math.abs(i.p.x) > D.tableX + .05 || i.p.y < D.tableF || i.p.y > .5) continue;
-      const q = Math.abs(wrap(Math.atan2(r.z - i.p.z, i.p.x - r.x) - gunA(r) - r.h)) + .25 * hyp(i.p.x - r.x, i.p.z - r.z) - (r.tgt === i ? .4 : 0); if (q < bq) { bq = q; best = i }
+      if (i.kind !== 'letter' || i.st !== 'free' || this.inSlot(i) < 0) continue;
+      const q = Math.abs(wrap(Math.atan2(r.z - i.p.z, i.p.x - r.x) - gunA(r) - r.h)) + .25 * hyp(i.p.x - r.x, i.p.z - r.z) + (i.own === r.s ? .6 : 0) - (r.tgt === i ? .06 : 0); if (q < bq) { bq = q; best = i }
     } return r.tgt = best;
   }
   target(r) { // จุดเล็ง
     if (r.aim === 'fort') { const f = this.fort[-r.s], [x, z] = this.ahead(f); if (!this.adj(r)) return [x, .47, z]; if (!r.human) { const k = clamp(hyp(x - r.x, z - r.z) / 2.45, .6, 1.25); return [f.x + (x - f.x) * k, .575, f.z + (z - f.z) * k] } const k = clamp(hyp(x - r.x, z - r.z) / 3.2 + .12, .4, 1.2) / AIR; return [f.x + (x - f.x) * k, .575, f.z + (z - f.z) * k] }   // ยิงไกลลูกลอยนานกว่า ดักหน้ามากกว่า
-    if (r.aim === 'cube') { const i = this.cube(r); if (!i) return null; const e = Math.sign(r.x) || r.s; return [i.p.x + e * .045, i.p.y + .015, i.p.z] }
-    if (this.own(r)) return this.xAim(r); const y = this.xYaw, e = wrap((r.s < 0 ? -PI / 2 : PI / 2) - y); let best = null, bq = -9;                    // เลือกปีกที่หมุนป้ายเข้าหาฝั่งเรา
+    if (r.aim === 'cube') { const i = this.cube(r); if (!i) return null; const e = Math.sign(r.x) || r.s; return [e * (D.tableX + SHOVE.in), SHOVE.y, i.p.z] }   // เล็งปากช่องให้ลูกลอดใต้ขอบโต๊ะเข้าไปหาบล็อก
+    if (this.adj(r)) return this.xAim(r); const y = this.xYaw, e = wrap((r.s < 0 ? -PI / 2 : PI / 2) - y); let best = null, bq = -9;                    // เลือกปีกที่หมุนป้ายเข้าหาฝั่งเรา
     for (const m of [-1, 1]) { let x = m * .155 * Math.cos(y), z = -m * .155 * Math.sin(y); const dx = x - r.x, dz = z - r.z, L = hyp(dx, dz); const nx = Math.sin(y), nz = Math.cos(y), d = (dx * nx + dz * nz) / L, tq = z * nx * d - x * nz * d, q = tq * Math.sign(e || 1); x -= Math.sign(d) * nx * .07; z -= Math.sign(d) * nz * .07; if (q > bq) { bq = q; best = [x, D.xY, z] } }
     return best;
   }
@@ -1173,8 +1174,8 @@ export class Sim {
   }
   // ลูกที่เล็งใส่บล็อกโดนเป้าแล้ว: ส่งแรงให้บล็อกเด้งพ้นขอบหลุม 7 มม. บนโต๊ะ (ลำพังน้ำหนักลูก 30 กรัมดันบล็อกไม่ค่อยไป)
   ballHit() {
-    for (const b of this.balls) { if (b.hu && !b.kn && b.st === 'live' && b.p.y > D.tableF && b.p.y < .5 && Math.abs(b.p.x) < D.tableX + .2) { if (this.t - b.t0 > 2) b.hu = false; else b.kn = this.items.find(i => (i.kind === 'letter' || i.kind === 'bonus') && i.st === 'free' && i.p.y > D.tableF && Math.abs(i.p.x) < D.tableX + .05 && hyp(i.p.x - b.p.x, i.p.y - b.p.y, i.p.z - b.p.z) < .14 && !(this.t - i.kt < .25)) || null } const i = b.kn; if (!i) continue; if (b.st !== 'live' || i.st !== 'free' || this.t - b.t0 > 2) { b.kn = null; continue } if (!this.w.contacts.some(c => (c.bi === b.b && c.bj === i.b) || (c.bj === b.b && c.bi === i.b))) continue;
-      b.kn = null; b.hu = false; i.kt = this.t; const g = b.gun, x = i.p.x - g.x, z = i.p.z - g.z, L = hyp(x, z) || 1, v = i.b.velocity; if (i.p.y < D.tableF) continue; i.b.wakeUp(); v.x += x / L * KNOCK[0]; v.z += z / L * KNOCK[0]; v.y = Math.max(v.y, KNOCK[1]) }
+    for (const b of this.balls) { if (b.hu && !b.kn && b.st === 'live' && b.p.y > .05 && b.p.y < .5 && Math.abs(b.p.x) < D.tableX + .2) { if (this.t - b.t0 > 2) b.hu = false; else b.kn = this.items.find(i => (i.kind === 'letter' || i.kind === 'bonus') && i.st === 'free' && ((i.p.y > D.tableF && Math.abs(i.p.x) < D.tableX + .05) || this.inSlot(i) >= 0) && hyp(i.p.x - b.p.x, i.p.y - b.p.y, i.p.z - b.p.z) < .14 && !(i.p.y > D.tableF && this.t - i.kt < .25)) || null } const i = b.kn; if (!i) continue; if (b.st !== 'live' || i.st !== 'free' || this.t - b.t0 > 2) { b.kn = null; continue } if (!this.w.contacts.some(c => (c.bi === b.b && c.bj === i.b) || (c.bj === b.b && c.bi === i.b))) continue;
+      b.kn = null; b.hu = false; i.kt = this.t; const g = b.gun, x = i.p.x - g.x, z = i.p.z - g.z, L = hyp(x, z) || 1, v = i.b.velocity; if (this.inSlot(i) >= 0) { const e = -Math.sign(g.x); i.b.wakeUp(); i.hit = this.t; i.ej = null; v.x = e * Math.min(SHOVE.max, Math.max(0, v.x * e) + SHOVE.v); continue } if (i.p.y < D.tableF) continue; i.b.wakeUp(); v.x += x / L * KNOCK[0]; v.z += z / L * KNOCK[0]; v.y = Math.max(v.y, KNOCK[1]) }
   }
   // กดยิงหนึ่งครั้งใส่ X หรือบล็อก = ยิงต่อเองจนกว่าจะสำเร็จหรือบอลหมด เว้นจังหวะให้เห็นผลลูกก่อน
   more1(r) { if (!this.own(r) || r.aim === 'fort' || !r.ammo) return; if (r.aim === 'x' ? !this.xWon(r.s) : r.tgt === r.goal) { r.trig = 1.8; r.cool = r.aim === 'x' ? .5 : .55 } }
@@ -1207,7 +1208,7 @@ export class Sim {
   solve(r, move = 0) {
     const own = this.own(r), T = this.target(r); if (!T) return { hd: r.h, yaw: 0, pitch: SHOT.p, v: SHOT.v, d: 0, miss: 0, block: false, ok: false, none: true }
     const [x, y, z] = T, dx = x - r.x - move * r.b.velocity.x, dz = z - r.z - move * r.b.velocity.z, L = Math.max(.3, hyp(dx, dz)), d = Math.max(.1, L - gunD(r)), hd = wrap(Math.atan2(-dz, dx) - gunA(r) - Math.asin(gunS(r) / L)), fort = r.aim === 'fort', lo = fort ? 0 : RANGE(y, -1), miss = d - (fort ? FAR : d < .8 ? lo : RANGE(y)), block = this.blocked(r, hd, d - (fort ? .3 : .42));
-    if (this.adj(r)) { const v = speedFor(d, y), B = this.blocked(r, hd, d - (fort ? .3 : r.aim === 'cube' ? .1 : .42), v), [v0, v1] = own ? [SHOT.min, SHOT.max] : r.lv.gun; return { hd, yaw: wrap(hd - r.h), pitch: SHOT.p, v, d, miss: v > v1 ? own ? d - 3.9 : Math.max(.23, (v - v1) * .5) : v < v0 ? own ? -.1 : -.23 : 0, block: B, ok: !B && v <= v1 && v >= v0 } }
+    if (this.adj(r)) { const v = speedFor(d, y), B = this.blocked(r, hd, d - (fort ? .3 : r.aim === 'cube' ? .1 : .42), v), [v0, v1] = r.human ? [SHOT.min, SHOT.max] : r.lv.gun; return { hd, yaw: wrap(hd - r.h), pitch: SHOT.p, v, d, miss: v > v1 ? r.human ? d - 3.9 : Math.max(.23, (v - v1) * .5) : v < v0 ? r.human ? -.1 : -.23 : 0, block: B, ok: !B && v <= v1 && v >= v0 } }
     return { hd, yaw: wrap(hd - r.h), pitch: SHOT.p, v: SHOT.v, d, miss, block, ok: !block && Math.abs(miss) < (fort ? .22 : .07) };
   }
   // ทิศที่ต้องหันถ้าไปยืนยิงที่ (x, z)
@@ -1231,13 +1232,13 @@ export class Sim {
   // กดได้ตลอด: ล้อเหวี่ยงหมุนรอ ลูกแรกที่สายพานส่งมาถึงถูกยิงทันที (จำคำสั่งไว้ .4 วิ)
   shoot(r, odds = 0) {   // odds = โอกาสเข้าขั้นต่ำที่ยอมยิง (บอต)
     if (!this.running || this.phase === 'auto') return false; r.spin = .5; const own = this.own(r); if (r.human) r.trig = own ? 1.8 : 1; if (!r.ammo) return false; if (r.lock) { if (own && (r.sol.none || (r.aim === 'x' && this.xWon(r.s)))) { r.trig = 0; return false } if (own && r.aim === 'cube') { if (!(r.gt0 > this.t)) r.goal = r.tgt; r.gt0 = this.t + .7; if (r.tgt !== r.goal) { r.trig = 0; return false } } r.aiming = .12; if (Math.abs(r.sol.yaw) > (own ? r.aim === 'fort' ? .02 : .008 : .03) || (own && !r.sol.ok)) return false } if (r.cool > 0) return false;
-    if (r.human && (!own || r.aim === 'fort')) return this.salvo(r); if (r.twin) return this.shootTwo(r, odds); const b = r.ready; if (!b || (odds && this.sure(r) < odds)) return false; b.pq = !r.human && r.aim === 'fort' ? this.chance(r) : null; r.ready = null; r.cool = .16; r.trig = 0; b.at = 'fire'; b.vf = .8; b.i = 0; this.more1(r); return true;
+    if (r.human && (!own || r.aim !== 'x')) return this.salvo(r); if (r.twin) return this.shootTwo(r, odds); const b = r.ready; if (!b || (odds && this.sure(r) < odds)) return false; b.pq = !r.human && r.aim === 'fort' ? this.chance(r) : null; r.ready = null; r.cool = .16; r.trig = 0; b.at = 'fire'; b.vf = .8; b.i = 0; this.more1(r); return true;
   }
   // เทหมดตัว: ลูกใกล้ปากลำออกก่อน เว้นระยะในอากาศอย่างน้อยหนึ่งลูกกับอีกหนึ่งเซนติเมตร ถ้าลูกเยอะจนไม่ทันครึ่งวิ ออกทีละหลายลูกเรียงกัน
   salvo(r) {
     const F = r.twin ? FIRE2 : FIRE, [l0, y0] = F[0], c = laneF(r), A = r.load.filter(o => o.at !== 'fire' && o.at !== 'burst').sort((a, b) => hyp(a.L[0] - c, a.L[1] - y0, a.L[2] - l0) - hyp(b.L[0] - c, b.L[1] - y0, b.L[2] - l0)); if (!A.length || (r.twin && r.ua > HEAD.shot)) return false;
-    const own = this.own(r), v0 = own ? r.sol.v : SHOT.v, wide = own || r.aim === 'fort' ? 1 : .35, gap = SALVO.gap / v0, W = r.twin ? 2 : 1; let w = W; while (w < W * 4 && Math.ceil(A.length / w) * gap > SALVO.t) w += W; const q = w / W, n = Math.ceil(A.length / w), step = clamp(SALVO.t / Math.max(1, n - 1), gap, SALVO.max), d = own ? r.sol.d : FAR;
-    A.forEach((o, i) => { const k = i % w; o.at = 'burst'; o.L0 = [...o.L]; o.bt = this.t + SALVO.go + Math.floor(i / w) * step; o.ln = r.twin ? k % 2 : o.ln; const m = Math.floor(k / W); o.bo = q < 2 ? [0, 0] : r.twin ? [0, (m - (q - 1) / 2) * SALVO.gap] : [(m % 2 - .5) * SALVO.gap, q > 2 ? (Math.floor(m / 2) - .5) * SALVO.gap : 0]; { const j = Math.floor(i / w), P = SALVO.at[j % SALVO.at.length]; o.bs = [P[0] * wide / d, 1 + P[1] * wide / d / 2] } o.pq = null });
+    const own = this.adj(r) && !r.sol.none, v0 = own ? clamp(r.sol.v, SHOT.min, SHOT.max) : SHOT.v, [wide, deep] = r.aim === 'fort' ? [1, 1] : r.aim === 'x' ? [.35, .35] : [.25, 0], gap = SALVO.gap / v0, W = r.twin ? 2 : 1; let w = W; while (w < W * 4 && Math.ceil(A.length / w) * gap > SALVO.t) w += W; const q = w / W, n = Math.ceil(A.length / w), step = clamp(SALVO.t / Math.max(1, n - 1), gap, SALVO.max), d = own ? r.sol.d : FAR;
+    A.forEach((o, i) => { const k = i % w; o.at = 'burst'; o.L0 = [...o.L]; o.bt = this.t + SALVO.go + Math.floor(i / w) * step; o.ln = r.twin ? k % 2 : o.ln; const m = Math.floor(k / W); o.bo = q < 2 ? [0, 0] : r.twin ? [0, (m - (q - 1) / 2) * SALVO.gap] : [(m % 2 - .5) * SALVO.gap, q > 2 ? (Math.floor(m / 2) - .5) * SALVO.gap : 0]; { const j = Math.floor(i / w), P = SALVO.at[j % SALVO.at.length]; o.bs = [P[0] * wide / d, 1 + P[1] * deep / d / 2] } o.pq = null });
     r.bv = v0; r.ready = null; r.solo = 0; r.trig = 0; r.cool = SALVO.go + n * step; return true;
   }
   // ยิงคู่: รอให้ครบสองรางแล้วปล่อยพร้อมกัน เหลือลูกเดียวหรือรออีกลูกเกินครึ่งวินาทีจึงยิงเดี่ยว
@@ -1249,7 +1250,7 @@ export class Sim {
   launch(r, b) {
     r.load.splice(r.load.indexOf(b), 1); r.ammo = r.load.length; this.stat[r.s].shot++;
     const bo = b.bo, own = (this.own(r) && r.sol.ok) || !!bo, m = this.muzzle(r, b), g = () => (Math.random() + Math.random() - 1), er = own ? .002 : r.err, bs = bo ? b.bs : [0, 1]; let v = bs[1] * (own ? bo && !this.own(r) ? r.bv : r.sol.ok ? r.sol.v : r.bv : SHOT.v) * (1 + g() * er); const p = SHOT.p; let a = m.a + bs[0] + g() * er * 1.6, c = v * Math.cos(p);
-    const far = !own && this.adj(r) && r.sol.ok; if (far) { const G = () => Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * PI * Math.random()), sg = this.shake(r); r.wob = [0, 1].map(i => .55 * ((r.wob || [0, 0])[i]) + .835 * G()); const [l, q] = r.wob.map(w => clamp(w * sg, -.40, .40)); v = r.sol.v * (1 + q / r.sol.d / 2); a = m.a + l / r.sol.d; c = v * Math.cos(p) }
+    const far = !r.human && this.adj(r) && r.sol.ok; if (far) { const G = () => Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * PI * Math.random()), sg = this.shake(r); r.wob = [0, 1].map(i => .55 * ((r.wob || [0, 0])[i]) + .835 * G()); const [l, q] = r.wob.map(w => clamp(w * sg, -.40, .40)); v = r.sol.v * (1 + q / r.sol.d / 2); a = m.a + l / r.sol.d; c = v * Math.cos(p) }
     if (bo) { const u = bo[1] * Math.sin(p); m.x += bo[0] * Math.sin(m.a) - u * Math.cos(m.a); m.z += bo[0] * Math.cos(m.a) + u * Math.sin(m.a); m.y += bo[1] * Math.cos(p); b.bo = null }
     this.live(b, m.x, m.y, m.z, c * Math.cos(a), v * Math.sin(p), -c * Math.sin(a), r.s); b.rob = null; b.gun = r; b.t0 = this.t; b.kn = own && r.aim === 'cube' ? r.tgt : null; b.hu = r.human && !this.own(r); if (b.pq != null) (this.fort[-r.s].log ||= []).push([b, b.pq, this.t]); this.shotBy(r, b); this.say('shot', { r });
   }

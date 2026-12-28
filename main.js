@@ -164,11 +164,11 @@ drawVer(); setInterval(() => { if (!document.hidden) checkVer() }, 6e5); documen
 const lockUi = () => document.body.classList.toggle('lock', sim.cfg.lock);
 const mis = v => { $('mis').hidden = !v; $('bmis').setAttribute('aria-expanded', v) };
 const table = s => `<table><tr><th>ภารกิจ<th>แดง<th>น้ำเงิน</tr>${MIS.map(([k, n]) => `<tr><td>${n}<td>${s[-1][k]}<td>${s[1][k]}</tr>`).join('')}</table>`;
-const AIMS = { fort: 'ตะกร้าคู่แข่ง', x: 'เครื่องหมาย X', cube: 'บล็อก' };
+const AIMS = { fort: 'ตะกร้าคู่แข่ง', x: 'เครื่องหมาย X', cube: 'บล็อกในช่อง MAKE' };
 let sucks = true, spitT = 0;   // ดูดบล็อกเองตลอด กด K เพื่อหยุดหรือดูดต่อ
 function press(k) {
   const r = sim.me; if (view.demo) return;
-  if (k === 'Digit0') camHome(); if (k === 'KeyG') sim.phase === 'auto' || sim.grip(r); if (k === 'KeyT') { { const A = Object.keys(AIMS); r.aim = A[(A.indexOf(r.aim) + 1) % 3]; toast((sim.cfg.lock ? 'เป้ายิง: ' : 'บอกระยะของ: ') + AIMS[r.aim]) } } if (k === 'KeyX') sim.phase === 'auto' || sim.towGrab(r);
+  if (k === 'Digit0') camHome(); if (k === 'KeyG') sim.phase === 'auto' || sim.grip(r); if (k === 'KeyT') { { const A = Object.keys(AIMS); r.aim = A[(A.indexOf(r.aim) + 1) % 3]; toast((sim.cfg.lock ? 'เป้ายิง: ' : 'เล็ง: ') + AIMS[r.aim]); if (r.ammo) aimT = 2.5 } } if (k === 'KeyX') sim.phase === 'auto' || sim.towGrab(r);
   if (k === 'KeyB') { const t = Math.sign(r.z) || 1; if (!['manual', 'final', 'practice'].includes(sim.phase)) toast('ปล่อยลูกบอลได้หลังช่วงอัตโนมัติ'); else if (!sim.gate(r.s, t) && !sim.gate(r.s, -t)) toast('ดึงแผงกั้นครบทั้งสองจุดแล้ว') }
   if (k === 'KeyC') { sim.cfg.lock = !sim.cfg.lock; lockUi(); toast('ล็อกเป้ายิง: ' + (sim.cfg.lock ? 'เปิด' : 'ปิด')) } if (k === 'KeyN') sim.skip(); if (k === 'KeyK' && sim.phase !== 'auto') { sucks = !sucks; showLatch(); toast('ดูดบล็อกเอง: ' + (sucks ? 'เปิด' : 'ปิด')) }
   if (k === 'KeyV') { const a = Object.keys(CAMS); setCam(a[(a.indexOf(view.mode) + 1) % 4]); toast('กล้อง: ' + CAMS[view.mode]) }
@@ -201,8 +201,8 @@ function input() {
 }
 // ชุดยิงมุมตายตัว 50°: บอกว่าต้องขยับเข้า/ออกเท่าไรจึงได้ระยะเป้า (ล็อกเป้า = ป้อมหรือ X ที่เลือก, ไม่ล็อก = ป้อมคู่แข่ง)
 const reach = (r, long) => {
-  const q = r.sol, n = AIMS[r.aim] || AIMS.fort; if (!q) return '50°'; if (q.none) return 'ไม่มีบล็อกบนโต๊ะให้ยิงแล้ว'; const cm = Math.max(5, Math.round(Math.abs(q.miss) * 20) * 5), near = Math.abs(q.miss) < (sim.cfg.lock ? .01 : r.aim === 'fort' ? .22 : .07);
-  const s = q.ok ? 'ได้ระยะ' : near ? 'หอกลางบัง ถอยออกหรือขยับข้าง' : (q.miss > 0 ? 'เข้าใกล้อีก ' : 'ถอยออก ') + cm + ' ซม.'; return !long ? s : q.ok ? `${n}ได้ระยะแล้ว ${sim.cfg.lock ? '' : r.twin ? 'หันหน้าเข้าหาเป้า ' : 'หันข้างขวาเข้าหาเป้า '}กด ${kn('Space')} ยิง` : `${n}: ${s}`
+  const q = r.sol, n = AIMS[r.aim] || AIMS.fort; if (!q) return '50°'; if (q.none) return 'ไม่มีบล็อกในช่อง MAKE ให้ยิง'; const cm = Math.max(5, Math.round(Math.abs(q.miss) * 20) * 5), near = Math.abs(q.miss) < (sim.cfg.lock || r.aim !== 'fort' ? .01 : r.aim === 'fort' ? .22 : .07);
+  const s = q.ok ? 'ได้ระยะ' : near ? 'หอกลางบัง ถอยออกหรือขยับข้าง' : (q.miss > 0 ? 'เข้าใกล้อีก ' : 'ถอยออก ') + cm + ' ซม.'; return !long ? s : q.ok ? `${n} ได้ระยะแล้ว ${sim.cfg.lock ? '' : Math.abs(q.yaw) > .04 ? `หัน${q.yaw > 0 ? 'ซ้าย' : 'ขวา'}อีก ${Math.max(1, Math.round(Math.abs(q.yaw) * 57.3))}° ` : 'ตรงเป้าแล้ว '}กด ${kn('Space')} ยิง` : `${n}: ${s}`
 };
 // ถือกรวยใกล้เสา: บอกว่ารูตรงหรือยัง ต้องขยับทางไหนอีกกี่เซนติเมตร (ไม่จัดให้เอง ผู้เล่นต้องเล็งและกดลงเอง)
 const postHint = r => {
