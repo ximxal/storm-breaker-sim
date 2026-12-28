@@ -14,7 +14,7 @@ export const TASKS = { mid: 'ปัดบล็อก', ball: 'ดูดบอ�
 // UP = ก้ามสูงพ้นชั้นหอกลาง (ค่าเริ่มของผู้เล่น), CLEAR = ก้ามต้องสูงกว่านี้จึงไม่ขวางปากช่องดูดบล็อก
 // DROP = ตัวหุ่นทั้งโครงนั่งต่ำลงจากไฟล์ Onshape (ล้อเล็กลง) ให้ก้นบล็อกในช่องดูดสูงกว่าพื้นช่อง MAKE แค่ 1 ซม. พ่นเข้าได้ตรง ๆ
 // ช่วง z ที่หุ่นหันหน้าเข้าโต๊ะกลางแล้วชิดได้สุด (g = +1 หันไป +x): ด้านในติดเสาหอกลาง ด้านนอกติดขาปลายโต๊ะ
-export const TABZ = (z, g) => g * (z * g < 0 ? clamp(z * g, -.99, -.505) : clamp(z * g, .60, 1.06));
+export const TABZ = (z, g, tw) => g * (z * g < 0 ? clamp(z * g, tw ? -1.095 : -.99, tw ? -.385 : -.505) : clamp(z * g, tw ? .505 : .60, tw ? 1.095 : 1.06));
 const STIFF = 11;   // ความหนืดล้อตะกร้าตอนไม่มีใครลาก (ต่อวินาที)
 export const SPEED = { run: 1, tow: .65, turn: 3.4, spin: .85, acc: 8 };   // spin = หมุนตัวตอนลากตะกร้าอยู่
 // ความเร็วสูงสุดของหุ่นทุกตัวในสนาม ผู้เล่น เพื่อน และคู่แข่งทุกระดับใช้ชุดเดียวกัน (ม./วิ, เรเดียน/วิ, ม./วิ²)
@@ -1552,7 +1552,7 @@ export class Sim {
   }
   // กวาดของบนโต๊ะกลางลงพื้นด้วยที่ปัดบน แล้วถอยออก
   *tSweep(r, it, T = .35) {
-    const s = r.s, h = s < 0 ? 0 : PI, z = TABZ(it.p.z, -s); it.res = r; const ok = yield* this.dock(r, s * .30, z, h, .34); if (ok || Math.abs(r.x) < .34) { r.sweep = T + 1.6; yield* this.wait(T); yield* this.straight(r, r.x + s * .42, r.z, h, .38, 1.7); yield* this.wait(.2) } it.res = null; if (Math.abs(it.p.x) < .15 && it.p.y > .2) this.ban(it, r.s, 8); return ok;
+    const s = r.s, h = s < 0 ? 0 : PI, z = TABZ(it.p.z + (r.twin ? s * TWIN.lane : 0), -s, r.twin); it.res = r; const ok = yield* this.dock(r, s * .30, z, h, .34); if (ok || Math.abs(r.x) < .34) { r.sweep = T + 1.6; yield* this.wait(T); yield* this.straight(r, r.x + s * .42, r.z, h, .38, 1.7); yield* this.wait(.2) } it.res = null; if (Math.abs(it.p.x) < .15 && it.p.y > .2) this.ban(it, r.s, 8); return ok;
   }
   onTable(r, kind, side = 0) { return this.items.filter(i => i.kind === kind && i.p.z * side >= 0 && i.st === 'free' && Math.abs(i.p.x) < .15 && i.p.y > .2 && Math.abs(i.p.z) < 1.2 && !this.bad(i, r.s) && this.open(i, r) && !this.crowd(r, r.s * .3, i.p.z)).sort((a, b) => (b.val || 0) - (a.val || 0) + (hyp(a.p.x - r.x, a.p.z - r.z) - hyp(b.p.x - r.x, b.p.z - r.z)) * 10)[0] }
   // ท่าเอาหน้าหุ่นเข้าหาบล็อกบนพื้นโดยที่ปัดล่างลงได้ไม่ติดโต๊ะ กำแพง หรือป้อม: คืน [จุดตั้งหลัก, จุดชิดบล็อก, ทิศ]
