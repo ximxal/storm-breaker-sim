@@ -1,7 +1,7 @@
 // ส่วนวาดภาพ 3 มิติ
 import * as T from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 import * as F from './field.js';
-import { GATE, gateEase, GF, BF, ARM, HOP, DRUM, WHEEL, DROP, MOUTH, BLADE, BLADE2, BY, TWIN, HEAD, HOP2, MOD, FEET } from './sim.js';
+import { GATE, gateEase, GF, BF, ARM, HOP, DRUM, WHEEL, DROP, MOUTH, BLADE, BLADE2, BY, TWIN, HEAD, HOP2, MOD, FEET, RACK } from './sim.js';
 import { PARTS, MESH, DATA, UNIT, MATS } from './cad.js';
 import * as K from './parts.js';
 import { Coat } from './paint.js';
@@ -375,9 +375,9 @@ export class View {
   // ชิ้นที่ขยับได้เฉพาะหุ่นแบบ 2: เสาก้ามท่อนใน ที่ปัดข้างขวา (ลูกกลิ้งล่างแกว่งลง ลูกกลิ้งบนขึ้นลงตามเสาฟ้าแล้วยื่นออก) ลิฟต์หนีบบล็อกแถวหน้า ปลอกตะกร้า และเพลาใบแดงปากช่องบล็อก
   twinParts(root, mod) {
     const km = this.km, S = TWIN.side, F = [BLADE2[0][0], BLADE2[0].at(-1)], stage = TWIN.post.map(f => { const o = this.fused('twStage', () => K.twinStage(km)); o.position.x = f; root.add(o); return o }), lip = this.fused('twLip', () => K.twinLip(km, TWIN.lane)), collar = this.fused('twCol', () => K.twinCollar(km, HOP2)), net = this.fused('twNet', () => K.twinNet(km, HOP2));
-    const hold = this.fused('twHold', () => K.twinHold(km, TWIN.seat[1])); hold.position.set(0, BY, TWIN.lane); root.add(hold);
+    const hold = this.fused('twHold', () => K.twinHold(km, TWIN.seat[1])); hold.position.set(0, BY, TWIN.lane); root.add(hold); const jack = this.fused('twJack', () => K.twinJack(km, TWIN.seat[0])), lid = this.fused('twLid', () => K.twinLid(km, TWIN, HOP2)), cheek = [-1, 1].map(e => { const o = this.fused('twCheek' + e, () => K.twinCheek(km, e, TWIN.flare, TWIN.lip)); root.add(o); return o }); jack.position.set(0, TWIN.hi, TWIN.lane); root.add(jack); lid.position.set(0, HOP2.belt + DROP, TWIN.cut); mod.add(lid);
     const roll = () => { const o = new T.Group(), w = this.sweeper('sdS', S.R, BLADE2[0], F[0] - .008, F[1] + .008); o.rotation.y = PI / 2; o.add(w); return [o, w] }, arm = new T.Group(), rise = this.fused('twRise', () => K.twinRise(km, K.SPOST, F)), slide = new T.Group(), mid = [1, 2].map(k => this.fused('twMid' + k, () => K.twinSlide(km, F, k))), [a, w] = roll(), [b, u] = roll();
-    arm.position.set(0, S.y, S.p); a.position.y = S.L; arm.add(this.fused('sdA', () => K.sideArm(km, S.L, F)), a); slide.add(this.fused('sdB', () => K.twinReach(km, F)), b); root.add(arm, rise, slide, ...mid); lip.position.set(TWIN.lip - .012, .0510, 0); root.add(lip); mod.add(collar, net); return { stage, lip, collar, net, hold, side: { arm, rise, slide, mid, spin: [w, u] } };
+    arm.position.set(0, S.y, S.p); a.position.y = S.L; arm.add(this.fused('sdA', () => K.sideArm(km, S.L, F)), a); slide.add(this.fused('sdB', () => K.twinReach(km, F)), b); root.add(arm, rise, slide, ...mid); lip.position.set(TWIN.lip - .012, .0510, 0); root.add(lip); mod.add(collar, net); const rack = [0, 1, 2, 3].map(k => this.fused('twRack' + k, () => K.twinRack(km, k, RACK))); root.add(rack[0], rack[1], rack[2]); rack[3].position.set(0, .4407, -.1455); rack[2].add(rack[3]); return { rack, stage, lip, collar, net, hold, jack, lid, cheek, ck: 0, side: { arm, rise, slide, mid, spin: [w, u] } };
   }
   // ป้ายชื่อทีม ติดกลางแผ่นหลังช่วงทึบใต้โครงสามเหลี่ยม บรรทัดบนเลขทีม บรรทัดล่างชื่อทีม หุ่นผู้เล่นใช้ค่าที่ตั้งในเมนู
   plate(g, r) {
@@ -418,7 +418,8 @@ export class View {
     R.wheels.forEach((o, i) => { const d = i % 2 ? 1 : -1, e = i < 2 ? -1 : 1; o.rotation.z -= (vf + d * e * vl * .9 + d * w * .2) * dt / .040 }); const cy = r.lift; R.cy = cy; if (Math.abs(cy - R.cy) < .012) R.cy = cy; R.car.position.y = R.cy; R.low.rotation.z = r.la - PI / 2; R.up.position.y = r.ua;
     const gw = R.claw && r.held && r.held.kind === 'pin' ? this.waist(r.held.p.y - cy) : r.gw || .06, wide = r.rel ? gw + .006 : .077, to = wide + (gw - wide) * r.close, op = R.op + Math.max(-dt * .16, Math.min(dt * .16, to - R.op)), tw = (R.op - op) / K.LEAD * 2 * PI; R.op = op; R.scr.rotation.x += tw; R.mot.rotation.x += tw; R.fing.forEach((f, i) => { if (R.claw) { f.position.set(TWIN.gf + (i ? op + .003 : -op - .003), 0, TWIN.hinge) } else f.position.x = i ? GF + op - .229 : GF - op - .199 }); R.gate.rotation.z = -PI / 2 * r.gate;
     if (R.claw) {
-      const q = R.claw, S = TWIN.side; for (const o of q.stage) o.position.y = Math.max(.533, cy + .045); q.collar.position.y = r.rim + DROP; q.net.position.y = TWIN.rim[0] - .004 + DROP; q.net.scale.y = Math.max(.004, r.rim - TWIN.rim[0]); q.hold.position.y = r.bh; if (r.conv) q.lip.rotation.z += dt * 22 * r.conv;
+      const q = R.claw, S = TWIN.side; for (const o of q.stage) o.position.y = Math.max(.533, cy + .045); q.collar.position.y = r.rim + DROP; q.net.position.y = TWIN.rim[0] - .004 + DROP; q.net.scale.y = Math.max(.004, r.rim - TWIN.rim[0]); q.hold.position.y = r.bh; q.jack.position.y = r.rh ?? TWIN.hi; { const u = Math.max(0, (r.pf ?? HOP2.belt) - HOP2.belt), on = r.bay.some(b => b.lv === 1 && b.X[0] > .075 && b.X[0] < .19 && Math.abs(b.X[2] - TWIN.lane) < .004); q.lid.position.y = HOP2.belt + DROP + u; q.lid.rotation.x = .11 - .08 * Math.min(1, u / .06); q.ck += Math.max(-dt * 7, Math.min(dt * 7, +on - q.ck)); for (const [i, e] of [-1, 1].entries()) q.cheek[i].position.z = TWIN.lane + e * (.0855 - .0252 * q.ck) } if (r.conv) q.lip.rotation.z += dt * 22 * r.conv;
+      { const k = r.rk; q.rack[1].position.x = (k.f - RACK.park) / 2; q.rack[2].position.x = k.f; q.rack[3].rotation.x = PI / 2 * (1 - k.up); R.fing[1].rotation.y = -PI / 2 * k.sw }
       const o = q.side, A = r.sd[0], [l, y] = this.sim.rollAt(A); o.arm.rotation.x = PI / 2 - A.la; o.rise.position.y = y; o.slide.position.set(0, y, l); o.mid.forEach((m, k) => m.position.set(0, y, (l - S.dock) * (k + 1) / 3)); if (r.intake && A.la < 1.2) for (const w of o.spin) w.rotation.z += dt * 18 * A.tw[0];
       const h = R.head, k = r.sweep > 0 ? r.tw[1] : r.conv || 0; if (k) { const d = dt * 24 * k; for (const w of h.roll) w.rotation.z -= d; h.grip.go(h.u = (h.u + d * HEAD.R) % 9) }   // หัวดูดบล็อก: ใต้สายพานวิ่งเข้าหาตัว ตอนพ่นวิ่งกลับ
     }
