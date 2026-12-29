@@ -909,6 +909,15 @@ export class Sim {
       o.x = m[0] + e.x + k * ox; o.y = Math.max(m[1], .001) + e.y; o.z = m[2] + e.z + k * oz; Q.mult(b.quaternion, b.quaternion); b.quaternion.normalize(); g.set(0, 0, 0); v.x += (go * ox - v.x) * a; v.z += (go * oz - v.z) * a; v.y = 9.81 * DT;
     }
   }
+  // พื้นเป็นของแข็งที่สุด: กรวยที่ตกแรงหรือถูกหุ่นกดจนจมพื้น ยกกลับมาแตะพื้นพอดีในจังหวะเดียวกัน และหยุดความเร็วขาลงตรงจุดที่แตะ (แรงดลที่จุดนั้น กรวยจึงยังพลิกต่อได้)
+  ground() {
+    let up = false; for (const it of this.items) {
+      if (it.kind !== 'cone' || it.st !== 'free' || it.p.y > .125 || it.b.sleepState === 2) continue; const b = it.b, o = b.position; let m = null; for (const p of this.conePts(it)) if (!m || p[1] < m[1]) m = p; if (m[1] > -.0008) continue;
+      const x = m[0] - o.x, y = m[1] - o.y, z = m[2] - o.z, g = b.angularVelocity, v = b.velocity.y + g.z * x - g.x * z; if (m[1] < -.003) up = true; o.y -= m[1] + .0003; it.p.y = o.y; b.aabbNeedsUpdate = true; if (v >= 0) continue;
+      const I = b.invInertiaWorld.vmult(V(-z, 0, x)), k = b.invMass + I.z * x - I.x * z; b.applyImpulse(V(0, -v / k, 0), V(x, y, z));
+    }
+    return up;   // ยกขึ้นมาก: ดันกรวยออกข้างให้พ้นตัวหุ่นซ้ำในจังหวะเดียวกัน
+  }
   // กันหุ่นกับกรวย/เสาทะลุกัน: กรวยที่ขยับได้ถูกดันออกจากหุ่น ส่วนเสา กรวยที่เสียบแล้ว และกรวยที่สวมเสาอยู่ ดันหุ่นออกแทน
   evict() {
     for (const r of this.robots) {
@@ -1633,7 +1642,7 @@ export class Sim {
       else if (it.st === 'anim' && it.a.sp) this.spitFly(it);
       else if (it.st === 'anim' && !it.a.by && !it.a.ride) { const a = it.a, k = a.k; a.t += DT / (k.slide || (k.fix ? .48 : .32)); const e = clamp(a.t, 0, 1), xz = k.slide ? e : Math.min(1, e * (k.fix ? 3 : 1.6)), yy = k.slide ? Math.max(0, (e - .7) / .3) : k.fix ? Math.max(0, (e - .35) / .65) ** 2 : k.pin ? Math.max(0, (e - .35) / .65) : e; it.p.set(a.from[0] + (k.x - a.from[0]) * xz, a.from[1] + (k.y - a.from[1]) * yy, a.from[2] + (k.z - a.from[2]) * xz); if (it.kind !== 'cone') it.yaw = a.yaw0 + wrap(Math.round(a.yaw0 / (PI / 2)) * PI / 2 - a.yaw0) * xz; if (e >= 1) { if (k.fix) { it.st = 'fixed'; it.post = k.fix; if (it.kind === 'cone') this.stay(it) } else { this.free(it, k.x, k.y, k.z, it.yaw); if (k.pin) it.done = 1; if (k.out) it.b.velocity.set(k.out[0], 0, k.out[1]) } } }
     }
-    this.unsink(); this.unsinkBalls(); this.evict(); for (const it of this.items) if (it.kind === 'cone' && it.st === 'free' && Math.abs(it.p.x) > 2) this.thread(it);
+    this.unsink(); this.unsinkBalls(); this.evict(); if (this.ground()) for (let k = 0; k < 3; k++) this.evict(); for (const it of this.items) if (it.kind === 'cone' && it.st === 'free' && Math.abs(it.p.x) > 2) this.thread(it);
     for (const b of this.balls) if (b.st === 'in' || b.st === 'live') this.net(b);
     for (const b of this.balls) if (b.st === 'in') { if (b.p.y < D.fortTop || !this.inFort(b, b.fort, .335)) this.leave(b) } else if (b.st === 'live') {
       b.t += DT; const p = b.p; if (b.by && b.t > .3) b.b.shapes[0].collisionFilterMask = ~G.GRIP; b.b.linearDamping = p.y < .05 ? .45 : .01;
