@@ -119,14 +119,14 @@ const room = M => M.st.map(s => 2 - s.length);
 const total = r => r.bay.filter(i => isB(i) && !i.dump).length;
 // ช่องประจำของก้อนนี้: ตัวอักษรเข้าช่องตัวเอง โบนัสหรือช่องเต็มเข้าช่องใกล้สุดที่ว่าง
 function pick(r, M, it) {
-  const q = room(M).map((n, c) => n - r.bay.filter(o => o !== it && o.mc === c && (o.mk === 'in' || o.mk === 'deck')).length), l = it.X[2]; if (it.kind === 'letter') { const h = WORD.indexOf(it.ch); if (q[h] > 0 && !it.alt) return h } let b = -1, bq = 9; q.forEach((n, c) => { const e = Math.abs(MG.ch[c] - l) + (it.kind === 'letter' ? 0 : .02 * (2 - n)); if (n > 0 && e < bq) { bq = e; b = c } }); return b;
+  const q = room(M).map((n, c) => n - r.bay.filter(o => o !== it && o.mc === c && (o.mk === 'in' || o.mk === 'deck')).length), l = it.X[2]; if (it.kind === 'letter') { const h = WORD.indexOf(it.ch); if (q[h] > 0 && !it.alt) return h } let b = -1, bq = 9; q.forEach((n, c) => { const e = Math.abs(MG.ch[c] - l) + (it.kind === 'letter' ? 0 : .02 * (2 - n)) + (it.nc === c ? .5 : 0); if (n > 0 && e < bq) { bq = e; b = c } }); return b;
 }
 const drops = (S, r, it) => S.solid(r, [it.X[0] - .0598, it.X[0] + .0598, .058, it.X[1] - .055, it.X[2] - .0598, it.X[2] + .0598]) <= 0;
 export function megaFree(S, r, it, cd = 1.6) {   // วางของลงสนามตรงที่อยู่
   const [x, z] = S.pt(r, it.X[0], it.X[2]); r.bay.splice(r.bay.indexOf(it), 1); for (const s of r.mega.st) { const i = s.indexOf(it); if (i >= 0) s.splice(i, 1) } S.free(it, x, it.X[1], z, 0); const Q = yawQ(r.h).mult(it.R); Q.normalize(); it.b.quaternion.copy(Q); it.rob = null; it.mk = null; it.cup = it.dump = it.alt = 0; it.cd = S.t + cd; it.p.set(x, it.X[1], z);
 }
 const relQ = (r, q) => { const o = yawQ(-r.h).mult(q); o.normalize(); return o };
-function hold(S, r, it) { const [f, l] = S.loc(r, it.p.x, it.p.z), q = it.st === 'fort' || !it.b.world ? yawQ(it.yaw) : it.b.quaternion.clone(); S.take(it); it.fort = null; it.st = 'bay'; it.rob = r; it.X = [f, it.p.y, l]; it.V = [0, 0, 0]; it.W = [0, 0, 0]; it.R = relQ(r, q); it.wt = 0; it.alt = 0; it.res = null; r.bay.push(it); S.bayPose(r, it); S.say('grab', { r }) }
+function hold(S, r, it) { const [f, l] = S.loc(r, it.p.x, it.p.z), q = it.st === 'fort' || !it.b.world ? yawQ(it.yaw) : it.b.quaternion.clone(); S.take(it); it.fort = null; it.st = 'bay'; it.rob = r; it.X = [f, it.p.y, l]; it.V = [0, 0, 0]; it.W = [0, 0, 0]; it.R = relQ(r, q); it.wt = 0; it.alt = 0; it.nc = null; it.res = null; r.bay.push(it); S.bayPose(r, it); S.say('grab', { r }) }
 const FORTY = D.fortLow + .06;
 function grabFront(S, r, M, live) {
   if (!live || r.pass || r.tow) return; const Q = inBays(r).filter(i => i.mk === 'draw' || i.mk === 'down' || i.mk === 'out'); if (Q.length > 3 || M.rel && M.rel.s === 'go') return;
@@ -149,7 +149,7 @@ function blocks(S, r, M, live) {
   // ก้อนที่พักบนทางผ่าน: เลื่อนเข้าใต้ช่องแล้วดันขึ้น
   for (const i of deck()) {
     if (i.mk === 'in') { const lo = i.X[1] > MG.Y[0] + .002 && i.X[0] > .082; if (M.door > .97 || i.X[0] < F - .061) { if (lo) step(r, i, [.080, i.X[1], i.ml], 2.2); else if (i.X[1] > MG.Y[0] + .001) step(r, i, [i.X[0], MG.Y[0], i.ml], 1.8); else if (step(r, i, [MG.fm, MG.Y[0], i.ml], 2.4)) i.mk = 'deck' } }
-    if (i.mk === 'deck' || i.mk === 'back') { if (step(r, i, [MG.fm, MG.Y[0], MG.ch[i.mc]], 1.8)) { M.st[i.mc].unshift(i); i.mk = 'stack'; i.wt = 0 } else if (i.wt > .5) { i.alt = 1; i.wt = 0; i.mc = pick(r, M, i) } }
+    if (i.mk === 'deck' || i.mk === 'back') { if (step(r, i, [MG.fm, MG.Y[0], MG.ch[i.mc]], 1.8)) { M.st[i.mc].unshift(i); i.mk = 'stack'; i.wt = 0 } else if (i.wt > .5) { i.alt = 1; i.wt = 0; i.nc = i.mc; i.mc = pick(r, M, i) } }
   }
   const relOn = !!M.rel, lowBall = r.load.some(o => o.at === 'lane' && o.L[1] < .215 && o.L[0] < .1185); let need = relOn && ['stage', 'go', 'floor'].includes(M.rel.s) && M.rel.L.some(q => q.it.mk === 'port' || q.it.mk === 'go' || q.it.mk === 'out');
   for (const i of front) {
@@ -166,7 +166,7 @@ function blocks(S, r, M, live) {
 const EDGE = D.tableX;
 // หุ่นหันหน้าเข้าโต๊ะฝั่งตัวเองไหม: คืนระยะจากแผงหน้าถึงขอบโต๊ะ และมุมเบี้ยว
 export function atTable(r) { const x = r.x * r.s, z = Math.abs(r.z), e = wrap(r.h - (r.s < 0 ? 0 : PI)); if (x < .12 || x > .85 || z > 1.16 || z < .44 || Math.abs(e) > .30) return null; return { gap: x - F * Math.cos(e) - EDGE, e } }
-const own1 = (S, r, k) => !S.items.some(j => j.st === 'free' && isB(j) && Math.abs(j.p.z - k.z) < .1 && j.p.y < .2 && j.p.x * r.s > .02 && j.p.x * r.s < .20);
+const own1 = (S, r, k) => !S.items.some(j => j.st === 'free' && (isB(j) || j.kind === 'cone') && Math.abs(j.p.z - k.z) < .1 && j.p.y < .2 && j.p.x * r.s > .02 && j.p.x * r.s < .20);
 function plan(S, r, M, any) {
   const K = S.slots(r.s).filter(k => own1(S, r, k)).map(k => { const [f, l] = S.loc(r, k.x, k.z); return { ...k, f, l } }).filter(k => Math.abs(k.l) < MG.lim + .004).sort((a, b) => a.l - b.l), T = M.st.map(s => s[0]);
   const fit = (it, k) => it && it.kind === 'letter' && (any || it.ch === k.ch), one = (k, no) => { let b = null; M.st.forEach((s, c) => { if (s[0] && s[0] !== no && fit(s[0], k) && (!b || (s[0].ch === k.ch && s[0].ch !== b.ch) || (any && b.ch !== k.ch && Math.abs(MG.ch[c] - k.l) < Math.abs(b.X[2] - k.l)))) b = s[0] }); return b };
@@ -186,7 +186,7 @@ function release(S, r, M, live) {
   A.t += DT; const L = A.L;
   if (A.s === 'stage') {
     // ยังเลือกคู่ใหม่ได้ตราบใดที่ยังไม่ยิงออก: ขับเลยไปช่องอื่นตู้จะเตรียมคู่ใหม่ให้เอง
-    if (!A.fl) { const P = tb && tb.gap < .75 ? L.map(q => { const [f, l] = S.loc(r, q.k.x, q.k.z); q.k.f = f; q.k.l = l; return Math.abs(l) < MG.lim + .012 }) : [false]; if (P.includes(false) || rows || L.some(q => !own1(S, r, q.k))) { A.s = 'undo' } } else if (!r.pass && A.t > .05 && !L.some(q => q.it.mk === 'port')) A.s = 'undo';
+    if (!A.fl) { const P = tb && tb.gap < .75 ? L.map(q => { const [f, l] = S.loc(r, q.k.x, q.k.z); q.k.f = f; q.k.l = l; return Math.abs(l) < MG.lim + .012 }) : [false]; if (P.includes(false) || rows || L.some(q => !own1(S, r, q.k)) || inBays(r).some(i => i.mk === 'down' && !i.dump)) { A.s = 'undo' } } else if (!r.pass && A.t > .05 && !L.some(q => q.it.mk === 'port')) A.s = 'undo';
     if (A.s === 'stage') {
       const [a, b] = L, home = i => MG.ch[M.st.findIndex(s => s.includes(i))], pop = q => { const c = M.st.findIndex(s => s[0] === q.it); if (c < 0) return false; M.st[c].shift(); q.it.mk = 'port'; q.it.mc = null; q.c = c; A.o = A.o || []; A.o.push(q); return true }, T = q => clamp(q.k.l, -MG.lim, MG.lim);
       if (!A.o) {   // ก้อนแรกที่ลงมาต้องหลบพ้นใต้ช่องของก้อนที่สองก่อน: เลือกลำดับที่อ้อมน้อยสุด
@@ -202,7 +202,10 @@ function release(S, r, M, live) {
     }
   }
   if (A.s === 'undo') { const o = A.o || [], q = o[o.length - 1]; if (!q) { M.rel = null; return } o.pop(); q.it.mk = 'back'; q.it.mc = M.st[q.c].length < 2 ? q.c : pick(r, M, q.it); A.s = 'undo2'; A.w = q.it; return }
-  if (A.s === 'undo2') { if (A.w.mk === 'stack' || !r.bay.includes(A.w)) A.s = 'undo'; return }
+  if (A.s === 'undo2') {   // ก้อนที่ยังค้างบนทางผ่านต้องขยับเปิดทางให้ก้อนที่กำลังกลับขึ้นช่อง ไม่งั้นสองก้อนรอกันเองจนค้าง
+    if (A.w.mk === 'stack' || !r.bay.includes(A.w)) { A.w.nc = null; A.w.alt = 0; A.s = 'undo'; return }
+    const h = MG.ch[A.w.mc]; for (const q of A.o) if (q.it.mk === 'port') { const X = q.it.X, d = X[2] < A.w.X[2] ? -1 : 1, t = d < 0 ? Math.min(X[2], h - .1214) : Math.max(X[2], h + .1214); if (Math.abs(t) <= MG.lim + .001 && X[1] < MG.Y[0] + .002) step(r, q.it, [MG.fm, MG.Y[0], t], 1.9) } return
+  }
   if (A.s === 'go') {   // ดันออกพร้อมกัน เร่งแล้วเบรกจนหยุดพอดีในช่อง จึงไม่กระแทกไม่กระเด็น
     const G = L.map(q => { const [f, l] = S.loc(r, q.x, q.k.z); return [f, l] }), D0 = Math.max(...G.map((g, i) => g[0] - L[i].a[0])), left = Math.max(...G.map((g, i) => g[0] - L[i].it.X[0])); A.v = Math.min(1.7, A.v + 16 * DT, Math.sqrt(2 * 13 * Math.max(0, left)) + .03); const k = Math.min(1, A.v * DT / Math.max(1e-6, left));
     L.forEach((q, i) => { const X = q.it.X, g = G[i], y = D.slotFloor + .0608; q.it.V = [(g[0] - X[0]) * k / DT, 0, 0]; X[0] += (g[0] - X[0]) * k; X[2] += clamp(g[1] - X[2], -.4 * DT, .4 * DT); const u = clamp((X[0] - q.a[0]) / D0, 0, 1); X[1] = MG.Y[0] + (y - MG.Y[0]) * clamp((u - .55) / .4, 0, 1); q.Q = relQ(r, snapQ(yawQ(r.h).mult(q.it.R))); turnTo(q.it, q.Q, 40) });
@@ -216,7 +219,7 @@ function rollers(S, r, M, live) {
   const T = MG.max, c = Math.cos(r.h), s = Math.sign(r.x) || r.s, face = -c * s; let a = [0, 0, 0], b, mode = 'floor';
   const own = S.fort[r.s], [ff, fl] = S.loc(r, own.x, own.z), fe = Math.abs(wrap((own.yaw - r.h) * 4) / 4), nf = !r.tow && ff > 0 && ff < 1.0 && Math.abs(fl) < .22 && fe < .28 && S.items.some(i => i.st === 'fort' && i.own === r.s && (() => { const [f, l] = S.loc(r, i.p.x, i.p.z); return f < ff - .12 && Math.abs(l) < .25 })());
   const drop = r.bay.some(i => i.fb && (i.mk === 'draw' || i.mk === 'down' || i.mk === 'in')), hi = Math.max(0, ...r.bay.filter(i => !i.cup && (i.mk === 'draw' || i.mk === 'down' || i.mk === 'out' || i.mk === 'port' && M.rel && M.rel.fl || i.mk === 'in' && i.X[0] > .06)).map(i => i.fb ? 0 : i.X[1] + (i.kind === 'cone' ? .0855 : .0601)));
-  const at = (L, f) => L.some(o => { if (Math.abs(o.p.x - r.x) > .62 || Math.abs(o.p.z - r.z) > .62) return false; const [u, l] = S.loc(r, o.p.x, o.p.z); return u > .10 && u < .60 && Math.abs(l) < .26 && f(o) }), pick = live && r.suck && !(r.sweep > 0) && !r.tow, blk = pick && at(S.items, i => isB(i) && i.st === 'free' && i.p.y < .10 && !(i.cd > S.t) && (i.own === 0 || i.own === r.s)), bal = pick && !blk && at(S.balls, o => o.st === 'live' && o.p.y < .06), under = (blk || bal) && Math.abs(r.x) > .30 && S.solid(r, [.158, .254, .10, .20, -.2485, .2485]) <= 0;   // under = มีของบนพื้นตรงหน้าและลูกกลิ้งลงต่ำได้โดยไม่ติดโต๊ะ
+  const at = (L, f) => L.some(o => { if (Math.abs(o.p.x - r.x) > .62 || Math.abs(o.p.z - r.z) > .62) return false; const [u, l] = S.loc(r, o.p.x, o.p.z); return u > .10 && u < .60 && Math.abs(l) < .26 && f(o) }), pick = live && r.suck && !(r.sweep > 0) && !r.tow, blk = pick && total(r) < 8 && at(S.items, i => isB(i) && i.st === 'free' && i.p.y < .10 && !(i.cd > S.t) && (i.own === 0 || i.own === r.s)), bal = pick && !blk && !M.want && at(S.balls, o => o.st === 'live' && o.p.y < .06), under = (blk || bal) && Math.abs(r.x) > .30 && S.solid(r, [.158, .254, .10, .20, -.2485, .2485]) <= 0;   // under = มีของบนพื้นตรงหน้าและลูกกลิ้งลงต่ำได้โดยไม่ติดโต๊ะ
   if (live && (nf || drop)) { mode = 'fort'; b = T.fort[1]; a.fill(drop && !(ff < .54 && ff > 0) ? .046 : r.bay.some(i => i.fb && i.mk !== 'draw') ? .046 : T.fort[0]) }
   else if (live && face > .93 && Math.abs(r.x) < .95 && Math.abs(r.z) < .30) {
     mode = 'tower'; a.fill(T.tower[0]); b = T.tower[1]; const dip = (h, y, p, q) => { let m = 0; for (const o of S.balls) if ((o.st === 'dock' || o.st === 'live') && Math.abs(o.p.y - y) < .03 && Math.abs(o.p.x) < .12) { const [f, l] = S.loc(r, o.p.x, o.p.z); if (l > p - .04 && l < q + .04 && Math.abs(f - ax) < .044) m = 1 } return m ? h : h - .020 };   // ใต้ลูกกลิ้งไม่มีลูกแล้ว: ย่อตัวลงเกี่ยวแถวไกล
@@ -231,6 +234,8 @@ function rollers(S, r, M, live) {
   if (hi > 0 && mode !== 'table') { a = a.map(v => Math.max(v, hi + MG.touch)); b = Math.max(b, hi + MG.touch + MG.gap) }
   if (M.man && live && !r.tow) { if (M.man > 0) { a.fill(T.travel[0] + .068); b = .5585 } else { a.fill(T.ball); b = T.travel[1] } }   // ผู้เล่นกด R/F ค้าง: ยกขึ้นสุด / ลงพื้น
   if (M.fire > 0 && !(hi > 0)) { a = a.map(v => Math.min(v, .408)); b = Math.min(b, T.travel[1]) }   // ลูกที่ยิงลอยข้ามลูกกลิ้งบนพ้นเสมอ
+  // ของที่อยู่ใต้ลูกกลิ้ง (บล็อก กรวย): ลดลงได้แค่แตะหลังของ ไม่กดทับจนดันหุ่นเบียดโต๊ะ
+  if (live && !r.tow) for (const i of S.items) { if (i.st !== 'free' || !(M.man < 0 || (i.p.y > .2 && mode !== 'table')) || Math.abs(i.p.x - r.x) > .42 || Math.abs(i.p.z - r.z) > .42) continue; const [f, l] = S.loc(r, i.p.x, i.p.z), h = i.kind === 'cone' ? .085 : .06, y = i.p.y + h + MG.touch; if (Math.abs(f - ax) < h + R) MG.seg.forEach(([p, q], k) => { if (l + .066 > p && l - .066 < q && M.a[k] > i.p.y) a[k] = Math.max(a[k], Math.min(y, Math.max(M.a[k], a[k]))) }) }
   M.mode = mode; b = Math.max(b, Math.max(...a, ...M.a) + MG.gap); const v = MG.VL * DT, box = (p, q, y) => S.solid(r, [ax - R + .008, MG.W, y - R + .010, y + R - .010, p, q]) + S.solid(r, [F, ax, y - .014, y + .014, -MG.arm[1], -MG.arm[0]]) + S.solid(r, [F, ax, y - .014, y + .014, ...MG.arm]);
   { const y = M.b + clamp(b - M.b, -v, v); if (y !== M.b && box(-.2325, .2325, y) <= box(-.2325, .2325, M.b) + 1e-5) M.b = y } a.forEach((t, i) => { const y = Math.min(M.a[i] + clamp(t - M.a[i], -v, v), M.b - MG.gap); if (y !== M.a[i] && box(...MG.seg[i], y) <= box(...MG.seg[i], M.a[i]) + 1e-5) M.a[i] = y });
 }
@@ -272,11 +277,19 @@ export function megaPut(S, r) { const M = r.mega; if (M.ins || !M.cup.some(u => 
 /* ---------- ช่วยผู้เล่นเข้าแนว ---------- */
 // คืนความเร็วในพิกัดสนามหลังช่วยเลื่อนข้างเข้าแนวหอ ตะกร้า โต๊ะ และเสากรวย กับหยุดนิ่งชั่วครู่ตอนวางของ
 export function megaGuide(S, r, tx, tz, live) {
+  const v = guide(S, r, tx, tz, live); if (!live) return v;
+  // มุมไหนของตัวหุ่นใกล้ขอบโต๊ะ ไม่ว่าหันทางไหน เบรกก่อนชนให้แตะพอดี
+  const s = Math.sign(r.x) || r.s, c = Math.cos(r.h), n = Math.sin(r.h); if (v[0] * s < 0 && Math.abs(r.x) < .75) { let g = 9; for (const [f, w] of [[F, MG.W], [MG.back, MG.W]]) for (const e of [-1, 1]) { const x = (r.x + f * c + e * w * n) * s, z = r.z - f * n + e * w * c; if (Math.abs(z) < 1.32) g = Math.min(g, x - EDGE) } if (g < .14) v[0] = -s * Math.min(Math.abs(v[0]), Math.max(.07, g * 8)) }
+  return v;
+}
+function guide(S, r, tx, tz, live) {
   const M = r.mega, c = Math.cos(r.h), n = Math.sin(r.h); let f = tx * c - tz * n, l = tx * n + tz * c; if (!live) return [tx, tz]; const ret = () => [f * c + l * n, -f * n + l * c];
   if (M.rel && M.rel.s === 'go') { f = -clamp((M.rel.back - (Math.abs(r.x) - F)) * 14, 0, .3); l = 0; return ret() }
   if (M.back > 0) { M.back -= DT; const e = .1185 - (Math.abs(r.x) - F); if (e > 0 && f > -.1) { f = -Math.min(.25, e * 14); l *= .3; return ret() } }
   if (M.ins) { const [pf, pl] = S.loc(r, M.ins.P.x, M.ins.P.z), on = M.ins.s === 'down' || M.ins.s === 'up' || M.ins.u.y < .57; if (on || f < .25) { f = clamp((pf - MG.cf) * 6, -.12, .12); l = 0; return ret() } }
   if (M.rel && M.rel.s === 'floor') { f *= .1; l *= .1; return ret() }
+  if (f > .05 && M.mode === 'table' && Math.min(...M.a) < .34) { const t = atTable(r); if (t && t.gap < .20 && t.gap > .10) { f = -.2; l *= .2; return ret() } }   // ลูกกลิ้งล่างยังต่ำและจ่อขอบโต๊ะอยู่: ถอยนิดเดียวให้มันยกพ้นก่อน
+  if (M.brush && f > 0) { const t = atTable(r); if (t && t.gap < M.brush + .05) { f = clamp((t.gap - M.brush) * 8, -.25, .2); l *= .2; return ret() } }   // มีของค้างหน้าโต๊ะ: ไม่บีบมันไว้ รอให้ใบกวาดปัดออกข้างก่อนแล้วค่อยเข้าต่อ
   if (!(r.human && S.phase === 'auto') && r.sweep > 0 && !r.tow) {   // กดปัดค้าง: ลูกกลิ้งคาบของครบแล้วถอยให้พ้นขอบโต๊ะ/ชั้นตะกร้าเอง ของจึงลงเข้าตัวได้ทันที
     const U = r.bay.filter(i => i.up && (i.mk === 'draw' || i.mk === 'down')); if (U.length) { if (U.every(i => i.mk === 'draw' ? Math.abs(i.X[0] - MG.f0) < .004 : 1)) { f = U.some(i => i.mk === 'draw') ? -1 : U.some(i => i.X[1] > MG.Y[0] + .02) ? Math.min(f, 0) : f; if (f < 0) l *= .2 } else { f = Math.min(f, .1); l *= .2 } return ret() }
   }
@@ -292,11 +305,21 @@ export function megaGuide(S, r, tx, tz, live) {
   }
   return ret();
 }
+// จะปล่อยบล็อกแต่มีของค้างบนพื้นระหว่างแผงหน้ากับโต๊ะ: ใบกวาดล่างปัดออกข้างที่ใกล้กว่า หุ่นจึงชิดโต๊ะได้
+function sideways(S, r, M) {
+  const way = d => { const z = Math.abs(r.z + Math.cos(r.h) * d * .33); return z > .40 && z < 1.13 };   // ข้างที่ปัดไปแล้วไม่ติดเสาหอหรือชั้นข้างสนาม
+  M.bt = M.brush ? (M.bt || 0) + DT : 0; M.brush = 0; const t = atTable(r), c = Math.cos(r.h), n = Math.sin(r.h); const full = total(r) >= 8, all = full || !r.suck || (M.rel && !M.rel.fl && M.rel.s === 'stage'); if (!t || t.gap < .02 || t.gap > .30 || !M.st.some(s => s[0] && s[0].kind === 'letter') || r.cmd.vx * c - r.cmd.vz * n < .08) return; const L = [];
+  for (const o of S.items) if (o.st === 'free' && ((all && isB(o)) || o.kind === 'cone') && o.p.y < .15 && Math.abs(o.p.x) > .13 && S.inSlot(o) < 0) L.push(o); for (const o of S.balls) if (o.st === 'live' && o.p.y < .12) L.push(o);
+  const push = (o, d) => { const v = o.b.velocity, k = 40 * DT, a = v.x * n + v.z * c, u = clamp(d * .9 - a, -k, k); o.b.wakeUp(); v.x += n * u; v.z += c * u }, out = [], go = {};
+  for (const o of L) { if (Math.abs(o.p.x - r.x) > .5 || Math.abs(o.p.z - r.z) > .7) continue; const [f, l] = S.loc(r, o.p.x, o.p.z); if (f < .07 || f > .36 || Math.abs(l) > .325) { o.sd = 0; if (f > .0 && f < .36 && Math.abs(l) < .60) out.push([o, l < 0 ? -1 : 1]); continue } const e = l < 0 ? -1 : 1, d = o.sd = o.sd || (way(e) || !way(-e) ? e : -e); if (Math.abs(l) < .295) { M.brush = Math.max(M.brush, (o.kind === 'cone' ? .190 : isB(o) ? .165 : .076)); go[d] = 1 } push(o, d) }
+  for (const [o, d] of out) if (go[d] && Math.abs(o.p.z) > .42 && Math.abs(o.p.z) < 1.18) { push(o, d); if (o.kind === 'cone') M.brush = Math.max(M.brush, .200) }   // ชิ้นที่ปัดพ้นไปแล้วแต่จอดขวางชิ้นถัดไป: ดันต่อให้พ้นทาง
+  if (M.brush && M.bt > .8) M.brush += .05; if (M.bt > 1.3) { M.bt = 1e-3; for (const o of L) if (o.sd) o.sd = -o.sd }   // ของเกยกันจนไม่ขยับ: ถอยเปิดที่ให้อีกนิด ยังไม่ไปอีกก็ปัดออกอีกข้าง
+}
 /* ---------- หนึ่งจังหวะของหุ่นแบบ 3 ---------- */
 export function megaTick(S, r, live) {
   const M = r.mega, b = r.b, I = r.mi; r.sweep = live ? Math.max(0, r.sweep - DT) : 0; M.fire = Math.max(0, M.fire - DT); if (!r.human || S.phase === 'auto') r.suck = r.suck3 !== false;
   if (r.bay.some(i => i.st !== 'bay')) r.bay = r.bay.filter(i => i.st === 'bay'); for (const s of M.st) for (let k = s.length; k--;) if (!r.bay.includes(s[k])) s.splice(k, 1);
-  rollers(S, r, M, live); grabFront(S, r, M, live); release(S, r, M, live); blocks(S, r, M, live); cups(S, r, M, live); const d = M.want ? 1 : 0; M.door += clamp(d - M.door, -DT / .09, DT / .09); if (M.rel && M.rel.s !== 'undo' && M.rel.L.every(q => q.it.mk === 'port')) M.want = true;
+  rollers(S, r, M, live); grabFront(S, r, M, live); release(S, r, M, live); if (live) sideways(S, r, M); blocks(S, r, M, live); cups(S, r, M, live); const d = M.want ? 1 : 0; M.door += clamp(d - M.door, -DT / .09, DT / .09); if (M.rel && M.rel.s !== 'undo' && M.rel.L.every(q => q.it.mk === 'port')) M.want = true;
   if (live) { pullM(S, r, M); megaCatch(S, r); lanes(S, r, M); burst(S, r) } hopper(S, r); r.ammo = r.load.length; r.ready = null;
   for (const i of r.bay) S.bayPose(r, i); M.spin = live && (r.sweep > 0 || r.suck || M.mode === 'tower') ? 1 : 0;
   I.a.forEach((k, i) => b.shapeOffsets[k].y = M.a[i]); b.shapeOffsets[I.b].y = M.b; b.shapeOffsets[I.g].z = M.c; I.c.forEach((k, i) => { const u = M.cup[i]; b.shapeOffsets[k].set(MG.cf, u.y - MG.tip, cupL(M, u)); b.shapes[k].collisionFilterMask = u.it && !(M.ins && M.ins.u === u) ? I.on : 0 }); b.aabbNeedsUpdate = true;
@@ -321,15 +344,51 @@ export function* megaOp(S, r, op, x, z, h, b) {
   if (op === 'mput') { r.pass = true; r.pone = 1; for (let t = 0, n = r.bay.length; t < 1.6 && r.bay.length >= n; t += DT) { S.drive(r, 0, 0, 0); yield } r.pass = false; r.pone = 0; for (let t = 0; t < .1; t += DT) yield }
 }
 // คุมเองนอกช่วง auto (ผู้เล่นสลับไปขับหุ่นเพื่อน): ปล่อยบล็อกที่ตรงช่อง ยิงเมื่อมีลูกพอ เก็บบล็อกของเราบนพื้น แล้วเติมลูกจากหอกลาง
+// ด้านของตะกร้าเราที่ยังมีบล็อกบนชั้น และมีที่ว่างให้หุ่นเข้าไปจอดหน้าได้
+function shelf(S, r, no) {
+  const f = S.fort[r.s], s = r.s; if (S.robots.some(o => o.tow && o.s === s)) return null; let best = null, bd = 9; const need = new Set(S.slots(s).map(k => k.ch));
+  for (let k = 0; k < 4; k++) {
+    if (no.get(k) > S.t) continue; const h = wrap(f.yaw + k * PI / 2), c = Math.cos(h), n = Math.sin(h), x = f.x - c * .74, z = f.z + n * .74; if (x * s < .42 || x * s > 1.98 || Math.abs(z) > 1.18) continue;
+    const m = S.items.filter(i => i.st === 'fort' && i.own === s && need.has(i.ch) && (i.p.x - f.x) * -c + (i.p.z - f.z) * n > .10).length; if (!m) continue; const q = Object.create(r); q.x = x; q.z = z; q.h = h; if (S.clear(q)[0] < .01 || S.robots.some(o => o !== r && hyp(o.x - x, o.z - z) < .55)) continue;
+    const d = hyp(x - r.x, z - r.z) + Math.abs(wrap(h - r.h)) * .2 - m * .35; if (d < bd) { bd = d; best = { k, x, z, h } }
+  } return best;
+}
+// ท่าถอยทับกรวย: กรวยไปอยู่กลางหัวดูดหลัง [จุดเริ่ม x, z, จุดจบ x, z, ทิศ]
+function overCone(S, r, c) {
+  const s = r.s, q = Object.create(r), o = S.robots.find(o => o !== r && o.s === s); let best = null, bd = 99;
+  for (let i = 0; i < 24; i++) {
+    const h = wrap(i * PI / 12), C = Math.cos(h), n = Math.sin(h), x = c.p.x - C * MG.cf, z = c.p.z + n * MG.cf, X = x + C * .30, Z = z - n * .30; if ([[x, z], [X, Z]].some(([a, b]) => a * s < .42 || a * s > 1.95 || Math.abs(b) > 1.18 || (o && hyp(a - o.x, b - o.z) < .55))) continue;
+    q.h = h; q.x = x; q.z = z; if (S.clear(q)[0] < .02) continue; q.x = X; q.z = Z; if (S.clear(q)[0] < .02) continue; const d = hyp(X - r.x, Z - r.z) + Math.abs(wrap(h - r.h)) * .2; if (d < bd) { bd = d; best = [X, Z, x, z, h] }
+  } return best;
+}
 export function* megaBrain(S, r) {
-  const s = r.s, M = r.mega, F0 = s < 0 ? 0 : PI, mine = () => S.items.filter(i => i.kind === 'letter' && i.own === s && i.st === 'free' && i.p.y < .1 && S.inSlot(i) < 0 && !(i.cd > S.t) && i.p.x * s > .36 && i.p.x * s < 1.75 && Math.abs(i.p.z) < 1.2 && S.open(i, r)).sort((a, b) => hyp(a.p.x - r.x, a.p.z - r.z) - hyp(b.p.x - r.x, b.p.z - r.z)); r.lv = null; r.fast = true;
+  const s = r.s, M = r.mega, F0 = s < 0 ? 0 : PI, no = new Map(), can = k => !(no.get(k) > S.t), ban = (k, t) => no.set(k, S.t + t), near = L => L.sort((a, b) => hyp(a.p.x - r.x, a.p.z - r.z) - hyp(b.p.x - r.x, b.p.z - r.z)); r.lv = {}; r.fast = true; r.pull = 0;
   while (true) {
-    if (S.phase === 'manual' && S.left < 9) { r.tow = null; yield* S.go(r, r.home.x, r.home.z, r.home.h, 9, .06); while (S.phase === 'manual' && !r.human) yield; return }
-    const have = new Set(r.bay.filter(i => i.kind === 'letter').map(i => i.ch)), K = S.slots(s).filter(k => have.has(k.ch)), L = mine()[0], dock = S.balls.filter(o => o.st === 'dock').length;
-    if (K.length && (total(r) > 3 || !L)) { const a = K[0], b = K.find(k => k !== a && k.t === a.t && Math.abs(k.z - a.z) < .25), z = Math.sign(a.z) * clamp(Math.abs(b ? (a.z + b.z) / 2 : a.z), .566, 1.029); if (yield* S.go(r, s * .55, z, F0)) { yield* S.leg(r, s * .1905, z, F0, .6, 1.6); for (let t = 0, n = total(r); t < 1.2 && total(r) === n; t += DT) { S.drive(r, 0, 0, 0); yield } yield* S.leg(r, s * .5, z, F0, .8, 1.2) } else yield* S.wait(.3); continue }
-    if (r.ammo >= 12 || (r.ammo && !dock && !L)) { r.aim = 'fort'; const o = S.stand(r); if (o && (yield* S.go(r, ...o, 6, .08))) for (let t = 0; t < 1.5 && r.ammo; t += DT) { S.drive(r, 0, 0, 0); S.shoot(r); yield } else yield* S.wait(.3); continue }
-    if (L && total(r) < 8) { const o = S.hookPose(r, L, .15, .42); if (o && (yield* S.go(r, o[0], o[1], o[4], 5))) yield* S.straight(r, o[2], o[3], o[4], .6, 1.4); else { S.ban(L, s, 6); L.cd = S.t + 4; yield* S.wait(.2) } continue }
-    if (dock) { if (yield* S.go(r, s * .60, 0, F0)) yield* megaOp(S, r, 'mball', s * .2045, 0, F0); else yield* S.wait(.4); continue } yield* S.wait(.5);
+    yield; if (S.phase === 'manual' && S.left < 9) { r.tow = null; r.pull = 0; yield* S.go(r, r.home.x, r.home.z, r.home.h, 9, .06); while (S.phase === 'manual' && !r.human) yield; return }
+    const have = new Set(r.bay.filter(i => i.kind === 'letter').map(i => i.ch)), empty = S.slots(s), need = new Set(empty.map(k => k.ch)), K = empty.filter(k => have.has(k.ch) && can('k' + k.i * k.t + k.t)), n = total(r), late = S.phase === 'manual' && S.left < 22;
+    const L = near(S.items.filter(i => i.kind === 'letter' && i.own === s && i.st === 'free' && i.p.y < .1 && S.inSlot(i) < 0 && !(i.cd > S.t) && need.has(i.ch) && i.p.x * s > .36 && i.p.x * s < 1.75 && Math.abs(i.p.z) < 1.2 && S.open(i, r)))[0], up = n < 7 && !late && S.items.some(i => i.st === 'fort' && i.own === s && need.has(i.ch));
+    if (up && S.left > 58 && S.phase === 'manual') r.pull = S.t + 3; const face = up ? shelf(S, r, no) : null;   // r.pull = ขอให้เพื่อนยังไม่ลากป้อมหนี จนกว่าจะเอาบล็อกลงหมด
+    if (K.length && (n > 6 || (!L && !face && !(up && S.left > 58)))) {
+      r.pull = 0; const a = K[0], b = K.find(k => k !== a && k.t === a.t && Math.abs(k.z - a.z) < .25), z = Math.sign(a.z) * clamp(Math.abs(b ? (a.z + b.z) / 2 : a.z), .566, 1.029); if (yield* S.go(r, s * .55, z, F0)) { yield* S.leg(r, s * .1905, z, F0, .6, 1.6); for (let t = 0; t < 1.2 && total(r) === n; t += DT) { S.drive(r, 0, 0, 0); yield } if (total(r) === n) for (const k of b ? [a, b] : [a]) ban('k' + k.i * k.t + k.t, 7); yield* S.leg(r, s * .5, z, F0, .8, 1.2) } else yield* S.wait(.3); continue
+    }
+    const dock = S.balls.some(o => o.st === 'dock'), gate = !late && S.phase !== 'auto' && S.gates.find(g => g.s === s && !g.open && can('g' + g.t)), stray = r.ammo < 12 && near(S.strays(r).filter(o => can(o)))[0];
+    if (r.ammo >= 12 || (r.ammo && !dock && !L && !face && !stray)) { r.aim = 'fort'; const o = S.stand(r); if (o && (yield* S.go(r, ...o, 6, .08))) for (let t = 0; t < 1.5 && r.ammo; t += DT) { S.drive(r, 0, 0, 0); S.shoot(r); yield } else yield* S.wait(.3); continue }
+    if (face) {   // จอดหน้าชั้นตะกร้าของเรา ดันเข้าไปปัดสองก้อน แล้วถอยออก
+      const f = S.fort[s]; ban(face.k, 6); if (yield* S.go(r, face.x, face.z, face.h, 5, .06)) {
+        for (let t = 0, g = 0; t < 1.7 && g < .1 && total(r) < 8; t += DT) { const [u, v] = S.loc(r, f.x, f.z), e = wrap((f.yaw - r.h) * 4) / 4, c = Math.cos(r.h), q = Math.sin(r.h), a = clamp((u - .38) * 5, .12, .8), b = clamp(v * 7, -.4, .4); r.sweep = Math.max(r.sweep, .25); S.drive(r, a * c + b * q, -a * q + b * c, clamp(e * 6, -1, 1)); if (r.bay.some(i => i.mk === 'draw')) g += DT; yield }
+        for (let t = 0; t < 1.6 && (t < .45 || r.bay.some(i => !i.cup && i.mk !== 'stack')); t += DT) { const v = S.loc(r, f.x, f.z)[0] < .62 ? .6 : 0; r.sweep = r.bay.some(i => i.mk === 'draw') ? Math.max(r.sweep, .1) : 0; S.drive(r, -Math.cos(r.h) * v, Math.sin(r.h) * v, 0); yield }
+        if (total(r) > n) no.delete(face.k)
+      } else ban(face.k, 1.5); continue
+    }
+    if (L && n < 8) { const o = S.hookPose(r, L, .15, .42); if (o && (yield* S.go(r, o[0], o[1], o[4], 5))) yield* S.straight(r, o[2], o[3], o[4], .6, 1.4); else { S.ban(L, s, 6); L.cd = S.t + 4; yield* S.wait(.2) } continue }
+    if (up && can('tow') && !S.robots.some(o => o.tow && o.s === s)) { ban('tow', 9); r.pull = S.t + 7; yield* S.towTo(r, 1.15, 0); r.tow = null; no.delete(0); no.delete(1); no.delete(2); no.delete(3); continue }   // เหลือด้านที่ชิดกำแพง: ลากป้อมออกมากลางฝั่งก่อน
+    r.pull = 0; if (dock && can('dock')) { if (yield* S.go(r, s * .60, 0, F0)) yield* megaOp(S, r, 'mball', s * .2045, 0, F0); else ban('dock', 2); continue }
+    if (gate) { const x = s * D.resX, t = gate.t, h = -t * PI / 2; ban('g' + t, 7); if ((yield* S.go(r, x, t * .95, h, 5, .04)) && (yield* S.straight(r, x, t * 1.248, h, .5, 1.4), Math.abs(r.x - x) < .04 && r.z * t > 1.21)) { S.gate(s, t); yield* S.wait(1.4); yield* S.straight(r, x, t * .95, h, .8, 1) } continue }   // หันหน้าเข้ากำแพง ปากถังอยู่ใต้กล่องพอดี
+    const cup = M.cup.filter(u => u.it).length, t = [-1, 1].filter(t => S.cones(s, t) < 2 && can('p' + t)).sort((a, b) => Math.abs(a * D.postZ - r.z) - Math.abs(b * D.postZ - r.z))[0], C = t && cup < 2 && !late ? near(S.items.filter(i => i.kind === 'cone' && i.st === 'free' && i.p.y < .14 && i.p.x * s > .1 && can(i) && S.open(i, r))).map(i => [i, overCone(S, r, i)]).find(a => a[1]) : null;
+    if (C) { const [i, o] = C; ban(i, 8); if (yield* S.go(r, o[0], o[1], o[4], 5, .04)) { yield* S.straight(r, o[2], o[3], o[4], .5, 1.3); for (let t = 0; t < .9 && !(M.cup.some(u => u.it === i && u.s === 'hold')); t += DT) { S.drive(r, 0, 0, 0); yield } } continue }
+    if (cup && t) { ban('p' + t, 4); if (yield* S.go(r, s * 1.55, t * D.postZ, F0, 6, .04)) { yield* S.straight(r, s * (D.postX + MG.cf), t * D.postZ, F0, .5, 1.8); for (let k = 0; k < 2.4 && M.cup.some(u => u.it) && S.cones(s, t) < 2; k += DT) { S.drive(r, 0, 0, 0); yield } yield* S.leg(r, s * 1.55, t * D.postZ, F0, .8, 1.2) } continue }
+    if (stray) { ban(stray, 5); const o = S.hookPose(r, stray, .10, .42); if (o && (yield* S.go(r, o[0], o[1], o[4], 4))) yield* S.straight(r, o[2], o[3], o[4], .7, 1.2); continue }
+    yield* S.wait(.3);
   }
 }
 export const megaInfo = r => ({ st: r.mega.st.map(s => s.map(i => i.kind === 'letter' ? i.ch : '×' + i.val)), n: r.mega.st.reduce((a, s) => a + s.length, 0), cones: r.mega.cup.filter(u => u.it).length });
