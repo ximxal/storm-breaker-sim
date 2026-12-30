@@ -1,7 +1,7 @@
 // ฟิสิกส์ กติกา คะแนน และบอต — ไม่มีส่วนแสดงผล จึงเร่งเวลาเพื่อทดสอบได้
 import * as C from 'https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js';
 import { D, CARDS, CARD_Z } from './field.js';
-import { MG, megaNew, megaBody, megaShell, megaShellB, megaCatch, megaSalvo, megaMuzzle, megaGive, megaPut, megaGuide, megaHold, megaTick, megaProgram, megaOp, megaBrain } from './mega.js';
+import { MG, megaNew, megaBody, megaShell, megaShellB, megaCatch, megaSalvo, megaMuzzle, megaGive, megaPut, megaGuide, megaHold, megaFit, megaLoad, megaPins, PG, megaTick, megaProgram, megaOp, megaBrain } from './mega.js';
 export const DT = 1 / 120;
 const G = { FLOOR: 1, WALL: 2, STR: 4, PROP: 8, BALL: 16, ROB: 32, GRIP: 64, FORT: 128, XS: 256, CONE: 512, SEAT: 1024 };
 const PI = Math.PI, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), V = (x, y, z) => new C.Vec3(x, y, z);
@@ -349,7 +349,7 @@ export class Sim {
     const b = new C.Body({ mass: 10, material: this.mR, allowSleep: false, linearFactor: V(1, 0, 1), angularFactor: V(0, 1, 0) }), mi = megaBody(this, b, G), h = s < 0 ? 0 : PI, t = (this.cfg.auto.half > 0 ? 1 : -1) * -s, x = s * D.startX, z = t * D.startZ, pr = this.cfg.mode === 'practice';
     b.position.set(x, 0, z); b.quaternion.setFromEuler(0, h, 0); this.w.addBody(b); b.invInertia.set(0, b.invInertia.y * .08, 0); b.updateInertiaWorld(true);
     const r = { s, n, t, b, h, mega: megaNew(), mi, twin: false, x, z, lift: .1, want: .1, park: .1, gate: 0, conv: 0, gw0: 0, ej: 0, max: MG.roof, sk: null, bh: BY, rim: MG.roof, pf: MG.hop[2], mod: pr, ammo: 0, held: null, bay: [], push: 0, out: null, snap: 0, trig: 0, spin: 0, sweep: 0, aiming: 0, aim: 'fort', cool: 0, load: [], ready: null, la: ARM.fold, ua: .4, lowTo: ARM.fold, upTo: .4, upR: 1, tw: [1, 1], jm: [0, 0], al: 0, aw: 0, at: 0, tv: [0, 0], tb: [[], []], scan: 0, pv: [0, 0], intake: true, suck: false, cmd: { vx: 0, vz: 0, w: 0 }, human: false, tow: null, close: 0, rel: null, flag: false, k: 1, err: .012, manualLift: 0, let: 0, rk: null, top: null, slx: 0, slg: 0, sln: 0, sq: 0, hd: null, home: { x, z, h } };
-    this.robots.push(r); return r;
+    if (pr) megaFit(r); this.robots.push(r); return r;
   }
   loc(r, x, z) { const dx = x - r.x, dz = z - r.z, c = Math.cos(r.h), n = Math.sin(r.h); return [dx * c - dz * n, dx * n + dz * c] }
   // กรอบก้าม: u = ออกข้างซ้าย, v = ตามยาวจากแนวก้าม
@@ -862,7 +862,7 @@ export class Sim {
     }
   }
   // หลังขยับหุ่นแล้ว: ตำแหน่งลูกบอลในตัวหุ่นตามพิกัดหุ่นจริง
-  carry(r) { const { x, z, h } = this.mod(r, r.b.position.x, r.b.position.z), c = Math.cos(h), n = Math.sin(h); for (const o of r.load) o.p.set(x + o.L[0] * c + o.L[2] * n, o.L[1], z - o.L[0] * n + o.L[2] * c) }
+  carry(r) { if (r.mega && r.mega.pin) { const q = r.b.quaternion; r.x = r.b.position.x; r.z = r.b.position.z; r.h = 2 * Math.atan2(q.y, q.w); megaPins(this, r) } const { x, z, h } = this.mod(r, r.b.position.x, r.b.position.z), c = Math.cos(h), n = Math.sin(h); for (const o of r.load) o.p.set(x + o.L[0] * c + o.L[2] * n, o.L[1], z - o.L[0] * n + o.L[2] * c) }
   // ใส่ลูกบอลลงตะกร้าโดยตรง (ใช้ทดสอบ)
   give(r, k) { if (r.mega) return megaGive(this, r, k); for (let i = 0; i < k; i++) { const o = this.ball('rob', r.x, .5, r.z); o.rob = r; o.at = 'hop'; o.L = [.05 + (i % 2) * .06, .47 + i * .05, r.twin ? -.09 + (i * .067) % .15 : -.13 + (i * .067) % .2]; o.V = [0, 0, 0]; r.load.push(o) } r.ammo = r.load.length }
   // ลูกกลิ้งใบพัดบนหมุนปัดของเข้าหาหุ่นจนตกลงพื้น
@@ -1636,15 +1636,15 @@ export class Sim {
     if (r.rel && r.rel.a.by === r) { const k = r.rel.a.k, [x, z] = this.gp(r, armR(r)), dx = k.x - x, dz = k.z - z, d = hyp(dx, dz) || 1, v = Math.min(.4, d * 8) / d; r.cmd.vx = dx * v; r.cmd.vz = dz * v; r.cmd.w = 0 }   // กรวยสวมเสาอยู่ในก้าม: หุ่นยืนตรงเสาจนกว่าจะปล่อย
     if (r.push > 0) { r.cmd.vx *= .15; r.cmd.vz *= .15; r.cmd.w *= .15 }   // กำลังหนีบ/วาง: เคลื่อนช้า และถอยเองถ้าชิดเกิน
     r.auto = !r.human || this.phase === 'auto'; r.lock = !r.human || this.cfg.lock;   // auto: เสายก, lock: ล็อกเป้ายิง
-    const cap = r.tow ? SPEED.tow : SPEED.run, L = hyp(r.cmd.vx, r.cmd.vz) || 1, k = Math.min(1, cap / L); let tx = r.cmd.vx * k, tz = r.cmd.vz * k, tw = clamp(this.steer(r, live), -SPEED.turn, SPEED.turn);
+    const heavy = megaLoad(r), cap = r.tow ? SPEED.tow : heavy ? PG.run : SPEED.run, L = hyp(r.cmd.vx, r.cmd.vz) || 1, k = Math.min(1, cap / L); let tx = r.cmd.vx * k, tz = r.cmd.vz * k, tw = clamp(this.steer(r, live), -SPEED.turn, SPEED.turn);
     if (r.tow) { const f = this.fort[r.s], [x, z] = this.pt(r, ...r.tow.l), dx = x - f.x, dz = z - f.z, ox = x - r.x, oz = z - r.z, d = hyp(ox, oz) || 1, g = Math.min(0, (dx * ox + dz * oz) / d) / d, ex = dx - g * ox, ez = dz - g * oz, q = hyp(ex, ez), p = q ? (tx * ex + tz * ez) / q : 0; if (q > .002 && p > 0) { const k = p * Math.min(1, (q - .002) / .003) / q; tx -= ex * k; tz -= ez * k }
       if (q > .002) { const v = b.velocity, w = f.b.velocity, m = (v.x * ex + v.z * ez) / q, k = Math.min(m, m - (w.x * ex + w.z * ez) / q) / q; if (k > 0) { v.x -= ex * k; v.z -= ez * k } }   // ป้อมชนแล้วหยุดกะทันหัน: หุ่นหยุดตามในจังหวะเดียวกัน
       const e = wrap(r.h + r.tow.dh - f.yaw); if (tw * e > 0) tw *= clamp(1 - (Math.abs(e) - .006) / .012, 0, 1);   // ป้อมติดกำแพงแล้วยังดันหรือหมุนต่อ: หยุดแรงทันที ไม่จมเข้าป้อม
       tx -= dx * 16; tz -= dz * 16; tw = clamp(tw * .5, -SPEED.spin, SPEED.spin) - (oz * dx - ox * dz) / (ox * ox + oz * oz) * 8 - wrap(r.h + r.tow.dh - f.yaw) * 8 }   // จับป้อมอยู่ = ก้อนเดียวกัน: ป้อมติดอะไร หุ่นก็ติดด้วย ไม่ไถลจมเข้าหาป้อม
     const rw = r.mega ? megaGuide(this, r, tx, tz, live) : live ? this.rowRun(r) : null; if (rw) [tx, tz] = rw; else { const q = live ? this.cornerIn(r) : 0; if (q) { tx += q * Math.cos(r.h); tz -= q * Math.sin(r.h) } } if (!rw) { const k = live ? this.slideIn(r) || this.slipBy(r) : 0; if (k) { tx += k * Math.sin(r.h); tz += k * Math.cos(r.h) } }
     r.tv = [tx, tz]; if (r.al) { tw += r.al; if (Math.abs(r.al) > .02) r.hold = r.h } if (r.mega && live) [tx, tz, tw] = megaHold(this, r, tx, tz, tw);
-    const dvx = tx - b.velocity.x, dvz = tz - b.velocity.z, dl = hyp(dvx, dvz) || 1, m = Math.min(1, SPEED.acc * DT / dl);
-    b.velocity.x += dvx * m; b.velocity.z += dvz * m; b.angularVelocity.y += clamp(tw - b.angularVelocity.y, -.3, .3);
+    const dvx = tx - b.velocity.x, dvz = tz - b.velocity.z, dl = hyp(dvx, dvz) || 1, m = Math.min(1, (heavy ? PG.acc : SPEED.acc) * DT / dl);
+    b.velocity.x += dvx * m; b.velocity.z += dvz * m; b.angularVelocity.y += heavy ? clamp(clamp(tw, -2.4, 2.4) - b.angularVelocity.y, -.08, .08) : clamp(tw - b.angularVelocity.y, -.3, .3);   // มีหมุดห้อยอยู่ข้างบน: เร่ง เบรก และหมุนนุ่มลง
     // เพิ่งปล่อยตะกร้าแล้วกำลังถอยออก: หัวก้ามที่แนบอยู่ข้างเสาตะกร้าต้องไม่เกี่ยวตะกร้าติดมาด้วย
     if (r.tow) r.slip = this.t + .9; const own = this.fort[r.s], off = !r.tow && r.slip > this.t && Math.abs(tw) < 1 && tx * (r.x - own.x) + tz * (r.z - own.z) > -.02 * hyp(r.x - own.x, r.z - own.z); if (!r.tow && !off) r.slip = 0;
     b.pair = r.tow || off ? own.b : null; if (r.tow) for (const o of [b, b.pair]) { const v = o.velocity, k = SPEED.tow / (hyp(v.x, v.z) || 1); if (k < 1) { v.x *= k; v.z *= k } }   // แรงดีดตอนจับป้อมต้องไม่ทำให้ลากเร็วเกินเพดาน
@@ -1719,7 +1719,7 @@ export class Sim {
   exchange() {
     this.exch = []; for (const s of [-1, 1]) for (const t of [-1, 1]) { const c = this.items.filter(i => this.inEx(i, s, t)); if (c.length === 1) { const it = c[0]; this.take(it); it.st = 'gone'; const g = this.gates.find(g => g.s === s && g.t === t); this.fill(g, it.val); this.exch.push({ s, val: it.val }); this.say('score', { s, txt: `แลกโบนัส +${it.val} ลูก` }) } }
   }
-  modify() { for (const r of this.robots) if (r.ok) { r.mod = true; if (r.twin) r.max = TWIN.max; if (r.held) this.grip(r); if (r.rk) { const k = r.rk, L = [[k.it, 0], [k.top, .13], [r.top, -.13]]; k.it = k.top = k.q = k.then = r.top = null; r.hd.m = r.hd.go = null; for (const [i, d] of L) if (i) this.free(i, i.p.x + d * Math.cos(r.h), Math.min(i.p.y, .56), i.p.z - d * Math.sin(r.h), i.yaw) } if (!r.held && [-1, 1].every(q => hyp(this.fort[q].x - r.home.x, this.fort[q].z - r.home.z) > .6)) { r.b.position.set(r.home.x, 0, r.home.z); r.b.quaternion.setFromEuler(0, r.home.h, 0); r.b.velocity.setZero(); r.b.angularVelocity.setZero() } } }
+  modify() { for (const r of this.robots) if (r.ok) { r.mod = true; if (r.mega && megaFit(r) && r.human) this.say('info', { txt: 'ติดหัวดูดหมุด 8 หัวบนหุ่นแล้ว' }); if (r.twin) r.max = TWIN.max; if (r.held) this.grip(r); if (r.rk) { const k = r.rk, L = [[k.it, 0], [k.top, .13], [r.top, -.13]]; k.it = k.top = k.q = k.then = r.top = null; r.hd.m = r.hd.go = null; for (const [i, d] of L) if (i) this.free(i, i.p.x + d * Math.cos(r.h), Math.min(i.p.y, .56), i.p.z - d * Math.sin(r.h), i.yaw) } if (!r.held && [-1, 1].every(q => hyp(this.fort[q].x - r.home.x, this.fort[q].z - r.home.z) > .6)) { r.b.position.set(r.home.x, 0, r.home.z); r.b.quaternion.setFromEuler(0, r.home.h, 0); r.b.velocity.setZero(); r.b.angularVelocity.setZero() } } }
   skip() { if (['modify', 'exchange', 'pre1', 'pre2', 'ready'].includes(this.phase)) this.left = 0 }
   score() {
     const o = {}, xf = this.xFace();
@@ -1743,7 +1743,8 @@ export class Sim {
     const f = this.fort[s], mate = this.robots.find(o => o !== r && o.s === s), cost = new Float32Array(N * M), A = [], idle = mate && !mate.human && !mate.tow && (mate.wv || 0) < .1 && this.rank(r) > this.rank(mate);   // A = ที่ที่เพื่อนกำลังจะเดินผ่าน, idle = เพื่อนยืนว่างอยู่ เดี๋ยวหลบให้เอง
     if (mate && !mate.human && this.rank(r) < this.rank(mate)) { const G = mate.goal && mate.goal[2] > this.t ? mate.goal : hyp(mate.wx || 0, mate.wz || 0) > .2 ? [mate.x + mate.wx * .8, mate.z + mate.wz * .8] : null; if (G) { const L = hyp(G[0] - mate.x, G[1] - mate.z), n = Math.min(4, Math.ceil(L / .25)); for (let i = 1; i <= n; i++) A.push([mate.x + (G[0] - mate.x) * i * .25 / Math.max(L, .25), mate.z + (G[1] - mate.z) * i * .25 / Math.max(L, .25)]) } }
     const [mf, ml] = mid(r), hc = Math.cos(r.h), hn = Math.sin(r.h), ox = r.tow ? 0 : mf * hc + ml * hn, oz = r.tow ? 0 : -mf * hn + ml * hc, mb = mate && this.pt(mate, ...mid(mate));   // ตัวหุ่นยื่นไปข้างหน้าและข้างซ้าย คิดจากกลางกรอบจริงตามทิศที่หันอยู่
-    for (let i = 0; i < N; i++)for (let j = 0; j < M; j++) { const x = X(i) + ox, z = Z(j) + oz, ax = x * s, az = Math.abs(z); let c = 1; if (ax > 2.045 || az > 1.245 || ax < .375 || (ax > 1.84 && az < .75) || (r.mega && ((ax < .54 && az < .57) || (ax < 1.46 && az > 1.03)))) c = 25; const cs = Math.cos(f.yaw), sn = Math.sin(f.yaw), dx = x - f.x, dz = z - f.z, lx = Math.abs(dx * cs - dz * sn), lz = Math.abs(dx * sn + dz * cs); if (lx < .59 && lz < .59) c = Math.max(c, r.tow ? 1 : 30); if (mate && hyp(x - mb[0], z - mb[1]) < (mate.human ? .78 : .64)) c += mate.human ? 30 : idle ? 5 : 16; else if (A.some(a => hyp(x - a[0], z - a[1]) < .56)) c += 6; cost[i * M + j] = c }
+    const heavy = megaLoad(r);   // มีหมุดห้อยอยู่: อ้อมห่างหอกลางไว้ ชนแรงแล้วหมุดหลุด
+    for (let i = 0; i < N; i++)for (let j = 0; j < M; j++) { const x = X(i) + ox, z = Z(j) + oz, ax = x * s, az = Math.abs(z); let c = 1; if (ax > 2.045 || az > 1.245 || ax < .375 || (ax > 1.84 && az < .75) || (r.mega && ((ax < (heavy ? .78 : .54) && (heavy || az < .57)) || (ax < 1.46 && az > 1.03)))) c = 25; const cs = Math.cos(f.yaw), sn = Math.sin(f.yaw), dx = x - f.x, dz = z - f.z, lx = Math.abs(dx * cs - dz * sn), lz = Math.abs(dx * sn + dz * cs); if (lx < .59 && lz < .59) c = Math.max(c, r.tow ? 1 : 30); if (mate && hyp(x - mb[0], z - mb[1]) < (mate.human ? .78 : .64)) c += mate.human ? 30 : idle ? 5 : 16; else if (A.some(a => hyp(x - a[0], z - a[1]) < .56)) c += 6; cost[i * M + j] = c }
     const st = I(r.x) * M + J(r.z), en = I(gx) * M + J(gz), g = new Float32Array(N * M).fill(1e9), from = new Int16Array(N * M).fill(-1), open = [st]; g[st] = 0; const H = k => hyp(Math.floor(k / M) - Math.floor(en / M), k % M - en % M), F = new Float32Array(N * M);
     while (open.length) { let bi = 0; for (let k = 1; k < open.length; k++) if (F[open[k]] < F[open[bi]]) bi = k; const c = open[bi]; open[bi] = open[open.length - 1]; open.pop(); if (c === en) break; const ci = Math.floor(c / M), cj = c % M; for (let a = -1; a < 2; a++)for (let b = -1; b < 2; b++) { const i = ci + a, j = cj + b; if ((!a && !b) || i < 0 || j < 0 || i >= N || j >= M) continue; const k = i * M + j, ng = g[c] + (a && b ? 1.414 : 1) * cost[k]; if (ng < g[k] - 1e-4) { g[k] = ng; F[k] = ng + H(k); from[k] = c; if (!open.includes(k)) open.push(k) } } }
     const out = []; for (let k = en; k >= 0 && k !== st; k = from[k]) out.push([X(Math.floor(k / M)), Z(k % M)]); return out.reverse();

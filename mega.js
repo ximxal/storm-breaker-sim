@@ -22,7 +22,7 @@ export const MG = {
   max: { tower: [.150, .350], fort: [.080, .318], travel: [.400, .4985], table: .468, block: .153, ball: .100 }
 };
 const { F, ax, R } = MG, isB = i => i.kind === 'letter' || i.kind === 'bonus', RB = D.ball;
-export const megaNew = () => ({ a: [.4, .4, .4], b: .4985, spin: 0, door: 0, st: [[], [], [], []], rel: null, c: 0, df: 0, cup: [0, 1].map(k => ({ k, y: MG.carry + MG.tip, it: null, s: 'idle', j: null })), ins: null, man: 0, mh: null, flow: 0, fire: 0, back: 0, mode: '' });
+export const megaNew = () => ({ a: [.4, .4, .4], b: .4985, spin: 0, door: 0, st: [[], [], [], []], rel: null, c: 0, df: 0, cup: [0, 1].map(k => ({ k, y: MG.carry + MG.tip, it: null, s: 'idle', j: null })), ins: null, pin: null, man: 0, mh: null, flow: 0, fire: 0, back: 0, mode: '' });
 const yawQ = a => { const q = new C.Quaternion(); q.setFromAxisAngle(YAX, a); return q };
 // ท่าเหลี่ยมตรงที่ใกล้ที่สุดของลูกบาศก์
 function snapQ(q) {
@@ -39,13 +39,14 @@ export function megaBody(S, b, G) {
   add(MG.rear, F, .046, MG.roof, -W, W, all); add(MG.rear, -.090, MG.roof, .690, -.168, .168, all); for (const e of [-1, 1]) add(MG.back, MG.rear, .004, .075, e < 0 ? -W : .2165, e < 0 ? -.2165 : W, all);
   for (const e of [-1, 1]) add(.017, .073, .001, .053, e < 0 ? -W : .214, e < 0 ? -.214 : W, hard); add(F, W, .10, .30, -W, W, G.WALL | G.ROB); add(MG.back, MG.rear, .08, .30, -W, W, G.WALL | G.ROB);   // ช่องหน้ากับช่องหลังโล่ง แต่หุ่นคันอื่นกับกำแพงเข้ามาไม่ได้
   const mi = { a: MG.seg.map(([p, q]) => add(F, W, .384, .416, p < -.2 ? -W : p, q > .2 ? W : q, hard | G.PROP)), b: add(F, W, .4825, .5145, -W, W, hard | G.PROP), g: add(MG.back + .02, MG.rear, .60, .688, -.105, .105, hard), c: [-1, 1].map(e => add(MG.cf - .058, MG.cf + .058, .42, .588, e * MG.cd - .058, e * MG.cd + .058, 0)) };
+  mi.m = add(PG.mast[0], PG.mast[1], .690, PG.mast[3], -PG.mast[2], PG.mast[2], 0); mi.p = add(.0855, .2045, PG.up + .02, PG.up + .09, -.2105, .2105, 0); mi.hard = hard;   // เสาและแผงหัวดูดหมุด: ยังไม่ชนอะไรจนกว่าจะติดตั้ง
   mi.on = hard | G.PROP | G.BALL; return mi;
 }
 const mk = (g, f0, f1, h0, h1, l0, l1) => ({ g, c: [(f0 + f1) / 2, (h0 + h1) / 2, (l0 + l1) / 2], h: [(f1 - f0) / 2, (h1 - h0) / 2, (l1 - l0) / 2], A: I3 });
 export function megaShell(r) {
   const M = r.mega, W = MG.W, o = [mk(0, MG.rear, F, .046, MG.roof, -W, W), mk(0, MG.rear, -.090, MG.roof, .690, -.168, .168)]; for (const e of [-1, 1]) { o.push(mk(0, MG.back, MG.rear, .004, .075, e < 0 ? -W : .2165, e < 0 ? -.2165 : W), mk(0, .017, .073, .001, .053, e < 0 ? -W : .214, e < 0 ? -.214 : W)) }
   MG.seg.forEach(([p, q], i) => o.push(mk(0, ax - .018, ax + .018, M.a[i] - .018, M.a[i] + .018, p, q))); o.push(mk(0, ax - .018, ax + .018, M.b - .018, M.b + .018, -W, W)); for (const [y] of [[M.a[0]], [M.b]]) for (const e of [-1, 1]) o.push(mk(0, F, ax + .02, y - .014, y + .014, e < 0 ? -W : MG.arm[0], e < 0 ? -MG.arm[0] : W));
-  for (const u of M.cup) if (u.s !== 'grab' && !(M.ins && M.ins.u === u)) o.push(mk(0, MG.cf - .03, MG.rear, u.y + .004, u.y + .03, cupL(M, u) - .03, cupL(M, u) + .03)); return o;
+  for (const u of M.cup) if (u.s !== 'grab' && !(M.ins && M.ins.u === u)) o.push(mk(0, MG.cf - .03, MG.rear, u.y + .004, u.y + .03, cupL(M, u) - .03, cupL(M, u) + .03)); if (M.pin) { const P = M.pin; o.push(mk(0, PG.mast[0], PG.mast[1], .690, PG.mast[3], -PG.mast[2], PG.mast[2]), mk(0, PG.row[0] + P.e - PG.r, PG.row[1] + P.e + PG.r, P.y + .02, P.y + .09, -.2105, .2105)) } return o;
 }
 export const megaShellB = r => megaShell(r).map((s, i) => i > 5 ? { ...s, g: 2 } : s);
 export const cupL = (M, u) => M.c + (u.k ? 1 : -1) * MG.cd;
@@ -220,7 +221,9 @@ function rollers(S, r, M, live) {
   const own = S.fort[r.s], [ff, fl] = S.loc(r, own.x, own.z), fe = Math.abs(wrap((own.yaw - r.h) * 4) / 4), nf = !r.tow && ff > 0 && ff < 1.0 && Math.abs(fl) < .22 && fe < .28 && S.items.some(i => i.st === 'fort' && i.own === r.s && (() => { const [f, l] = S.loc(r, i.p.x, i.p.z); return f < ff - .12 && Math.abs(l) < .25 })());
   const drop = r.bay.some(i => i.fb && (i.mk === 'draw' || i.mk === 'down' || i.mk === 'in')), hi = Math.max(0, ...r.bay.filter(i => !i.cup && (i.mk === 'draw' || i.mk === 'down' || i.mk === 'out' || i.mk === 'port' && M.rel && M.rel.fl || i.mk === 'in' && i.X[0] > .06)).map(i => i.fb ? 0 : i.X[1] + (i.kind === 'cone' ? .0855 : .0601)));
   const at = (L, f) => L.some(o => { if (Math.abs(o.p.x - r.x) > .62 || Math.abs(o.p.z - r.z) > .62) return false; const [u, l] = S.loc(r, o.p.x, o.p.z); return u > .10 && u < .60 && Math.abs(l) < .26 && f(o) }), pick = live && r.suck && !(r.sweep > 0) && !r.tow, blk = pick && total(r) < 8 && at(S.items, i => isB(i) && i.st === 'free' && i.p.y < .10 && !(i.cd > S.t) && (i.own === 0 || i.own === r.s)), bal = pick && !blk && !M.want && at(S.balls, o => o.st === 'live' && o.p.y < .06), under = (blk || bal) && Math.abs(r.x) > .30 && S.solid(r, [.158, .254, .10, .20, -.2485, .2485]) <= 0;   // under = มีของบนพื้นตรงหน้าและลูกกลิ้งลงต่ำได้โดยไม่ติดโต๊ะ
-  if (live && (nf || drop)) { mode = 'fort'; b = T.fort[1]; a.fill(drop && !(ff < .54 && ff > 0) ? .046 : r.bay.some(i => i.fb && i.mk !== 'draw') ? .046 : T.fort[0]) }
+  const P = M.pin, ea = P ? Math.abs(wrap(endH(r) - r.h)) : 9, end = ea < .9 && Math.abs(r.z) < .74 && (underEnd(r) || endGap(r) < .34 + .2 * Math.min(.6, ea)), shelf = live && P && (megaLoad(r) || P.aim && Math.abs(r.x - P.aim.x) < .35) && !drop && Math.abs(Math.sin(r.h) + Math.sign(r.z)) < .06 && Math.abs(r.z) > .84 && r.x * r.s < 1.62;
+  if (end) { mode = 'pins'; a.fill(.150); b = .2455 } else if (shelf) { mode = 'travel'; a.fill(T.travel[0]); b = T.travel[1] }
+  else if (live && (nf || drop)) { mode = 'fort'; b = T.fort[1]; a.fill(drop && !(ff < .54 && ff > 0) ? .046 : r.bay.some(i => i.fb && i.mk !== 'draw') ? .046 : T.fort[0]) }
   else if (live && face > .93 && Math.abs(r.x) < .95 && Math.abs(r.z) < .30) {
     mode = 'tower'; a.fill(T.tower[0]); b = T.tower[1]; const dip = (h, y, p, q) => { let m = 0; for (const o of S.balls) if ((o.st === 'dock' || o.st === 'live') && Math.abs(o.p.y - y) < .03 && Math.abs(o.p.x) < .12) { const [f, l] = S.loc(r, o.p.x, o.p.z); if (l > p - .04 && l < q + .04 && Math.abs(f - ax) < .044) m = 1 } return m ? h : h - .020 };   // ใต้ลูกกลิ้งไม่มีลูกแล้ว: ย่อตัวลงเกี่ยวแถวไกล
     if (Math.abs(r.x) < .36) { a = MG.seg.map(([p, q]) => dip(T.tower[0], .08, p, q)); b = dip(T.tower[1], .279, -.23, .23) }
@@ -232,7 +235,7 @@ function rollers(S, r, M, live) {
   } else { mode = 'travel'; a.fill(T.travel[0]); b = T.travel[1] }
   if (r.tow) { a = [...M.a]; b = M.b; mode = 'tow' }
   if (hi > 0 && mode !== 'table') { a = a.map(v => Math.max(v, hi + MG.touch)); b = Math.max(b, hi + MG.touch + MG.gap) }
-  if (M.man && live && !r.tow) { if (M.man > 0) { a.fill(T.travel[0] + .068); b = .5585 } else { a.fill(T.ball); b = T.travel[1] } }   // ผู้เล่นกด R/F ค้าง: ยกขึ้นสุด / ลงพื้น
+  if (M.man && live && !r.tow && mode !== 'pins') { if (M.man > 0) { a.fill(T.travel[0] + .068); b = .5585 } else { a.fill(T.ball); b = T.travel[1] } }   // ผู้เล่นกด R/F ค้าง: ยกขึ้นสุด / ลงพื้น
   if (M.fire > 0 && !(hi > 0)) { a = a.map(v => Math.min(v, .408)); b = Math.min(b, T.travel[1]) }   // ลูกที่ยิงลอยข้ามลูกกลิ้งบนพ้นเสมอ
   // ของที่อยู่ใต้ลูกกลิ้ง (บล็อก กรวย): ลดลงได้แค่แตะหลังของ ไม่กดทับจนดันหุ่นเบียดโต๊ะ
   if (live && !r.tow) for (const i of S.items) { if (i.st !== 'free' || !(M.man < 0 || (i.p.y > .2 && mode !== 'table')) || Math.abs(i.p.x - r.x) > .42 || Math.abs(i.p.z - r.z) > .42) continue; const [f, l] = S.loc(r, i.p.x, i.p.z), h = i.kind === 'cone' ? .085 : .06, y = i.p.y + h + MG.touch; if (Math.abs(f - ax) < h + R) MG.seg.forEach(([p, q], k) => { if (l + .066 > p && l - .066 < q && M.a[k] > i.p.y) a[k] = Math.max(a[k], Math.min(y, Math.max(M.a[k], a[k]))) }) }
@@ -275,23 +278,136 @@ function cups(S, r, M, live) {
 }
 const yawOf = q => { const v = q.vmult(XAX); return Math.atan2(-v.z, v.x) };
 export function megaPut(S, r) { const M = r.mega; if (M.ins || !M.cup.some(u => u.it && u.s === 'hold')) return false; const P = posts(S, r); if (P && P.d < .14) { S.say('info', { txt: 'ถอยให้เสาอยู่กลางช่องหลัง หัวดูดจะเสียบกรวยให้เอง' }); return false } M.put = 1; return true }
+/* ---------- ชุดเสริม: หัวดูดหมุด 8 หัวบนเสาสูง (ติดได้หลังช่วงปรับแต่งหุ่น) ---------- */
+// ถ้วยยาง Ø28 มม. ที่สุญญากาศ 25 kPa ดึงได้หัวละราว 15 นิวตัน หมุดหนัก 2 นิวตัน แต่ห้อยยาว 29 ซม. แรงเหวี่ยงตอนเบรกจึงเป็นตัวจำกัด: มีหมุดอยู่ เร่ง/เบรกไม่เกิน acc
+// ก้านหัวดูดลอยตัวขึ้นลงได้อิสระ (ถ่วงด้วยน้ำหนักตัวเอง): แผงลดลงแล้วหัวไหนติดของก่อนก็ค้างไว้ตรงนั้น หัวอื่นลงต่อได้
+export const PG = {
+  row: [.100, .190], col: [[-.196, -.084, .028, .140], [-.140, -.028, .084, .196]], r: .0145,   // แถวหลัง/แถวหน้า (ก่อนบวกระยะเลื่อน) สลับฟันปลา หมุดท้อง Ø100 จึงไม่ชนกัน
+  e: [-.130, .0435], pick: .033, up: 1.345, hp: .290, seal: .010, vy: 1.1, ve: .6,               // ช่วงเลื่อนหน้า-หลังของแผง ความสูงปลายถ้วยตอนเดินทาง ความสูงหมุด
+  acc: 2.0, run: .8, jolt: .55, mast: [-.1275, -.0905, .134, 1.50], x1: 2.150, lim: .215          // x1 = แนวหมุดแถวหลังบนแท่นวาง, lim = เยื้องกลางแท่นได้เท่านี้ (พ้นเสามุมและแท่งธง)
+};
+export function megaFit(r) {
+  const M = r.mega; if (!M || M.pin) return false; M.pin = { y: PG.up, e: PG.e[0], h: [0, 1, 2, 3, 4, 5, 6, 7].map(k => ({ k, r: k >> 2, c: k & 3, it: null, o: [0, 0], y: PG.up })), job: null, aim: null, spot: null, full: false, wait: 0, scan: 0, jolt: 0, v: [0, 0], ok: new Map(), n: 0 };
+  for (const k of [r.mi.m, r.mi.p]) r.b.shapes[k].collisionFilterMask = r.mi.hard; return true;
+}
+const pf = (P, h) => PG.row[h.r] + P.e, pl = h => PG.col[h.r][h.c], held = P => P.h.filter(h => h.it);
+export const megaLoad = r => !!(r.mega && r.mega.pin && r.mega.pin.h.some(h => h.it));
+export const megaPinInfo = (S, r) => { const P = r.mega && r.mega.pin; if (!P) return null; const f = S.fort[r.s]; return { n: held(P).length, job: P.job && P.job.k, aim: !!P.aim, two: P.aim && P.aim.L.length > 1, spot: P.spot != null, left: S.items.filter(i => onShelf(r, i)).length, end: atEnd(r), shelf: Math.abs(r.z) > .70 && r.x * r.s > .25 && r.x * r.s < 1.55, block: f.x * r.s > 1.12 && Math.abs(f.z) < .62 } };
+export const megaPinN = r => r.mega && r.mega.pin ? held(r.mega.pin).length : 0;
+const onShelf = (r, i) => i.kind === 'pin' && i.own === r.s && i.st === 'free' && i.p.y > .86 && i.p.y < .94 && Math.abs(Math.abs(i.p.z) - D.resZ) < .03 && i.b.quaternion.vmult(YAX).y > .985;
+// ท่าจอดหน้าชั้นไม่ทับโครงสนาม (หุ่นหันตรงกำแพงเสมอ คิดเป็นกล่องตรงแกน)
+const SHELL = [[-.1275, .080, .046, .664, .2485], [-.2485, -.1275, .004, .075, .2485], [.017, .073, .001, .053, .2485], [.080, .2485, .355, .545, .2485], [-.1275, -.0905, .690, PG.mast[3], .168]];
+function stand(S, P, x, z, t) {
+  const k = Math.round(x * 500) + ',' + Math.round(z * 500); if (P.ok.has(k)) return P.ok.get(k); const ok = !SHELL.some(([f0, f1, h0, h1, w]) => { const z0 = z + t * f0, z1 = z + t * f1, a = Math.min(z0, z1) + .002, b = Math.max(z0, z1) - .002; return S.statics.some(q => x + w - .002 > q[0] && x - w + .002 < q[1] && b > q[4] && a < q[5] && h1 > q[2] && h0 < q[3]) }); P.ok.set(k, ok); return ok;
+}
+// หมุดบนชั้นที่ดูดได้ต่อไป: จับเป็นคู่ เลือกคู่หัวดูดที่ว่างให้หุ่นยังเข้าดูดคู่ที่เหลือได้ครบ แล้วเลือกจุดจอดที่ใกล้สุด
+export function pinAim(S, r, far = false) {
+  const M = r.mega, P = M.pin; if (!P) return null; const free = P.h.filter(h => !h.it), I = S.items.filter(i => onShelf(r, i) && !(i.cd > S.t) && (far ? S.open(i, r) : 1)); if (!free.length || !I.length) return null;
+  const G = [[0, 1], [2, 3], [4, 5], [6, 7]].map((q, g) => ({ g, L: q.map(k => P.h[k]) })).filter(g => g.L.every(h => !h.it)), sets = []; for (const t of [-1, 1]) { const L = I.filter(i => i.p.z * t > 0).sort((a, b) => -t * (a.p.x - b.p.x)); for (let k = 0; k < L.length; k++) { const n = L[k + 1], two = n && Math.abs(Math.abs(L[k].p.x - n.p.x) - .12) < .012; sets.push({ t, L: two ? [L[k], n] : [L[k]] }); if (two) k++ } }   // เรียงจากซ้ายไปขวาของหุ่นตอนหันหากำแพง
+  const pose = (q, H) => { const t = q.t, m = f => q.L.reduce((a, i, k) => a + f(i, k), 0) / q.L.length, x = m((i, k) => i.p.x + t * pl(H[k])), z = m((i, k) => i.p.z - t * (PG.row[H[k].r] + PG.pick)); if (!stand(S, P, x, z, t)) return null; for (const h of P.h) if (h.it) { const u = x - t * pl(h), w = z + t * (PG.row[h.r] + PG.pick); if (I.some(i => !q.L.includes(i) && hyp(i.p.x - u, i.p.z - w) < .102)) return null } return { x, z, t, H: -t * PI / 2, L: q.L.map((it, k) => ({ it, h: H[k] })) } };
+  const pairs = sets.filter(q => q.L.length > 1), fit = pairs.map(q => G.map(g => pose(q, g.L))), match = (a, b) => { const go = (k, used) => k === pairs.length || (k === a ? go(k + 1, used) : fit[k].some((p, g) => p && !(used >> g & 1) && go(k + 1, used | 1 << g))); return go(0, 1 << b) };
+  let best = null, bd = 99; const put = (p, d) => { if (!p) return; d += Math.abs(p.x - r.x) + (far ? Math.abs(p.z - r.z) * .8 : 0) + Math.abs(p.z) * -.05; if (P.aim && P.aim.L[0].it === p.L[0].it && P.aim.L[0].h === p.L[0].h) d -= .05; if (d < bd) { bd = d; best = p } };
+  pairs.forEach((q, a) => { if (far || r.z * q.t > .55) G.forEach((g, b) => put(fit[a][b], G.length > pairs.length || match(a, b) ? 0 : 3)) });
+  for (const q of sets) if ((far || r.z * q.t > .55) && (q.L.length < 2 || !G.length)) for (const it of q.L) for (const h of free) put(pose({ t: q.t, L: [it] }, [h]), .3 + (P.h[h.k ^ 1].it ? 0 : .1));
+  return best;
+}
+// ที่ว่างบนแท่นวางหมุดที่ใกล้ที่สุดซึ่งหมุดทุกอันในหัวดูดลงได้พร้อมกัน (คืนค่า z ของกลางหุ่น)
+export function pinSpot(S, r, z0 = r.z) {
+  const L = held(r.mega.pin), J = S.items.filter(i => i.kind !== 'flag' && i.st === 'free' && i.p.x * r.s > 2.03 && Math.abs(i.p.z) < .56 && i.p.y > .36 && i.p.y < .8); if (!L.length) return null; let b = null;   // หันหากำแพงท้าย: ขวาของหุ่นคือ z ทางเดียวกับเครื่องหมายฝั่ง
+  for (let k = 0; k <= 43; k++) { const z = -PG.lim + k * PG.lim * 2 / 43; if (L.every(h => { const x = r.s * (PG.x1 + PG.row[h.r] - PG.row[0]), w = z + r.s * pl(h); return J.every(i => hyp(i.p.x - x, i.p.z - w) > .103) }) && (b == null || Math.abs(z - z0) < Math.abs(b - z0))) b = z } return b;
+}
+const endGap = r => D.pinX - F - r.x * r.s, endH = r => r.s < 0 ? PI : 0;
+const atEnd = r => Math.abs(wrap(endH(r) - r.h)) < .25 && Math.abs(r.z) < .60 && endGap(r) < .75;
+const underEnd = r => Math.abs(wrap(endH(r) - r.h)) < .6 && Math.abs(r.z) < .74 && r.x * r.s + MG.W > D.pinX - .012;
+function pins(S, r, M, live) {
+  const P = M.pin; if (!P) return; const v = r.b.velocity, H = held(P);
+  // ชนแรงกว่าที่ถ้วยยางรับไหว หมุดหลุดทั้งชุด
+  P.jolt = P.jolt * Math.exp(-DT / .04) + Math.max(0, Math.min(hyp(v.x - P.v[0], v.z - P.v[1]), Math.max(hyp(...P.v), hyp(v.x, v.z))) - PG.acc * DT * 1.3); if (H.length && P.jolt > PG.jolt) { for (const h of H) pinDrop(S, r, h, P.v); P.job = null; P.wait = S.t + 1; if (r.human) S.say('info', { txt: 'ชนแรงเกินไป หมุดหลุดจากหัวดูด' }) } P.v = [v.x, v.z];
+  if ((P.scan -= DT) <= 0) { P.scan = .05; const on = live && r.suck !== false && !r.tow && P.wait < S.t; P.aim = on && Math.abs(r.z) > .55 && r.x * r.s > .15 && r.x * r.s < 1.7 ? pinAim(S, r) : null; P.spot = live && H.length && atEnd(r) ? pinSpot(S, r) : null; P.full = P.spot == null && atEnd(r) && S.items.some(i => i.kind === 'pin' && i.st === 'free' && i.p.x * r.s > 2.05 && i.p.y > .4 && Math.abs(i.p.z - r.z) < .33) }
+  let y = PG.up, e = PG.e[0]; const J = P.job, sp = hyp(v.x, v.z), A = P.aim, turn = Math.abs(r.b.angularVelocity.y);
+  if (J) {
+    J.t += DT; const ok = live && hyp(r.x - J.x, r.z - J.z) < .02 && J.t < 6; e = J.e;
+    if (J.k === 'pick') {
+      if (J.s === 'set') { if (!ok) J.s = 'up'; else if (Math.abs(P.e - J.e) < .003) J.s = 'down' }
+      if (J.s === 'down') { y = Math.min(...J.L.map(q => q.it.p.y)) + .145 - .003; if (!ok || J.L.some(q => q.it.st !== 'free')) J.s = 'up'; else if (P.y <= y + 1e-4) { if ((J.hold = (J.hold || 0) + DT) > .10) { for (const { it, h } of J.L) { const [f, l] = S.loc(r, it.p.x, it.p.z), q = it.b.quaternion.clone(); if (hyp(f - pf(P, h), l - pl(h)) > PG.seal + .004) continue; S.take(it); it.st = 'bay'; it.rob = r; it.res = null; it.R = relQ(r, q); it.V = [0, 0, 0]; it.W = [0, 0, 0]; h.it = it; h.o = [f - pf(P, h), l - pl(h)] } S.say('grab', { r }); J.s = 'up' } } }
+      if (J.s === 'up') { y = PG.up; e = PG.pick; if (P.y > PG.up - .004) { P.job = null; P.scan = 0 } }
+    } else {
+      if (J.s === 'set') { if (!ok) { P.job = null } else if (Math.abs(P.e - J.e) < .002) J.s = 'down' }
+      if (J.s === 'down') { y = D.pinY + PG.hp; if (P.y <= y + 1e-4 && (J.hold = (J.hold || 0) + DT) > .08) { for (const h of held(P)) { const i = h.it, [x, z] = S.pt(r, pf(P, h) + h.o[0], pl(h) + h.o[1]); h.it = null; S.free(i, x, D.pinY + .1452, z, 0); const Q = yawQ(r.h).mult(i.R); Q.normalize(); i.b.quaternion.copy(Q); i.p.set(x, D.pinY + .1452, z); i.done = 1; i.cd = S.t + 2; P.n++ } S.say('thud', { v: 1, r }); S.say('spit', { r }); J.s = 'up'; P.wait = S.t + .5 } }
+      if (J.s === 'up') { y = PG.up; if (P.y > D.pinY + PG.hp + .05) P.job = null }
+    }
+  } else if (live && !r.tow) {
+    const near = A && Math.abs(wrap(A.H - r.h)) < .3 && Math.abs(r.x - A.x) < .5 && Math.abs(r.z - A.z) < .5; if (near) e = PG.pick; if (P.spot != null && endGap(r) < .5) e = .036; else if (underEnd(r)) e = PG.pick;
+    if (near && sp < .07 && turn < .12 && Math.abs(wrap(A.H - r.h)) < .035) {   // ปลายถ้วยตรงหัวหมุดแล้ว
+      const L = A.L.map(({ it, h }) => ({ it, h, q: S.loc(r, it.p.x, it.p.z) })), g = L.reduce((a, o) => a + o.q[0] - PG.row[o.h.r], 0) / L.length; if (g > .004 && g < PG.e[1] && L.every(o => Math.abs(o.q[1] - pl(o.h)) < PG.seal - .001 && Math.abs(o.q[0] - PG.row[o.h.r] - g) < .006)) P.job = { k: 'pick', s: 'set', L, e: g, x: r.x, z: r.z, t: 0 };
+    } else if (P.spot != null && sp < .06 && turn < .10) {
+      const g = endGap(r), a = wrap(endH(r) - r.h), t = PG.x1 - r.x * r.s - PG.row[0]; if (g < .009 && g > -.003 && Math.abs(a) < .025 && Math.abs(r.z - P.spot) < .006 && M.b < .255) P.job = { k: 'put', s: 'set', e: Math.min(t, PG.e[1]), x: r.x, z: r.z, t: 0 };
+    }
+  }
+  if (P.y < PG.up - .02 && !P.job && underEnd(r)) e = P.e;   // หัวดูดยังอยู่ระหว่างหมุดบนแท่น: ยกพ้นก่อนค่อยเลื่อนกลับ
+  P.e += clamp(clamp(e, ...PG.e) - P.e, -PG.ve * DT, PG.ve * DT); P.vy = clamp(clamp(y - P.y, -PG.vy * DT, PG.vy * DT) / DT, (P.vy || 0) - 9 * DT, (P.vy || 0) + 9 * DT); { const d = y - P.y, m = Math.sqrt(2 * 8 * Math.abs(d)) + .02, u = Math.min(Math.abs(P.vy), m) * DT; P.y = Math.abs(d) <= u || Math.abs(d) < 1e-5 ? y : P.y + Math.sign(d) * u }
+  const c = 1 - Math.exp(-DT * 12); for (const h of P.h) { if (h.it && !(P.job && P.job.s === 'down')) { h.o[0] -= h.o[0] * c; h.o[1] -= h.o[1] * c } h.y = Math.max(P.y, P.y < PG.up - .012 ? support(S, r, P, h) : 0) } megaPins(S, r);
+  const b = r.b; b.shapeOffsets[r.mi.p].set(.145 + P.e, P.y + .055, 0);
+}
+// ความสูงปลายถ้วยเมื่อหมุดในหัว (หรือถ้วยเปล่า) วางค้างอยู่บนของข้างใต้ ก้านลอยตัวขึ้นเอง
+function support(S, r, P, h) {
+  const [x, z] = S.pt(r, pf(P, h) + h.o[0], pl(h) + h.o[1]), R = h.it ? .049 : PG.r; let y = 0; for (const a of S.statics) if (x + R > a[0] && x - R < a[1] && z + R > a[4] && z - R < a[5]) y = Math.max(y, a[3]);
+  if (h.it) return y + PG.hp; for (const i of S.items) if (i.kind === 'pin' && i.st === 'free' && hyp(i.p.x - x, i.p.z - z) < .030 && i.b.quaternion.vmult(YAX).y > .9) y = Math.max(y, i.p.y + .145); return y;
+}
+function pinDrop(S, r, h, v) { const i = h.it, [x, z] = [i.p.x, i.p.z], y = i.p.y, Q = i.q ? i.q.clone() : yawQ(0); h.it = null; S.free(i, x, y, z, 0); i.b.quaternion.copy(Q); i.b.velocity.set(v[0], 0, v[1]); i.p.set(x, y, z); i.cd = S.t + 1.5 }
+export function megaPins(S, r) { const P = r.mega.pin; if (P) for (const h of P.h) if (h.it) { const i = h.it; i.X = [pf(P, h) + h.o[0], h.y - PG.hp / 2, pl(h) + h.o[1]]; S.bayPose(r, i) } }
+// ช่วยเข้าแนวตอนผู้เล่นกำลังขับเข้าหาชั้นหมุดหรือแท่นวาง: เบรกให้พอดี เลื่อนข้างให้ตรง และจอดนิ่งระหว่างหัวดูดทำงาน
+function pinGuide(S, r, M, f, l) {
+  const P = M.pin; if (!P) return null; if (P.job) { const [u, w] = S.loc(r, P.job.x, P.job.z), k = P.job.s === 'up' ? 0 : 1; return [clamp(u * 6, -.05, .05) * k, clamp(w * 6, -.05, .05) * k] } if (r.tow || hyp(f, l) < .05) return null; const br = d => Math.sqrt(2 * 1.5 * Math.max(0, d)), turnTo = H => { if (r.hold != null) r.hold += clamp(wrap(H - r.hold), -DT, DT) }, A = P.aim;
+  if (P.spot != null) {
+    const g = endGap(r), w = (P.spot - r.z) * Math.cos(endH(r)); if (g > .55 || f < .05) return f < -.05 ? [f, underEnd(r) ? l * .2 : l] : null; turnTo(endH(r)); l = Math.sign(w) * Math.min(.45, Math.abs(w) * 7); f = Math.min(f, br(g - .003) + .03); if (g < .003) f = clamp((g - .003) * 10, -.1, 0); if (Math.abs(w) > .012 || M.b > .262) f = Math.min(f, clamp((g - .20) * 6, -.2, 1)); return [f, l];
+  }
+  if (P.full && f > .05) f = Math.min(f, Math.max(-.1, br(endGap(r) - .03) - (endGap(r) < .03 ? .1 : 0))); if (underEnd(r)) return [f, 0];   // ลูกกลิ้งหน้ายังอยู่ใต้แท่นและหมุดยืนอยู่ตรงหน้า: ออกได้ทางถอยหลังอย่างเดียว
+  if (P.full) return [f, l]; if (A && Math.abs(wrap(A.H - r.h)) < .25 && Math.abs(r.z) > .60) {
+    const [u, w] = S.loc(r, A.x, A.z);
+    if (f > .08 && Math.abs(l) < f * .6 && Math.abs(w) < .26 && u > -.06 && u < .75) { turnTo(A.H); l = Math.abs(w) > .0015 ? Math.sign(w) * Math.min(.45, Math.abs(w) * 7 + .01) : 0; f = Math.min(f, br(u - .001) + .02); if (Math.abs(w) > .03) f = Math.min(f, Math.max(0, br(u - .10))); if (u < .002) f = clamp(u * 8, -.12, .02); return [f, l] }
+    if (Math.abs(l) > .08 && Math.abs(f) < Math.abs(l) * .6 && Math.abs(u) < .16 && Math.abs(w) < .5 && (w * l > 0 || Math.abs(w) < .02)) { turnTo(A.H); l = Math.sign(w) * Math.min(Math.abs(l), br(Math.abs(w) - .001) + .02); if (Math.abs(w) < .002) l = 0; return [clamp(u * 5, -.3, .3), l] }
+  }
+  return null;
+}
+// คอมขับเอง: ดูดหมุดบนชั้นให้ครบทีละคู่ แล้วไปตั้งบนแท่นทีเดียว
+function* pinRun(S, r) {
+  const s = r.s, P = r.mega.pin, t0 = S.t; let miss = 0; r.suck = true; const block = () => { const f = S.fort[s]; return f.x * s > 1.16 && Math.abs(f.z) < .75 };
+  if (block() && !megaPinN(r) && !S.robots.some(o => o.tow && o.s === s)) { r.pull = S.t + 9; for (let k = 0; k < 2 && block(); k++) { yield* S.towTo(r, 1.0, 0); r.tow = null; yield } r.pull = 0 }   // ป้อมจอดขวางหน้าแท่นวาง: ลากออกก่อน
+  while (miss < 4 && S.t - t0 < 60 && !(S.phase === 'final' && S.left < 16)) {
+    P.wait = 0; const A = pinAim(S, r, true); if (!A) break; for (const q of A.L) q.it.res = r; const n = megaPinN(r), near = Math.abs(wrap(A.H - r.h)) < .1 && Math.abs(r.z - A.z) < .12;
+    if (near) yield* S.leg(r, A.x, A.z, A.H, .7, 2.5); else { if (Math.abs(r.z) > 1.0) yield* S.leg(r, n ? s * Math.max(.84, r.x * s) : r.x, Math.sign(r.z) * .90, r.h, .7, 1.6); if (!(yield* S.go(r, A.x, A.t * .92, A.H, 7, .05))) { miss++; for (const q of A.L) { q.it.cd = S.t + 3; q.it.res = null } yield* S.wait(.2); continue } yield* S.leg(r, A.x, A.z, A.H, .6, 2) }
+    for (let t = 0; t < 1.8 && megaPinN(r) === n; t += DT) { const [dx, dz] = [A.x - r.x, A.z - r.z]; S.drive(r, clamp(dx * 5, -.2, .2), clamp(dz * 5, -.2, .2), clamp(wrap(A.H - r.h) * 6, -1, 1)); yield } while (P.job) yield; if (megaPinN(r) === n) { miss++; for (const q of A.L) { q.it.cd = S.t + 4; q.it.res = null } }
+  }
+  for (const i of S.items) if (i.res === r && i.kind === 'pin') i.res = null; if (!megaPinN(r)) return miss < 4;
+  if (Math.abs(r.z) > 1.0) yield* S.leg(r, r.x, Math.sign(r.z) * .92, r.h, .7, 1.2);
+  for (let k = 0; k < 3 && megaPinN(r); k++) { const z = pinSpot(S, r, clamp(r.z, -.1, .1)); if (z == null) return true; if (!(yield* S.go(r, s * 1.66, z, endH(r), 7, .05))) { yield* S.wait(.3); continue } for (let t = 0; t < 3.5 && megaPinN(r); t += DT) { S.drive(r, s * .5, 0, 0); yield } while (P.job) yield; yield* S.leg(r, s * 1.66, r.z, endH(r), .7, 1.4) }
+  return true;
+}
 /* ---------- ช่วยผู้เล่นเข้าแนว ---------- */
 // คืนความเร็วในพิกัดสนามหลังช่วยเลื่อนข้างเข้าแนวหอ ตะกร้า โต๊ะ และเสากรวย กับหยุดนิ่งชั่วครู่ตอนวางของ
+const ROOM = [[-.1275, .079, .046, .54, -.2485, .2485], [-.2485, -.1275, .010, .075, -.2485, .2485], [.017, .073, .010, .046, -.2485, .2485], [-.1275, -.0905, .69, 1.10, -.134, .134]];
+function ahead(S, r, ux, uz) {   // ระยะว่างข้างหน้าในทิศที่กำลังไป (สูงสุดเท่าระยะเบรก)
+  const M = r.mega, B = [...ROOM, [F, MG.W, Math.min(...M.a) - .02, M.b + .02, -MG.W, MG.W]], x = r.x, z = r.z, hit = d => { r.x = x + ux * d; r.z = z + uz * d; const m = B.reduce((a, q) => a + S.solid(r, q), 0); r.x = x; r.z = z; return m }, base = hit(0); let o = .30; for (let d = .02; d <= .28; d += .04) if (hit(d) > base + .0015) { o = d - .02; break } return o;
+}
 export function megaGuide(S, r, tx, tz, live) {
   const v = guide(S, r, tx, tz, live); if (!live) return v;
+  // มีหมุดห้อยอยู่: มองทางวิ่งข้างหน้า เจอของแข็งแล้วเบรกให้เหลือแค่แตะเบา ๆ หมุดจึงไม่หลุด
+  if (megaLoad(r)) { const L = hyp(v[0], v[1]); if (L > .28) { const d = ahead(S, r, v[0] / L, v[1] / L), k = Math.max(.28, Math.sqrt(2 * 1.5 * Math.max(0, d - .02))) / L; if (k < 1) { v[0] *= k; v[1] *= k } } }
   // มุมไหนของตัวหุ่นใกล้ขอบโต๊ะ ไม่ว่าหันทางไหน เบรกก่อนชนให้แตะพอดี
   const s = Math.sign(r.x) || r.s, c = Math.cos(r.h), n = Math.sin(r.h); if (v[0] * s < 0 && Math.abs(r.x) < .75) { let g = 9; for (const [f, w] of [[F, MG.W], [MG.back, MG.W]]) for (const e of [-1, 1]) { const x = (r.x + f * c + e * w * n) * s, z = r.z - f * n + e * w * c; if (Math.abs(z) < 1.32) g = Math.min(g, x - EDGE) } if (g < .14) v[0] = -s * Math.min(Math.abs(v[0]), Math.max(.07, g * 8)) }
   return v;
 }
 // ชิ้นไหนของหุ่นเริ่มเบียดเข้าของแข็งเกินไม่กี่มม. (เช่น หมุนตอนลูกกลิ้งยังอยู่ในตะกร้า): ตัดเฉพาะแรงที่ทำให้เบียดลึกขึ้น ถอยหรือหมุนกลับได้ปกติ
 export function megaHold(S, r, tx, tz, tw) {
+  { const P = r.mega.pin, J = P && P.job; if (!J && P && underEnd(r)) tw = clamp(wrap(endH(r) - r.h) * 6, -.4, .4); if (J) tw = J.s === 'up' ? 0 : clamp(wrap((J.k === 'put' ? endH(r) : Math.round(r.h / (PI / 2)) * PI / 2) - r.h) * 6, -.3, .3) }
   const T = r.tow; if (T || (Math.abs(tw) < .05 && hyp(tx, tz) < .05)) return [tx, tz, tw]; const deep = () => { let m = 0; for (const { c, h } of megaShell(r)) { const e = S.solid(r, [c[0] - h[0], c[0] + h[0], c[1] - h[1], c[1] + h[1], c[2] - h[2], c[2] + h[2]]); if (e > .003) m += e } return m };
   const a = deep(); if (a < .005) return [tx, tz, tw]; const { h, x, z } = r;
   const at = (dx, dz, dh) => { const p = r.b.position, X = p.x, Z = p.z, H = r.h; r.x = x + dx; r.z = z + dz; r.h = h + dh; const v = deep(); r.x = x; r.z = z; r.h = H; return v };
   if (Math.abs(tw) > .05 && at(0, 0, Math.sign(tw) * .012) > a + 1e-4) { tw = 0; r.b.angularVelocity.y *= .3 } const v = hyp(tx, tz); if (v > .05 && at(tx / v * .004, tz / v * .004, 0) > a + 1e-4) tx = tz = 0; return [tx, tz, tw];
 }
 function guide(S, r, tx, tz, live) {
-  const M = r.mega, c = Math.cos(r.h), n = Math.sin(r.h); let f = tx * c - tz * n, l = tx * n + tz * c; if (!live) return [tx, tz]; const ret = () => [f * c + l * n, -f * n + l * c];
+  const M = r.mega, c = Math.cos(r.h), n = Math.sin(r.h); let f = tx * c - tz * n, l = tx * n + tz * c; if (!live) return [tx, tz]; const ret = () => [f * c + l * n, -f * n + l * c]; { const g = pinGuide(S, r, M, f, l); if (g) { [f, l] = g; return ret() } }
   if (M.rel && M.rel.s === 'go') { f = -clamp((M.rel.back - (Math.abs(r.x) - F)) * 14, 0, .3); l = 0; return ret() }
   if (M.back > 0) { M.back -= DT; const e = .1185 - (Math.abs(r.x) - F); if (e > 0 && f > -.1) { f = -Math.min(.25, e * 14); l *= .3; return ret() } }
   if (M.ins) { const [pf, pl] = S.loc(r, M.ins.P.x, M.ins.P.z), on = M.ins.s === 'down' || M.ins.s === 'up' || M.ins.u.y < .57; if (on || f < .25) { f = clamp((pf - MG.cf) * 6, -.12, .12); l = 0; return ret() } }
@@ -327,7 +443,7 @@ function sideways(S, r, M) {
 export function megaTick(S, r, live) {
   const M = r.mega, b = r.b, I = r.mi; r.sweep = live ? Math.max(0, r.sweep - DT) : 0; M.fire = Math.max(0, M.fire - DT); if (!r.human || S.phase === 'auto') r.suck = r.suck3 !== false;
   if (r.bay.some(i => i.st !== 'bay')) r.bay = r.bay.filter(i => i.st === 'bay'); for (const s of M.st) for (let k = s.length; k--;) if (!r.bay.includes(s[k])) s.splice(k, 1);
-  rollers(S, r, M, live); grabFront(S, r, M, live); release(S, r, M, live); if (live) sideways(S, r, M); blocks(S, r, M, live); cups(S, r, M, live); const d = M.want ? 1 : 0; M.door += clamp(d - M.door, -DT / .09, DT / .09); if (M.rel && M.rel.s !== 'undo' && M.rel.L.every(q => q.it.mk === 'port')) M.want = true;
+  rollers(S, r, M, live); grabFront(S, r, M, live); release(S, r, M, live); if (live) sideways(S, r, M); blocks(S, r, M, live); cups(S, r, M, live); pins(S, r, M, live); const d = M.want ? 1 : 0; M.door += clamp(d - M.door, -DT / .09, DT / .09); if (M.rel && M.rel.s !== 'undo' && M.rel.L.every(q => q.it.mk === 'port')) M.want = true;
   if (live) { pullM(S, r, M); megaCatch(S, r); lanes(S, r, M); burst(S, r) } hopper(S, r); r.ammo = r.load.length; r.ready = null;
   for (const i of r.bay) S.bayPose(r, i); M.spin = live && (r.sweep > 0 || r.suck || M.mode === 'tower') ? 1 : 0;
   I.a.forEach((k, i) => b.shapeOffsets[k].y = M.a[i]); b.shapeOffsets[I.b].y = M.b; b.shapeOffsets[I.g].z = M.c; I.c.forEach((k, i) => { const u = M.cup[i]; b.shapeOffsets[k].set(MG.cf, u.y - MG.tip, cupL(M, u)); b.shapes[k].collisionFilterMask = u.it && !(M.ins && M.ins.u === u) ? I.on : 0 }); b.aabbNeedsUpdate = true;
@@ -373,6 +489,7 @@ export function* megaBrain(S, r) {
   const s = r.s, M = r.mega, F0 = s < 0 ? 0 : PI, no = new Map(), can = k => !(no.get(k) > S.t), ban = (k, t) => no.set(k, S.t + t), near = L => L.sort((a, b) => hyp(a.p.x - r.x, a.p.z - r.z) - hyp(b.p.x - r.x, b.p.z - r.z)); r.lv = {}; r.fast = true; r.pull = 0;
   while (true) {
     yield; if (S.phase === 'manual' && S.left < 9) { r.tow = null; r.pull = 0; yield* S.go(r, r.home.x, r.home.z, r.home.h, 9, .06); while (S.phase === 'manual' && !r.human) yield; return }
+    if (M.pin && (S.phase === 'final' ? S.left > 24 : S.phase === 'practice') && can('pin') && (megaPinN(r) || S.items.some(i => onShelf(r, i) && S.open(i, r)))) { r.pull = 0; const ok = yield* pinRun(S, r); ban('pin', ok && !megaPinN(r) ? 6 : 10); continue }
     const have = new Set(r.bay.filter(i => i.kind === 'letter').map(i => i.ch)), empty = S.slots(s), need = new Set(empty.map(k => k.ch)), K = empty.filter(k => have.has(k.ch) && can('k' + k.i * k.t + k.t)), n = total(r), late = S.phase === 'manual' && S.left < 22;
     const L = near(S.items.filter(i => i.kind === 'letter' && i.own === s && i.st === 'free' && i.p.y < .1 && S.inSlot(i) < 0 && !(i.cd > S.t) && need.has(i.ch) && i.p.x * s > .36 && i.p.x * s < 1.75 && Math.abs(i.p.z) < 1.2 && S.open(i, r)))[0], up = n < 7 && !late && S.items.some(i => i.st === 'fort' && i.own === s && need.has(i.ch));
     if (up && S.left > 58 && S.phase === 'manual') r.pull = S.t + 3; const face = up ? shelf(S, r, no) : null;   // r.pull = ขอให้เพื่อนยังไม่ลากป้อมหนี จนกว่าจะเอาบล็อกลงหมด
