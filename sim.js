@@ -1,6 +1,7 @@
 // ฟิสิกส์ กติกา คะแนน และบอต — ไม่มีส่วนแสดงผล จึงเร่งเวลาเพื่อทดสอบได้
 import * as C from 'https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js';
 import { D, CARDS, CARD_Z } from './field.js';
+import { MG, megaNew, megaBody, megaShell, megaShellB, megaCatch, megaSalvo, megaMuzzle, megaGive, megaPut, megaGuide, megaTick, megaProgram, megaOp, megaBrain } from './mega.js';
 export const DT = 1 / 120;
 const G = { FLOOR: 1, WALL: 2, STR: 4, PROP: 8, BALL: 16, ROB: 32, GRIP: 64, FORT: 128, XS: 256, CONE: 512, SEAT: 1024 };
 const PI = Math.PI, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), V = (x, y, z) => new C.Vec3(x, y, z);
@@ -22,9 +23,11 @@ export const SPEED = { run: 1, tow: .65, turn: 3.4, spin: .85, acc: 8 };   // sp
 export const HOME = 50;   // แต้มต่อหุ่นหนึ่งตัวที่อยู่ในเขตเริ่มต้นตอนหมดช่วงบังคับเอง
 export const LATE = 24;   // โหมดยากมาก: ตัวลากป้อมเก็บลูกไว้ยิงรวดเดียวตอนเหลือกี่วินาที
 export const FEET = [[-.1375, -.104], [-.1375, .1185], [.1375, -.104], [.1375, .1185]];   // กลางล้อของหุ่นแบบ 2 [หน้า, ขวา]: ล้อสี่มุมเสมอกัน ช่องดูดบอลอยู่ระหว่างล้อขวาสองล้อ
-const wheels = L => L.flatMap(([f, l]) => [[f, l], [f - .04, l - .015], [f - .04, l + .015], [f + .04, l - .015], [f + .04, l + .015]]), WHEELS = wheels([-.128, .120].flatMap(f => [-.1895, .1895].map(l => [f, l]))), WHEELS2 = wheels(FEET);   // กลางล้อและมุมทั้งสี่ของล้อมองจากด้านบน
+const mid = r => r.mega ? [0, 0] : [.084, -.034], frame = r => r.mega ? [-.2485, .2485, .03, .34, -.2485, .2485] : [-.17, .345, .03, .34, -.285, .215];   // กลางกรอบ และกรอบทั้งคัน (พิกัดหุ่น)
+const wheels = L => L.flatMap(([f, l]) => [[f, l], [f - .04, l - .015], [f - .04, l + .015], [f + .04, l - .015], [f + .04, l + .015]]), WHEELS = wheels([-.128, .120].flatMap(f => [-.1895, .1895].map(l => [f, l]))), WHEELS2 = wheels(FEET), WHEELS3 = wheels(MG.foot);   // กลางล้อและมุมทั้งสี่ของล้อมองจากด้านบน
 const segD = (x, z, a, b, c, d) => { const u = c - a, v = d - b, t = clamp(((x - a) * u + (z - b) * v) / (u * u + v * v || 1), 0, 1); return hyp(x - a - u * t, z - b - v * t) };   // ระยะจากจุดถึงเส้น
 export const SHAKE = [.10, .035, .04, .02];   // ความคลาดของคู่แข่งโหมดยาก: พื้นฐาน, ต่อเมตรที่ไกลกว่า 1.2 ม., ตอนตัวเองวิ่ง 1 ม./วิ, ตอนตะกร้าหนี 1 ม./วิ (ม.)
+const gunUp = r => r.mega ? MG.mz - TURRET_Y : 0, farOf = r => r.mega ? FAR_M : FAR;   // หุ่นแบบ 3 ปากลำสูงกว่า
 export const SALVO = { t: .40, go: .10, gap: .080, max: .05, at: [[-.12, .02], [.12, .02], [0, -.10], [0, .10], [-.12, -.08], [.12, -.08], [-.10, .10], [.10, .10], [0, 0]] };   // เทหมดตัว: เวลาปล่อยลูกแรกถึงลูกสุดท้ายไม่เกิน (วิ) เวลาลูกวิ่งจากถังถึงปากลำ (วิ) ระยะห่างลูกในอากาศ (ม.) at = จุดตกห่างกลางตะกร้า [ข้าง, ลึก] ไล่กระจายให้ลูกไม่ลงซ้อนกัน
 export const FOE = { easy: { err: .05 }, normal: { err: .028 }, hard: { err: .010 }, max: { err: .001, fine: true, gun: [2.6, 5.5] }, ally: { err: .002, fine: true } };   // fine = ขยับตั้งระยะละเอียด และเลือกจังหวะยิงตามฝีมือหลบของป้อมที่เล็ง gun = ปรับแรงยิงตามระยะเองได้ในช่วงความเร็วนี้ (ม./วิ)
 export const UP = .40, CLEAR = .19, DROP = .018, GF = .152, REACH = .29, BF = -.058, BAY = 4, BAY2 = 8, BY = .141 - DROP, SIDE = .392, PARK = .28;   // PARK = ความสูงที่จอดก้ามเหนือช่องดูดบล็อก
@@ -70,7 +73,7 @@ export const SIZE = .4995, REAR = .168;
 const armR = r => r.twin ? TWIN.reach : REACH, armF = r => r.twin ? TWIN.gf + (r.slx || 0) : GF;   // ระยะก้ามจากกลางหุ่น
 const laneF = (r, o) => r.twin ? TWIN.gun + (o && o.ln != null ? o.ln ? TWIN.half : -TWIN.half : 0) : 0;   // แนวตามยาวของลูกบอลในชุดยิง
 const TURRET_Y = .4517 - DROP, GUN = { f: 0, l: .2005 };   // หัวยิงยึดตายข้างขวาของหุ่น ยิงออกทางขวา: ตำแหน่งปากลำเทียบกลางหุ่น
-const gunD = r => r.twin ? FIRE2.at(-1)[0] + MOD[0] : GUN.l, gunA = r => r.twin ? 0 : -Math.PI / 2, gunS = r => laneF(r) - (r.twin ? MOD[1] : 0);   // ระยะปากลำจากกลางหุ่น ทิศยิงเทียบหน้าหุ่น (แบบ 2 ยิงออกหน้า) และลำกล้องเยื้องไปทางซ้ายของแนวยิงเท่าไร
+const gunD = r => r.mega ? MG.mf : r.twin ? FIRE2.at(-1)[0] + MOD[0] : GUN.l, gunA = r => r.twin || r.mega ? 0 : -Math.PI / 2, gunS = r => laneF(r) - (r.twin ? MOD[1] : 0);   // ระยะปากลำจากกลางหุ่น ทิศยิงเทียบหน้าหุ่น (แบบ 2 ยิงออกหน้า) และลำกล้องเยื้องไปทางซ้ายของแนวยิงเท่าไร
 // ชุดยิงมุมตายตัว 50° รอบล้อเหวี่ยงคงที่ ปรับระยะไม่ได้ ต้องขับไปยืนให้ได้ระยะ: p = มุม, v = ความเร็วออกปากลำ (ม./วิ)
 // พ่นกรวยของหุ่นแบบ 2: สายพานที่ขาหนีบหลังกดกรวยพุ่งลงเสา V = ความเร็วผิวสายพาน, A = อัตราเร่ง, ok = รูเยื้องเสาได้ไม่เกินเท่านี้ (ปากรูบานกับยางสายพานให้ตัว), h = ระดับกรวยในก้ามที่สายพานดูดขึ้นมาไว้, t = ความหนาชุดสายพาน
 export const CONE = { V: 2.6, A: 60, ok: .025, near: .11, h: .022, up: .35, t: .020 };
@@ -88,6 +91,7 @@ const KNOCK = [.85, .75];
 const SHOVE = { in: -.005, y: .14, v: .7, max: 2.2 };   // ยิงบล็อกในช่อง MAKE: จุดเล็งห่างปากช่อง (ม.) ความสูงจุดเล็ง (ม.) ความเร็วที่บล็อกได้จากลูกหนึ่งลูก และสูงสุด (ม./วิ)
 const AIR = .75;   // เวลาตั้งแต่สั่งยิงจนลูกตกถึงปากป้อม (วิ) และสัดส่วนความเร็วป้อมที่ใช้ทาย
 const FAR = (RANGE(.50) + RANGE(.555)) / 2 - .04;   // ระยะพอดีเข้ากลางตะกร้าป้อม: ข้ามขอบใกล้และไม่เลยขอบไกล
+const FAR_M = (RANGE(.50 - MG.mz + TURRET_Y) + RANGE(.555 - MG.mz + TURRET_Y)) / 2 - .04;
 export const gateEase = k => k * k * (3 - 2 * k);
 
 // กล่องของป้อม (พิกัดป้อม): ครึ่งขนาด แล้วตำแหน่งกลาง
@@ -316,7 +320,7 @@ export class Sim {
   xFace() { const n = Math.sin(this.xYaw); return Math.abs(n) > .5 ? Math.sign(n) : 0 }
   /* ---------- หุ่นยนต์ ---------- */
   addRobot(s, n) {
-    const tw = s === this.cfg.side && n === 0 && !!this.cfg.bot, gf = tw ? TWIN.gf : GF, W = TWIN, b = new C.Body({ mass: 10, material: this.mR, allowSleep: false, linearFactor: V(1, 0, 1), angularFactor: V(0, 1, 0) });
+    if (s === this.cfg.side && n === 0 && this.cfg.bot === 2) return this.addMega(s, n); const tw = s === this.cfg.side && n === 0 && !!this.cfg.bot, gf = tw ? TWIN.gf : GF, W = TWIN, b = new C.Body({ mass: 10, material: this.mR, allowSleep: false, linearFactor: V(1, 0, 1), angularFactor: V(0, 1, 0) });
     const m = G.WALL | G.STR | G.PROP | G.BALL | G.ROB | G.FORT;
     const hard = G.WALL | G.STR | G.FORT | G.ROB, box = (hx, hy, hz, x, y, z, k) => b.addShape(this.shape(new C.Box(V(hx, hy, hz)), G.ROB, k), V(x, y, z)), mb = (ha, hy, hb, a, y, q, k) => box(hb, hy, ha, q + MOD[0], y, MOD[1] - a, k);   // mb = กล่องในพิกัดชุดบน
     const [B0, B1] = W.body, [W1, WO, ...YW] = W.well; box(tw ? .1635 : .1615, .164, tw ? (B1 - B0) / 2 : .212, tw ? -.0035 : -.0015, .168, tw ? (B0 + B1) / 2 : 0, tw ? hard : m & ~G.BALL); if (tw) mb(.0488, .0815, .1080, -.0868, .4615, .005, m); else box(.063, .168, .123, -.100, .500, -.015, m);   // ตัวหุ่น, หอลิฟต์หลัง
@@ -338,6 +342,13 @@ export class Sim {
      
       for (const [i, q] of this.shell({ ...r, la: 0 }).entries()) if (q.x || i < 5) { const o = new C.Quaternion(); if (q.rx) o.setFromAxisAngle(XAX, q.rx); b.addShape(this.shape(new C.Box(V(...q.h)), G.ROB, G.PROP), V(...q.c), o) } }   // ท้องหุ่นแบบ 2 กลวงด้านหน้า: ผนัง พื้น และแผ่นเอียงสองข้างเป็นชิ้นแยกให้บล็อกตกลงไปได้จริง
     r.cs = this.shell({ ...r, la: 0 }).map((q, i) => { if (i < 5 || q.x) return 0; const e = q.bl ? .014 : 9; b.addShape(this.shape(new C.Box(V(q.sl ? q.h[0] : Math.min(e, q.h[0]), Math.min(e, q.h[1]), q.sl ? Math.min(e, q.h[2]) : q.h[2])), G.ROB, 0), V(...q.c)); return b.shapes.length - 1 }); if (tw) { r.sr = b.shapes.length; { const F = RACK.fold.map(([p, q]) => [(q - p) / 2, (p + q) / 2]); box(F[0][0], F[1][0], F[2][0], F[0][1], F[1][1], F[2][1], hard) } box(.056, .0835, .056, RACK.park, RACK.y + .0865, -RACK.u, 0); box(.056, .0835, .056, RACK.park, RACK.y + .0865 + TOP.step, -RACK.u, 0); box(.056, .0835, .056, TWIN.gf, .6, -RACK.u, 0); box((TWIN.post[1] - TWIN.post[0]) / 2 + .014, TOP.half, .0082, (TWIN.post[0] + TWIN.post[1]) / 2, TOP.park, -.1373, hard); } b.invInertia.set(0, iy, 0); b.updateInertiaWorld(true); if (tw) b.boundingRadius = 1.1;   // ก้ามยกได้ถึง 92 ซม. รัศมีตรวจชนต้องคลุมถึง
+    this.robots.push(r); return r;
+  }
+  // หุ่นแบบ 3: ตัวถัง กลไก และโปรแกรมอยู่ใน mega.js ใช้ช่องข้อมูลชุดเดียวกับหุ่นอื่นเท่าที่ส่วนกลางของเกมอ่าน
+  addMega(s, n) {
+    const b = new C.Body({ mass: 10, material: this.mR, allowSleep: false, linearFactor: V(1, 0, 1), angularFactor: V(0, 1, 0) }), mi = megaBody(this, b, G), h = s < 0 ? 0 : PI, t = (this.cfg.auto.half > 0 ? 1 : -1) * -s, x = s * D.startX, z = t * D.startZ, pr = this.cfg.mode === 'practice';
+    b.position.set(x, 0, z); b.quaternion.setFromEuler(0, h, 0); this.w.addBody(b); b.invInertia.set(0, b.invInertia.y * .08, 0); b.updateInertiaWorld(true);
+    const r = { s, n, t, b, h, mega: megaNew(), mi, twin: false, x, z, lift: .1, want: .1, park: .1, gate: 0, conv: 0, gw0: 0, ej: 0, max: MG.roof, sk: null, bh: BY, rim: MG.roof, pf: MG.hop[2], mod: pr, ammo: 0, held: null, bay: [], push: 0, out: null, snap: 0, trig: 0, spin: 0, sweep: 0, aiming: 0, aim: 'fort', cool: 0, load: [], ready: null, la: ARM.fold, ua: .4, lowTo: ARM.fold, upTo: .4, upR: 1, tw: [1, 1], jm: [0, 0], al: 0, aw: 0, at: 0, tv: [0, 0], tb: [[], []], scan: 0, pv: [0, 0], intake: true, suck: false, cmd: { vx: 0, vz: 0, w: 0 }, human: false, tow: null, close: 0, rel: null, flag: false, k: 1, err: .012, manualLift: 0, let: 0, rk: null, top: null, slx: 0, slg: 0, sln: 0, sq: 0, hd: null, home: { x, z, h } };
     this.robots.push(r); return r;
   }
   loc(r, x, z) { const dx = x - r.x, dz = z - r.z, c = Math.cos(r.h), n = Math.sin(r.h); return [dx * c - dz * n, dx * n + dz * c] }
@@ -376,7 +387,7 @@ export class Sim {
   // ผู้เล่นปล่อยปุ่มพ่น: สายพานหยุดทันที บล็อกที่ยังออกไม่พ้นค้างอยู่ตรงนั้น
   halt(r) { const it = r.out; r.push = r.gw0 = r.vb = 0; r.out = null; if (it && r.bay.includes(it)) { it.V = [0, 0, 0]; it.W = [0, 0, 0]; r.half = [it, r.ej] } }
   eject(r, side = 0) {
-    if (r.twin || !this.running || !r.bay.length || r.push > 0) return false; if (!side && r.half && r.half[0] === (r.half[1] > 0 ? r.bay[0] : r.bay[r.bay.length - 1])) side = r.half[1]; r.half = null;   // พ่นค้างไว้ครึ่งก้อน: ออกทางเดิมต่อ
+    if (r.twin || r.mega || !this.running || !r.bay.length || r.push > 0) return false; if (!side && r.half && r.half[0] === (r.half[1] > 0 ? r.bay[0] : r.bay[r.bay.length - 1])) side = r.half[1]; r.half = null;   // พ่นค้างไว้ครึ่งก้อน: ออกทางเดิมต่อ
     if (!side) { const T = q => { const [x, z] = this.pt(r, BF, q * .38); return Math.abs(x) < .17 && Math.abs(z) < 1.32 }, B = q => this.jam(r, q, q * .30, .058); side = T(1) ? 1 : T(-1) ? -1 : B(1) && !B(-1) ? -1 : 1 }
     r.ej = side; r.gw0 = side > 0 ? .16 : 0; r.push = 1.1; r.out = side > 0 ? r.bay[0] : r.bay[r.bay.length - 1]; r.vb = 0; this.say('eject', { r }); return true;
   }
@@ -853,7 +864,7 @@ export class Sim {
   // หลังขยับหุ่นแล้ว: ตำแหน่งลูกบอลในตัวหุ่นตามพิกัดหุ่นจริง
   carry(r) { const { x, z, h } = this.mod(r, r.b.position.x, r.b.position.z), c = Math.cos(h), n = Math.sin(h); for (const o of r.load) o.p.set(x + o.L[0] * c + o.L[2] * n, o.L[1], z - o.L[0] * n + o.L[2] * c) }
   // ใส่ลูกบอลลงตะกร้าโดยตรง (ใช้ทดสอบ)
-  give(r, k) { for (let i = 0; i < k; i++) { const o = this.ball('rob', r.x, .5, r.z); o.rob = r; o.at = 'hop'; o.L = [.05 + (i % 2) * .06, .47 + i * .05, r.twin ? -.09 + (i * .067) % .15 : -.13 + (i * .067) % .2]; o.V = [0, 0, 0]; r.load.push(o) } r.ammo = r.load.length }
+  give(r, k) { if (r.mega) return megaGive(this, r, k); for (let i = 0; i < k; i++) { const o = this.ball('rob', r.x, .5, r.z); o.rob = r; o.at = 'hop'; o.L = [.05 + (i % 2) * .06, .47 + i * .05, r.twin ? -.09 + (i * .067) % .15 : -.13 + (i * .067) % .2]; o.V = [0, 0, 0]; r.load.push(o) } r.ammo = r.load.length }
   // ลูกกลิ้งใบพัดบนหมุนปัดของเข้าหาหุ่นจนตกลงพื้น
   // ผู้เล่น: ใบพัดหมุนตลอด แตะบล็อกเมื่อไรก็ปัดเข้าหาหุ่นทันที, บอต: หมุนเฉพาะตอนสั่งปัด
   // ใบพัดล่างหน้าหุ่นและล้อปากดูดข้างซ้าย (ตอนกดดูด) แตะกรวยที่ล้มอยู่: ใบยางกดขอบฐานลงและดึงเข้าหาหุ่น ฐานจึงพลิกลงพื้น กรวยลุกขึ้นตั้งเอง
@@ -990,6 +1001,7 @@ export class Sim {
   cones(s, t) { return this.items.filter(i => i.kind === 'cone' && i.st !== 'gone' && i.post === s * 10 + t).length }
   // เปลือกหุ่นที่บล็อกห้ามผ่าน (พิกัดหุ่น [หน้า0, หน้า1, สูง0, สูง1, ขวา0, ขวา1]) ตามชิ้นส่วนที่วาดจริง: กลุ่ม 0 ติดตัวถัง, 1 ขยับตามก้าม, 2 แขนบน, 3 แขนล่าง
   shell(r) {
+    if (r.mega) return megaShell(r);
     if (r.twin) return this.shell2(r);
     const o = [], a = (g, f0, f1, h0, h1, l0, l1, A = I3) => o.push({ g, c: [(f0 + f1) / 2, (h0 + h1) / 2, (l0 + l1) / 2], h: [(f1 - f0) / 2, (h1 - h0) / 2, (l1 - l0) / 2], A }), y = r.lift, u = r.ua;
     a(0, -.162, .160, .004, .332, -.211, .211); a(0, -.162, -.038, .332, .66, -.137, .107); a(0, -.036, .159, .332, .53, -.179, .109); a(0, -.06, .06, .352, .49, .107, .190); a(0, .054, .078, .037, .533, -.211, -.201);
@@ -1032,6 +1044,7 @@ export class Sim {
   // กันบล็อกทะลุทุกอย่าง: หลังฟิสิกส์แต่ละก้าว หาทุกคู่ที่ยังจมกันแล้วดันออก รอบแรก ๆ บล็อกเป็นฝ่ายหลบ ถ้าโดนหนีบจนหลบไม่ได้ (พิงกำแพง/ป้อม/แถวบล็อก) หุ่นหรือแขนเป็นฝ่ายถอย
   // ผิวหุ่นสำหรับลูกบอล: ช่องหน้ากลางหุ่นเปิดให้ลูกเข้า ใบยางของที่ปัดไม่นับ (ใบพัดลากลูกเอง) thin = ชิ้นส่วนด้านหน้าที่ลูกซึ่งกำลังถูกปัดเข้าต้องลอดผ่าน
   shellB(r) {
+    if (r.mega) return megaShellB(r);
     const o = this.shell(r).slice(1).filter(s => !(s.g === 2 && s.c[0] === .275) && !s.bl && !s.x), a = (f0, f1, h0, h1, l0, l1) => o.push({ g: 0, c: [(f0 + f1) / 2, (h0 + h1) / 2, (l0 + l1) / 2], h: [(f1 - f0) / 2, (h1 - h0) / 2, (l1 - l0) / 2], A: I3 });
     if (r.twin) {   // ช่องลูกบอลอยู่ข้างขวา ระหว่างล้อหน้ากับล้อหลัง ขึ้นไปถึงปากหอ
       const m = (a0, a1, h0, h1, b0, b1) => a(b0 + MOD[0], b1 + MOD[0], h0, h1, MOD[1] - a1, MOD[1] - a0); const W = TWIN, w = W.wall[1][0] + .004; a(-.162, .162, .004, .332, W.body[0], w); a(W.well[0], .160, .004, .345, w, W.body[1]); a(-.163, -W.well[0], .004, .345, w, W.body[1]); for (const i of [2, 4]) a(-W.well[0], W.well[0], W.well[i] + .008, W.well[i + 1], W.well[1] - .030, W.well[1]); m(TWIN.gun - .0965, TWIN.gun + .0965, .3595, .530, .109, .172); return o;
@@ -1112,7 +1125,7 @@ export class Sim {
           else if (!o.free) continue; else if (j.free) { shift(o, n[0] * d / 2, n[1] * d / 2, n[2] * d / 2); shift(j, -n[0] * d / 2, -n[1] * d / 2, -n[2] * d / 2) } else if (!j.rob) shift(o, n[0] * d, n[1] * d, n[2] * d) } }
         // บล็อกกับป้อม โครงสนาม และพื้น: ของพวกนี้ไม่ขยับ จึงทำท้ายสุดของรอบ
         if (o.i.fl > 1) continue;   // กำลังพลิกข้ามขอบโต๊ะลงช่อง: เส้นทางคิดจากขอบจริงอยู่แล้ว
-        const solid = (K, q) => { const D = sink(P, K); if (D <= S0) return; worst = Math.max(worst, D); const d = step(D); if (!o.rob) { if (!o.free) return; if (q && ph === 2) pushF(q, -HN[0] * d, -HN[2] * d); else shift(o, HN[0] * d, HN[1] * d, HN[2] * d) } else if (!o.bay && HN[1] > .7) { o.rob.lift += d; for (const k of o.K) k.c[1] += d; o.rob.sh = null } else { const w = o.bay && !(o.rob.twin && !o.i.fl) ? .5 : 0, x = HN[0], z = HN[2]; if (w) shift(o, x * d * w, 0, z * d * w); push(o.rob, x * d * (1 - w), z * d * (1 - w)) } };
+        const solid = (K, q) => { const D = sink(P, K); if (D <= S0) return; worst = Math.max(worst, D); const d = step(D); if (!o.rob) { if (!o.free) return; if (q && ph === 2) pushF(q, -HN[0] * d, -HN[2] * d); else shift(o, HN[0] * d, HN[1] * d, HN[2] * d) } else if (!o.bay && HN[1] > .7) { o.rob.lift += d; for (const k of o.K) k.c[1] += d; o.rob.sh = null } else { const w = o.bay && !o.rob.mega && !(o.rob.twin && !o.i.fl) ? .5 : 0, x = HN[0], z = HN[2]; if (w) shift(o, x * d * w, 0, z * d * w); push(o.rob, x * d * (1 - w), z * d * (1 - w)) } };
         for (const q of o.F) for (const K of boxes(q)) solid(K, q); for (const K of o.S) solid(K);
         if (o.free) { const e = P.h[0] * (Math.abs(P.A[0][1]) + Math.abs(P.A[1][1]) + Math.abs(P.A[2][1])) - P.c[1]; if (e > S0) { worst = Math.max(worst, e); shift(o, 0, step(e), 0) } }
       }
@@ -1176,6 +1189,7 @@ export class Sim {
   }
   catch(r, it) { it.q0 = new C.Quaternion(); if (it.st === 'free') it.q0.copy(it.b.quaternion); else it.q0.setFromEuler(0, it.yaw, 0); const ax = it.q0.vmult(V(1, 0, 0)); it.yaw = Math.atan2(-ax.z, ax.x); it.yo = it.kind === 'cone' ? wrap(it.yaw - r.h) : Math.round(wrap(it.yaw - r.h) / (PI / 2)) * PI / 2; it.k = 0; it.d = null; it.sk = 0; this.take(it); it.st = 'held'; it.rob = r; it.fort = null; it.post = 0; it.done = 0; r.held = it; it.from = [it.p.x, it.p.y, it.p.z, 0]; this.say('grab', { r }) }
   grip(r) {
+    if (r.mega) return this.running && megaPut(this, r);
     if (r.human && this.phase !== 'auto') return this.pinch(r);
     if (!this.running || r.rel || (r.held && r.held.from[3] < .45)) return false;
     if (r.tow) { r.tow = null; return true }
@@ -1197,7 +1211,7 @@ export class Sim {
   }
   towGrab(r) {
     if (r.tow) { r.tow = null; return true } if (r.held || !this.running) return false; if (r.top) { this.say('info', { txt: 'มีกรวยอยู่ในก้าม พ่นลงเสาหรือเก็บเข้าถาดก่อนลากป้อม' }); return false }
-    const f = this.fort[r.s], [x, z] = this.pt(r, .2), c = Math.cos(f.yaw), n = Math.sin(f.yaw), dx = x - f.x, dz = z - f.z;
+    const f = this.fort[r.s], [x, z] = this.pt(r, r.mega ? .26 : .2), c = Math.cos(f.yaw), n = Math.sin(f.yaw), dx = x - f.x, dz = z - f.z;
     if (Math.abs(dx * c - dz * n) < .36 && Math.abs(dx * n + dz * c) < .36) { f.b.wakeUp(); r.tow = { l: this.loc(r, f.x, f.z), dh: wrap(f.yaw - r.h) }; return true }
     if (r.human) this.say('info', { txt: 'เข้าใกล้ป้อมของฝั่งตัวเองก่อนลาก' }); return false;
   }
@@ -1272,7 +1286,7 @@ export class Sim {
   // ถ้ายิงตอนนี้ลูกจะไปตกตรงไหน และมีโอกาสเข้าเท่าไร
   chance(r) { const m = this.muzzle(r), u = r.b.velocity;
     if (!r.human && this.adj(r) && r.sol && r.sol.v) { const T = this.target(r), f = this.fort[-r.s], A = this.ahead(f), sg = this.shake(r); return this.odds(f, A[0] + m.x + u.x * .05 + Math.cos(m.a) * r.sol.d - T[0], A[1] + m.z + u.z * .05 - Math.sin(m.a) * r.sol.d - T[2]) * (1 - Math.exp(-.045 / sg / sg)) }   // จุดตกจริงเทียบจุดเล็ง แล้วหักโอกาสมือคลาด
-    return this.odds(this.fort[-r.s], m.x + u.x * .05 + Math.cos(m.a) * FAR, m.z + u.z * .05 - Math.sin(m.a) * FAR) }
+    return this.odds(this.fort[-r.s], m.x + u.x * .05 + Math.cos(m.a) * farOf(r), m.z + u.z * .05 - Math.sin(m.a) * farOf(r)) }
   // โอกาสที่คำนวณได้ บวกลบด้วยผลจริงของลูกก่อน ๆ (bias): ป้อมที่หลบเก่งต้องรอจังหวะที่แน่กว่าเดิม
   sure(r) { let p = this.chance(r); if (!r.human && this.adj(r) && r.sol && r.sol.v) p /= 1 - Math.exp(-.045 / this.shake(r) ** 2);   // ไม่รู้ตัวว่ามือจะคลาด จึงไม่ลังเลเพราะเรื่องนี้
     return r.lv && r.lv.fine ? p + (this.fort[-r.s].bias || 0) * 4 * p * (1 - p) : p }
@@ -1282,8 +1296,8 @@ export class Sim {
   // miss = ไกลเกินระยะยิงกี่เมตร (ลบ = ใกล้ไป), ok = ยืนตรงนี้แล้วยิงถึงเป้า, block = วิถีชนหอกลาง
   solve(r, move = 0) {
     const own = this.own(r), T = this.target(r); if (!T) return { hd: r.h, yaw: 0, pitch: SHOT.p, v: SHOT.v, d: 0, miss: 0, block: false, ok: false, none: true }
-    const [x, y, z] = T, dx = x - r.x - move * r.b.velocity.x, dz = z - r.z - move * r.b.velocity.z, L = Math.max(.3, hyp(dx, dz)), d = Math.max(.1, L - gunD(r)), hd = wrap(Math.atan2(-dz, dx) - gunA(r) - Math.asin(gunS(r) / L)), fort = r.aim === 'fort', lo = fort ? 0 : RANGE(y, -1), miss = d - (fort ? FAR : d < .8 ? lo : RANGE(y)), block = this.blocked(r, hd, d - (fort ? .3 : .42));
-    if (this.adj(r)) { const v = speedFor(d, y), B = this.blocked(r, hd, d - (fort ? .3 : r.aim === 'cube' ? .1 : .42), v), [v0, v1] = r.human ? [SHOT.min, SHOT.max] : r.lv.gun; return { hd, yaw: wrap(hd - r.h), pitch: SHOT.p, v, d, miss: v > v1 ? r.human ? d - 3.9 : Math.max(.23, (v - v1) * .5) : v < v0 ? r.human ? -.1 : -.23 : 0, block: B, ok: !B && v <= v1 && v >= v0 } }
+    const [x, y, z] = T, dx = x - r.x - move * r.b.velocity.x, dz = z - r.z - move * r.b.velocity.z, L = Math.max(.3, hyp(dx, dz)), d = Math.max(.1, L - gunD(r)), hd = wrap(Math.atan2(-dz, dx) - gunA(r) - Math.asin(gunS(r) / L)), fort = r.aim === 'fort', yg = y - gunUp(r), lo = fort ? 0 : RANGE(yg, -1), miss = d - (fort ? farOf(r) : d < .8 ? lo : RANGE(yg)), block = this.blocked(r, hd, d - (fort ? .3 : .42));
+    if (this.adj(r)) { const v = speedFor(d, yg), B = this.blocked(r, hd, d - (fort ? .3 : r.aim === 'cube' ? .1 : .42), v), [v0, v1] = r.human ? [SHOT.min, SHOT.max] : r.lv.gun; return { hd, yaw: wrap(hd - r.h), pitch: SHOT.p, v, d, miss: v > v1 ? r.human ? d - 3.9 : Math.max(.23, (v - v1) * .5) : v < v0 ? r.human ? -.1 : -.23 : 0, block: B, ok: !B && v <= v1 && v >= v0 } }
     return { hd, yaw: wrap(hd - r.h), pitch: SHOT.p, v: SHOT.v, d, miss, block, ok: !block && Math.abs(miss) < (fort ? .22 : .07) };
   }
   // ทิศที่ต้องหันถ้าไปยืนยิงที่ (x, z)
@@ -1292,7 +1306,7 @@ export class Sim {
   blocked(r, hd, d, v = SHOT.v) {
     const own = this.adj(r), xc = Math.cos(this.xYaw), xs = Math.sin(this.xYaw);
     const n = Math.cos(hd + gunA(r)), c = -Math.sin(hd + gunA(r)), x = r.x + gunD(r) * n, z = r.z + gunD(r) * c;
-    const K = SK * (SHOT.v / v) ** 2; for (let u = .05; u < d; u += .04) { const X = Math.abs(x + n * u), Z = Math.abs(z + c * u), Y = TURRET_Y + u * ST - K * u * u; if ((X < .34 && Z < .38 && Y > .52 && Y < .74) || (X < .28 && Z < .28 && Y > .62 && Y < 1.02 && (!own || (Math.abs((x + n * u) * xs + (z + c * u) * xc) < .10 && Math.abs((x + n * u) * xc - (z + c * u) * xs) < .27)))) return true } return false;
+    const K = SK * (SHOT.v / v) ** 2; for (let u = .05; u < d; u += .04) { const X = Math.abs(x + n * u), Z = Math.abs(z + c * u), Y = TURRET_Y + gunUp(r) + u * ST - K * u * u; if ((X < .34 && Z < .38 && Y > .52 && Y < .74) || (X < .28 && Z < .28 && Y > .62 && Y < 1.02 && (!own || (Math.abs((x + n * u) * xs + (z + c * u) * xc) < .10 && Math.abs((x + n * u) * xc - (z + c * u) * xs) < .27)))) return true } return false;
   }
   // จุดยืนที่ยิงถึงเป้าพอดีและใกล้หุ่นที่สุด (บอต): ไล่ตารางฝั่งเรา [x, z, ทิศ]
   stand(r) {
@@ -1303,14 +1317,15 @@ export class Sim {
       const c = hyp(q.x - r.x, q.z - r.z) + Math.abs(o.miss) + (fort && this.adj(r) ? 1.6 * Math.max(0, o.d - 2.25, 1.25 - o.d) : 0) + (q.z * r.t < 0 ? .35 : 0); if (c < bc) { bc = c; best = [q.x, q.z, o.hd] }
     } return best;
   }
-  muzzle(r, o) { const M = this.mod(r), [x, z] = this.pt(M, laneF(r, o), (r.twin ? FIRE2 : FIRE).at(-1)[0]); return { x, y: TURRET_Y, z, a: M.h - PI / 2 } }
+  muzzle(r, o) { if (r.mega) return megaMuzzle(this, r, o); const M = this.mod(r), [x, z] = this.pt(M, laneF(r, o), (r.twin ? FIRE2 : FIRE).at(-1)[0]); return { x, y: TURRET_Y, z, a: M.h - PI / 2 } }
   // กดได้ตลอด: ล้อเหวี่ยงหมุนรอ ลูกแรกที่สายพานส่งมาถึงถูกยิงทันที (จำคำสั่งไว้ .4 วิ)
   shoot(r, odds = 0) {   // odds = โอกาสเข้าขั้นต่ำที่ยอมยิง (บอต)
     if (!this.running || this.phase === 'auto') return false; r.spin = .5; const own = this.own(r); if (r.human) r.trig = own ? 1.8 : 1; if (!r.ammo) return false; if (r.lock) { if (own && (r.sol.none || (r.aim === 'x' && this.xWon(r.s)))) { r.trig = 0; return false } if (own && r.aim === 'cube') { if (!(r.gt0 > this.t)) r.goal = r.tgt; r.gt0 = this.t + .7; if (r.tgt !== r.goal) { r.trig = 0; return false } } r.aiming = .12; if (Math.abs(r.sol.yaw) > (own ? r.aim === 'fort' ? .02 : .008 : .03) || (own && !r.sol.ok)) return false } if (r.cool > 0) return false;
-    if (r.human && (!own || r.aim !== 'x')) return this.salvo(r); if (r.twin) return this.shootTwo(r, odds); const b = r.ready; if (!b || (odds && this.sure(r) < odds)) return false; b.pq = !r.human && r.aim === 'fort' ? this.chance(r) : null; r.ready = null; r.cool = .16; r.trig = 0; b.at = 'fire'; b.vf = .8; b.i = 0; this.more1(r); return true;
+    if (r.mega) return odds && this.sure(r) < odds ? false : this.salvo(r); if (r.human && (!own || r.aim !== 'x')) return this.salvo(r); if (r.twin) return this.shootTwo(r, odds); const b = r.ready; if (!b || (odds && this.sure(r) < odds)) return false; b.pq = !r.human && r.aim === 'fort' ? this.chance(r) : null; r.ready = null; r.cool = .16; r.trig = 0; b.at = 'fire'; b.vf = .8; b.i = 0; this.more1(r); return true;
   }
   // เทหมดตัว: ลูกใกล้ปากลำออกก่อน เว้นระยะในอากาศอย่างน้อยหนึ่งลูกกับอีกหนึ่งเซนติเมตร ถ้าลูกเยอะจนไม่ทันครึ่งวิ ออกทีละหลายลูกเรียงกัน
   salvo(r) {
+    if (r.mega) { const own = this.adj(r) && !r.sol.none; return megaSalvo(this, r, own, own ? clamp(r.sol.v, SHOT.min, SHOT.max) : SHOT.v, own ? r.sol.d : FAR_M) }
     const F = r.twin ? FIRE2 : FIRE, [l0, y0] = F[0], c = laneF(r), A = r.load.filter(o => o.at !== 'fire' && o.at !== 'burst').sort((a, b) => hyp(a.L[0] - c, a.L[1] - y0, a.L[2] - l0) - hyp(b.L[0] - c, b.L[1] - y0, b.L[2] - l0)); if (!A.length || (r.twin && r.ua > HEAD.shot)) return false;
     const own = this.adj(r) && !r.sol.none, v0 = own ? clamp(r.sol.v, SHOT.min, SHOT.max) : SHOT.v, [wide, deep] = r.aim === 'fort' ? [1, 1] : r.aim === 'x' ? [.35, .35] : [.25, 0], gap = SALVO.gap / v0, W = r.twin ? 2 : 1; let w = W; while (w < W * 4 && Math.ceil(A.length / w) * gap > SALVO.t) w += W; const q = w / W, n = Math.ceil(A.length / w), step = clamp(SALVO.t / Math.max(1, n - 1), gap, SALVO.max), d = own ? r.sol.d : FAR;
     A.forEach((o, i) => { const k = i % w; o.at = 'burst'; o.L0 = [...o.L]; o.bt = this.t + SALVO.go + Math.floor(i / w) * step; o.ln = r.twin ? k % 2 : o.ln; const m = Math.floor(k / W); o.bo = q < 2 ? [0, 0] : r.twin ? [0, (m - (q - 1) / 2) * SALVO.gap] : [(m % 2 - .5) * SALVO.gap, q > 2 ? (Math.floor(m / 2) - .5) * SALVO.gap : 0]; { const j = Math.floor(i / w), P = SALVO.at[j % SALVO.at.length]; o.bs = [P[0] * wide / d, 1 + P[1] * deep / d / 2] } o.pq = null });
@@ -1343,7 +1358,7 @@ export class Sim {
   // บอตหลบผู้เล่นฝั่งเดียวกัน: ใกล้เกินให้ถอยออก ผู้เล่นพุ่งเข้าหาให้เบี่ยงข้างเปิดทางตั้งแต่ไกลกว่า
   // ช่องว่างจริงระหว่างตัวหุ่นสองคัน (ลบ = เบียดกันอยู่) และทิศที่ r จะห่างออกจาก o
   gapTo(r, o) {
-    const [x, z] = this.pt(r, .084, -.034), [X, Z] = this.pt(o, .084, -.034), c = Math.cos(r.h), n = Math.sin(r.h), C = Math.cos(o.h), N = Math.sin(o.h), dx = x - X, dz = z - Z; let best = [-9, 0, 0];
+    const [x, z] = this.pt(r, ...mid(r)), [X, Z] = this.pt(o, ...mid(o)), c = Math.cos(r.h), n = Math.sin(r.h), C = Math.cos(o.h), N = Math.sin(o.h), dx = x - X, dz = z - Z; let best = [-9, 0, 0];
     for (const [a, b] of [[c, -n], [n, c], [C, -N], [N, C]]) { const d = dx * a + dz * b, g = Math.abs(d) - .247 * (Math.abs(a * c - b * n) + Math.abs(a * C - b * N)) - .246 * (Math.abs(a * n + b * c) + Math.abs(a * N + b * C)); if (g > best[0]) best = [g, Math.sign(d) * a, Math.sign(d) * b] } return best;
   }
   // ใครมีทางก่อน: กำลังกลับเขตเริ่มต้น > ลากป้อม > กำลังปัด/คีบ/พ่นของ > ถือของ > ตัวเปล่า
@@ -1416,7 +1431,7 @@ export class Sim {
   /* ---------- ถาดพักกรวย ---------- */
   // ปุ่มฟีดกรวย: ก้ามถือกรวยอยู่ = เอาไปพักบนถาด, ก้ามว่างและถาดมีกรวย = เลื่อนกรวยมาส่งให้ก้าม
   feed(r, quiet) {
-    const k = r.rk, no = t => { if (!quiet) this.say('info', { txt: t }); return false }; if (!k) return no('ถาดพักกรวยมีในหุ่นแบบ 2'); if (!this.running || this.phase === 'auto' || k.q || r.rel || r.hd.m || (r.let > 0 && !(k.go > this.t)) || r.off) return false;
+    const k = r.rk, no = t => { if (!quiet) this.say('info', { txt: t }); return false }; if (!k) return no(r.mega ? 'หุ่นแบบ 3 ดูดกรวยเก็บไว้ด้านหลังเอง ไม่ต้องใช้ถาด' : 'ถาดพักกรวยมีในหุ่นแบบ 2'); if (!this.running || this.phase === 'auto' || k.q || r.rel || r.hd.m || (r.let > 0 && !(k.go > this.t)) || r.off) return false;
     const it = r.held, P = it && it.ph, T = RACK, A = r.top, N = k.it ? k.top ? 2 : 1 : 0; let join = false;
     if (it && it.kind !== 'cone') return no('ถาดพักได้เฉพาะกรวย');
     if (it || A) {
@@ -1623,13 +1638,16 @@ export class Sim {
     r.auto = !r.human || this.phase === 'auto'; r.lock = !r.human || this.cfg.lock;   // auto: เสายก, lock: ล็อกเป้ายิง
     const cap = r.tow ? SPEED.tow : SPEED.run, L = hyp(r.cmd.vx, r.cmd.vz) || 1, k = Math.min(1, cap / L); let tx = r.cmd.vx * k, tz = r.cmd.vz * k, tw = clamp(this.steer(r, live), -SPEED.turn, SPEED.turn);
     if (r.tow) { const f = this.fort[r.s], [x, z] = this.pt(r, ...r.tow.l), dx = x - f.x, dz = z - f.z, ox = x - r.x, oz = z - r.z; tx -= dx * 16; tz -= dz * 16; tw = clamp(tw * .5, -SPEED.spin, SPEED.spin) - (oz * dx - ox * dz) / (ox * ox + oz * oz) * 8 - wrap(r.h + r.tow.dh - f.yaw) * 8 }   // จับป้อมอยู่ = ก้อนเดียวกัน: ป้อมติดอะไร หุ่นก็ติดด้วย ไม่ไถลจมเข้าหาป้อม
-    const rw = live ? this.rowRun(r) : null; if (rw) [tx, tz] = rw; else { const q = live ? this.cornerIn(r) : 0; if (q) { tx += q * Math.cos(r.h); tz -= q * Math.sin(r.h) } } if (!rw) { const k = live ? this.slideIn(r) || this.slipBy(r) : 0; if (k) { tx += k * Math.sin(r.h); tz += k * Math.cos(r.h) } }
+    const rw = r.mega ? megaGuide(this, r, tx, tz, live) : live ? this.rowRun(r) : null; if (rw) [tx, tz] = rw; else { const q = live ? this.cornerIn(r) : 0; if (q) { tx += q * Math.cos(r.h); tz -= q * Math.sin(r.h) } } if (!rw) { const k = live ? this.slideIn(r) || this.slipBy(r) : 0; if (k) { tx += k * Math.sin(r.h); tz += k * Math.cos(r.h) } }
     r.tv = [tx, tz]; if (r.al) { tw += r.al; if (Math.abs(r.al) > .02) r.hold = r.h }
     const dvx = tx - b.velocity.x, dvz = tz - b.velocity.z, dl = hyp(dvx, dvz) || 1, m = Math.min(1, SPEED.acc * DT / dl);
     b.velocity.x += dvx * m; b.velocity.z += dvz * m; b.angularVelocity.y += clamp(tw - b.angularVelocity.y, -.3, .3);
     // เพิ่งปล่อยตะกร้าแล้วกำลังถอยออก: หัวก้ามที่แนบอยู่ข้างเสาตะกร้าต้องไม่เกี่ยวตะกร้าติดมาด้วย
     if (r.tow) r.slip = this.t + .9; const own = this.fort[r.s], off = !r.tow && r.slip > this.t && Math.abs(tw) < 1 && tx * (r.x - own.x) + tz * (r.z - own.z) > -.02 * hyp(r.x - own.x, r.z - own.z); if (!r.tow && !off) r.slip = 0;
     b.pair = r.tow || off ? own.b : null; if (r.tow) for (const o of [b, b.pair]) { const v = o.velocity, k = SPEED.tow / (hyp(v.x, v.z) || 1); if (k < 1) { v.x *= k; v.z *= k } }   // แรงดีดตอนจับป้อมต้องไม่ทำให้ลากเร็วเกินเพดาน
+    if (r.mega) {   // กลไกคนละชุดกับหุ่นอื่นทั้งหมด
+      r.near = null; r.spin -= DT; if (r.trig > 0) { const t = r.trig - DT; r.trig = 0; if (live && !this.shoot(r)) r.trig = t } const h0 = r.sol ? r.sol.hd : null; r.sol = this.solve(r, .05); r.lead = h0 == null ? 0 : clamp(wrap(r.sol.hd - h0) / DT, -1.5, 1.5); megaTick(this, r, live); this.towPull(r, live); return;
+    }
     // เสายก: เลือกความสูงให้เองตามสิ่งที่อยู่ตรงหน้า
     const man = r.human && this.phase !== 'auto'; r.near = live && !man ? this.find(r) : null; r.manualLift -= DT; r.let -= DT;
     if (live && r.auto && r.manualLift <= 0) { const c = r.near || (r.lowTo === ARM.shelf ? null : this.find(r, true)); r.want = r.hi > this.t && r.held ? Math.min(r.max, LIFT_MAX) : r.tall > this.t && !r.held ? Math.max(PARK, r.park) : c && c.do !== 'sweep' && c.do !== 'eject' ? c.y : r.held ? Math.max(.2, r.held.hh + .03) : r.park }
@@ -1647,9 +1665,13 @@ export class Sim {
     const h0 = r.sol ? r.sol.hd : null; r.sol = this.solve(r, .05); r.lead = h0 == null ? 0 : clamp(wrap(r.sol.hd - h0) / DT, -1.5, 1.5);
     this.arms(r); this.blades(r); if (live && r.intake) this.pull(r); if (live) this.catchTop(r); this.lift(r, live); this.basket(r, live);
     if (live) this.sweepTick(r); else r.sweep = 0; this.bayTick(r, live); this.hand(r); this.press(r); this.coat(r);
-    if (r.tow) { const f = this.fort[r.s], [x, z] = this.pt(r, ...r.tow.l), e = wrap(r.h + r.tow.dh - f.yaw); if (!live || hyp(x - f.x, z - f.z) > .15) r.tow = null; else { f.b.wakeUp(); const w = b.angularVelocity.y; f.b.velocity.x = b.velocity.x + w * (z - r.z) + (x - f.x) * 14; f.b.velocity.z = b.velocity.z - w * (x - r.x) + (z - f.z) * 14; f.b.angularVelocity.y = w + e * 14 } }
+    this.towPull(r, live);
     // R24 ห้ามสัมผัสเครื่องหมาย X
     r.xcd = (r.xcd || 0) - DT; if (live && r.lift > .6 && r.xcd <= 0) { const [x, z] = this.gp(r, r.held ? .36 : .29); if (hyp(x, z) < .235 && r.lift < 1.0) { r.xcd = 4; this.penalty(r.s, 'R24 แตะเครื่องหมาย X'); this.xb.quaternion.set(0, 0, 0, 1); this.xb.angularVelocity.setZero() } }
+  }
+  // ป้อมที่จับอยู่เคลื่อนไปกับหุ่น
+  towPull(r, live) {
+    const b = r.b; if (r.tow) { const f = this.fort[r.s], [x, z] = this.pt(r, ...r.tow.l), e = wrap(r.h + r.tow.dh - f.yaw); if (!live || hyp(x - f.x, z - f.z) > .15) r.tow = null; else { f.b.wakeUp(); const w = b.angularVelocity.y; f.b.velocity.x = b.velocity.x + w * (z - r.z) + (x - f.x) * 14; f.b.velocity.z = b.velocity.z - w * (x - r.x) + (z - f.z) * 14; f.b.angularVelocity.y = w + e * 14 } }
   }
   /* ---------- วงรอบหลัก ---------- */
   tick() {
@@ -1690,7 +1712,7 @@ export class Sim {
     const n = order[order.indexOf(p) + 1]; this.setPhase(n); if (n === 'done') this.scores = this.score();
   }
   // R34: ล้อข้างใดข้างหนึ่งอยู่ในพื้นที่เริ่มต้นช่องไหนของฝั่งตัวเองก็ได้ เข้าช่องเดียวกันสองตัวก็ได้
-  inStart(r) { return (r.twin ? WHEELS2 : WHEELS).some(w => { const [x, z] = this.pt(r, ...w); return Math.abs(x - r.s * D.startX) < D.start + .005 && Math.abs(Math.abs(z) - D.startZ) < D.start + .005 }) }
+  inStart(r) { return (r.mega ? WHEELS3 : r.twin ? WHEELS2 : WHEELS).some(w => { const [x, z] = this.pt(r, ...w); return Math.abs(x - r.s * D.startX) < D.start + .005 && Math.abs(Math.abs(z) - D.startZ) < D.start + .005 }) }
   exchange() {
     this.exch = []; for (const s of [-1, 1]) for (const t of [-1, 1]) { const c = this.items.filter(i => this.inEx(i, s, t)); if (c.length === 1) { const it = c[0]; this.take(it); it.st = 'gone'; const g = this.gates.find(g => g.s === s && g.t === t); this.fill(g, it.val); this.exch.push({ s, val: it.val }); this.say('score', { s, txt: `แลกโบนัส +${it.val} ลูก` }) } }
   }
@@ -1729,7 +1751,7 @@ export class Sim {
   }
   // ช่องว่างระหว่างกรอบสี่เหลี่ยมของหุ่น (รวมที่ปัดหน้าและก้าม) กับป้อมฝั่งเรา และทิศที่ห่างออก
   clear(r) {
-    const f = this.fort[r.s], [x, z] = this.pt(r, .084, -.034), c = Math.cos(r.h), n = Math.sin(r.h), C = Math.cos(f.yaw), N = Math.sin(f.yaw), dx = x - f.x, dz = z - f.z; let best = [-9, 0, 0];
+    const f = this.fort[r.s], [x, z] = this.pt(r, ...mid(r)), c = Math.cos(r.h), n = Math.sin(r.h), C = Math.cos(f.yaw), N = Math.sin(f.yaw), dx = x - f.x, dz = z - f.z; let best = [-9, 0, 0];
     for (const [a, b] of [[c, -n], [n, c], [C, -N], [N, C]]) { const d = dx * a + dz * b, g = Math.abs(d) - .247 * Math.abs(a * c - b * n) - .246 * Math.abs(a * n + b * c) - .32 * (Math.abs(a * C - b * N) + Math.abs(a * N + b * C)); if (g > best[0]) best = [g, Math.sign(d) * a, Math.sign(d) * b] } return best;
   }
   // หมุนไปทิศที่ต้องการโดยปลายที่ปัดไม่กวาดโดนป้อม: ลองทางสั้นก่อน แล้วทางอ้อม ถ้าไม่พ้นทั้งคู่ให้ขยับห่างป้อมก่อนค่อยหมุน
@@ -1780,7 +1802,7 @@ export class Sim {
   // ท่าเอาข้างซ้ายเข้าหาของบนพื้น เลือกทิศที่ใกล้และไม่ติดกำแพง/ป้อม: v = แนวตามยาวของก้ามหรือช่องดูด, d = ระยะจากกลางหุ่น
   wall(f, x, z) { const c = Math.cos(f.yaw), n = Math.sin(f.yaw), a = x - f.x, b = z - f.z; return Math.abs(a * c - b * n) < .36 && Math.abs(a * n + b * c) < .36 }   // จุดนี้อยู่ในตัวป้อม: ดูดบล็อกโดยดันเข้าหาป้อมจะพาป้อมไถล
   // ช่องว่างระหว่างกรอบหุ่นกับแท่นกลางสนาม (หอและโต๊ะ)
-  gapT(q) { const [x, z] = this.pt(q, .084, -.034), c = Math.abs(Math.cos(q.h)), n = Math.abs(Math.sin(q.h)), C = Math.cos(q.h), N = -Math.sin(q.h); let g = Math.max(Math.abs(x) - .115 - .247 * c - .246 * n, Math.abs(z) - 1.28 - .247 * n - .246 * c); for (const [a, b, w] of [[C, N, .247], [-N, C, .246]]) g = Math.max(g, Math.abs(x * a + z * b) - w - .115 * Math.abs(a) - 1.28 * Math.abs(b)); return g }
+  gapT(q) { const [x, z] = this.pt(q, ...mid(q)), c = Math.abs(Math.cos(q.h)), n = Math.abs(Math.sin(q.h)), C = Math.cos(q.h), N = -Math.sin(q.h); let g = Math.max(Math.abs(x) - .115 - .247 * c - .246 * n, Math.abs(z) - 1.28 - .247 * n - .246 * c); for (const [a, b, w] of [[C, N, .247], [-N, C, .246]]) g = Math.max(g, Math.abs(x * a + z * b) - w - .115 * Math.abs(a) - 1.28 * Math.abs(b)); return g }
   leftTo(r, p, v, d, yaw, no) {   // no = ทิศที่ลองแล้วไม่สำเร็จ (ส่งมาเมื่อต้องการท่าที่ตัวหุ่นไม่ติดแท่นกลางและตะกร้าด้วย)
     const s = r.s, f = this.fort[s], Q = no && Object.create(r), m = no && this.robots.find(o => o !== r && o.s === s); let best = null, bq = 1e9;
     for (let i = yaw == null ? 0 : -4; i < 16; i++) {
@@ -1852,6 +1874,7 @@ export class Sim {
     if (q === 'mid' || q === 'ball') return R[q === 'ball' ? 0 : 1]; this.dice ||= {}; const swap = s !== this.cfg.side && v[0] && v[1] && (this.dice[s] ??= Math.random()) < .4; return R[(v[1] > v[0]) !== !!swap ? 0 : 1];
   }
   program(r) {
+    if (r.mega) return megaProgram(this, r);
     const s = r.s, t = r.t, A = this.autoOf(r), F = s < 0 ? 0 : PI, W = -t * PI / 2, P = [], add = (txt, ...q) => P.push({ txt, q }), out = s * .72, X = s * D.exch.x;
     if (this.baller(s) === r) { if (r.twin) { const z = s * TWALK[t * s > 0 ? 1 : 0], h = -s * PI / 2; const z1 = z - Math.sign(z) * .025; add('วิ่งเฉียงพร้อมหันข้างขวาเข้าหอกลาง', 'swing', s * .46, z1, h); add('เลียบหอกลางดูดบอลจนจบ auto', 'feed', s * TDOCK, z1, h); return this.split(r, P) } const z = t * s < 0 ? t * .085 : -t * .015; add('เข้าหอกลาง', 'go', s * .60, z, F); add('ดูดบอลจากหอกลางจนจบ auto', 'feed', s * .31, z, F); return this.split(r, P) }
     const m = this.spot(r), at = A.at || 0, M = [m, ...this.more(r)], last = M[M.length - 1];   // M = คู่ที่ปัดตามลำดับ โบนัสที่จะพาไปวางอยู่ในคู่สุดท้าย
@@ -1873,12 +1896,12 @@ export class Sim {
     const put = (txt, q, v) => { for (const [k, a, x, z, h] of this.moves(r, p, q)) out.push({ txt: (k === 'turn' ? `หมุน${a > 0 ? 'ซ้าย' : 'ขวา'} ${Math.round(Math.abs(a) * 180 / PI)}°` : (k === 'f' ? a > 0 ? 'เดินหน้า' : 'ถอยหลัง' : a > 0 ? 'สไลด์ขวา' : 'สไลด์ซ้าย') + ` ${n(a)} ซม.`) + ' · ' + txt, k, a, q: [k === 'turn' ? 'turn' : 'move', x, z, h, v] }); p = q };
     // ท่าเดิมทิศเดิมต่อกันรวมเป็นท่าเดียว ไม่ต้องหยุดคั่น
     const put2 = (...a) => { const i = out.length; put(...a); const A = out[i - 1], B = out[i]; if (A && B && A.k && A.k !== 'turn' && A.k === B.k && A.a * B.a > 0 && Math.abs((A.q[4] || SPEED.run) - (B.q[4] || SPEED.run)) < .5) { const d = A.a + B.a; B.a = d; B.q[4] = undefined; B.txt = B.txt.replace(/\d+ ซม\./, n(d) + ' ซม.'); out.splice(i - 1, 1) } };
-    for (const o of P) { const [op, x, z, h, a, b] = o.q; if (op === 'go') put2(o.txt, [x, z, h]); else if (op === 'line') put2(o.txt, [x, z, h], a); else { out.push(o); if (op !== 'lift' && op !== 'spew') p = op === 'sweep' ? [b, z, h] : [x, z, h] } } return out;
+    for (const o of P) { const [op, x, z, h, a, b] = o.q; if (op === 'go') put2(o.txt, [x, z, h]); else if (op === 'line') put2(o.txt, [x, z, h], a); else { out.push(o); if (op !== 'lift' && op !== 'spew' && op !== 'mput') p = op === 'sweep' || op === 'mswp' ? [b, z, h] : op === 'mball' ? [r.s * .62, z, h] : [x, z, h] } } return out;
   }
   // ลองทุกลำดับท่าจากจุดหนึ่งไปอีกจุด (หมุนก่อน หมุนหลัง หรือหมุนคั่นกลาง) เลือกที่ไม่ชนสนามกับป้อมและใช้ท่าน้อย เดินหน้าก่อนสไลด์
   moves(r, [x0, z0, h0], [x1, z1, h1]) {
     const e = wrap(h1 - h0), dx = x1 - x0, dz = z1 - z0, F = h => [Math.cos(h), -Math.sin(h)], R = h => [Math.sin(h), Math.cos(h)], q = Object.create(r), T = Math.abs(e) < .02 ? [] : [['turn', e]]; let best = null, bc = 1e9;
-    const hit = () => { const c = this.clear(q)[0], s = this.solid(q, [-.17, .345, .03, .34, -.285, .215]); return (c < .01 ? .02 - c : 0) + (s > .008 ? s : 0) + Math.max(0, Math.abs(q.x) - 2.08, Math.abs(q.z) - 1.28) };
+    const hit = () => { const c = this.clear(q)[0], s = this.solid(q, frame(r)); return (c < .01 ? .02 - c : 0) + (s > .008 ? s : 0) + Math.max(0, Math.abs(q.x) - 2.08, Math.abs(q.z) - 1.28) };
     const test = L => {
       let c = 0, x = x0, z = z0, h = h0; const o = []; L = L.filter(a => a[0] === 'turn' || Math.abs(a[1]) > .012);
       for (const [k, a] of L) { const N = Math.ceil(Math.abs(a) / (k === 'turn' ? .15 : .06)), u = k === 'f' ? F(h) : k === 'r' ? R(h) : [0, 0]; for (let i = 1; i <= N; i++) { q.x = x + u[0] * a * i / N; q.z = z + u[1] * a * i / N; q.h = h + (k === 'turn' ? a * i / N : 0); c += hit() * 60 } x += u[0] * a; z += u[1] * a; if (k === 'turn') h += a; c += k === 'turn' ? .3 + Math.abs(a) / 3 : .35 + Math.abs(a) * (k === 'r' ? 1.25 : a < 0 ? 1.1 : 1); o.push([k, a, x, z, h]) }
@@ -1915,7 +1938,8 @@ export class Sim {
     // หุ่นจริงไม่เคยวิ่งเหมือนเดิมทุกรอบ: ออกตัวช้าเร็วต่างกัน ล้อลื่นสะสมทีละท่า และบางรอบลื่นแรงจนเพี้ยน e = [x, z, มุม] ที่คลาดจากโปรแกรม
     const e = [0, 0, 0], slip = a => { const k = Math.random() < .07 ? 3 : 1; e[0] += G() * .010 * a * k; e[1] += G() * .014 * a * k; e[2] += G() * .012 * a * k }; yield* this.wait(Math.random() * .35);
     for (r.pc = 0; r.pc < P.length; r.pc++) {
-      const Q = P[r.pc].q, op = Q[0], a = Q[4]; let x = Q[1], z, h, b = Q[5]; r.quick = r.fast; if (op !== 'lift' && op !== 'spew') { slip(op === 'dash' || op === 'swing' ? .5 : op === 'move' ? .4 + hyp(Q[1] - r.x, Q[2] - r.z) : op === 'turn' ? 1 : .3); x += e[0]; z = Q[2] + e[1]; h = Q[3] + e[2]; if (b != null) b += e[0] }
+      const Q = P[r.pc].q, op = Q[0], a = Q[4]; let x = Q[1], z, h, b = Q[5]; r.quick = r.fast; if (op !== 'lift' && op !== 'spew' && op !== 'mput') { slip(op === 'dash' || op === 'swing' ? .5 : op === 'move' ? .4 + hyp(Q[1] - r.x, Q[2] - r.z) : op === 'turn' ? 1 : .3); x += e[0]; z = Q[2] + e[1]; h = Q[3] + e[2]; if (b != null) b += e[0] }
+      if (op === 'mball' || op === 'mswp' || op === 'mput') yield* megaOp(this, r, op, x, z, h, b);
       if (op === 'dash') yield* this.dash(r, x, z, h, run);
       if (op === 'swing') yield* this.swing(r, x, z, h, run);
       if (op === 'move') yield* this.move(r, x, z, h, a || (r.drag ? .75 : run));
@@ -2313,6 +2337,7 @@ export class Sim {
   *tPins(r) { const s = r.s; if (r.max < .95) return false; const c = this.items.filter(i => i.kind === 'pin' && i.own === s && i.p.y > .7 && this.open(i, r) && this.poseFor(r, i)).sort((a, b) => hyp(a.p.x - r.x, a.p.z - r.z) - hyp(b.p.x - r.x, b.p.z - r.z))[0]; if (!c) return false; if (Math.abs(this.fort[s].x) > 1.38) yield* this.towOut(r); if (!(yield* this.fetch(r, c))) return false; return yield* this.put(r, s * 1.845, r.t * .24, -s * PI / 2) }
   *tFlag(r) { if (!r.flag || !r.mod) return false; const s = r.s; if (Math.abs(this.fort[s].x) > 1.38) yield* this.towOut(r); const t = this.rodUsed(s, r.t) ? -r.t : r.t; if (!(yield* this.slide(r, s * 1.845, t * D.rodZ - s * armF(r), -s * PI / 2, -1))) return false; const g = yield* this.act(r); yield* this.away(r, -1); return g }
   *brain(r) {
+    if (r.mega && this.phase !== 'auto') { r.err = .002; return yield* megaBrain(this, r) }
     if (this.cfg.mode === 'match' || r.s !== this.cfg.side) { r.fast = true; r.lv = { plan: true, ...FOE[r.s === this.cfg.side ? 'ally' : this.cfg.opp] || FOE.hard }; r.err = r.lv.err; return yield* this.phase === 'auto' ? this.autoRun(r) : this.phase === 'final' ? this.planFinal(r) : this.planManual(r) }
     const T = { x: () => this.tX(r), shoot: () => this.tShoot(r), balls: () => this.tGun(r, CAP), cones: () => this.tCones(r), letters: () => this.tLetters(r), pins: () => this.tPins(r), flag: () => this.tFlag(r), gate: () => this.tGate(r), dodge: () => this.tDodge(r), all: () => this.tFinal(r) };
     const hard = this.foe(r), J = this.duty[r.s]; if (hard && this.phase !== 'auto') { r.fast = true; r.lv = FOE[this.cfg.opp]; r.err = r.lv.err }

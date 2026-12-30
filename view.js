@@ -6,6 +6,8 @@ import { PARTS, MESH, DATA, UNIT, MATS } from './cad.js';
 import * as K from './parts.js';
 import { Coat } from './paint.js';
 import { Garage } from './garage.js';
+import { megaMesh, megaPose } from './mega3d.js';
+import { megaNew } from './mega.js';
 const { D, RED, BLUE, YEL } = F, PI = Math.PI;
 // โครงหุ่นจากไฟล์ Onshape: ถอดข้อมูลครั้งเดียว ใช้ร่วมกันทุกคัน
 const KEEP2 = [2, 16, 61, 67, 77];   // หุ่นแบบ 2 ใช้จากไฟล์เดิมเฉพาะมอเตอร์ล้อ และเสามุมหน้าขวา (รางหัวดูดบล็อก) ที่เหลือปั้นใหม่ใน parts.js
@@ -342,6 +344,7 @@ export class View {
   sweeper(key, R, pos, z0, z1) { return this.fused(key, () => { const g = new T.Group(), P = K.paddle(R, .0125); g.add(new T.Mesh(K.rodZ(.0033, z0, z1, 0, 0, 6), this.m.silver)); pos.forEach(z => g.add(new T.Mesh(P.clone().translate(0, 0, z), this.km.red))); return g }) }
   // หุ่น: โครงและกลไกจากไฟล์ Onshape ของทีม แยกกลุ่มที่ขยับได้ — ที่ปัดบนเลื่อนขึ้นลง ที่ปัดล่างหมุนรอบบานพับ
   robotMesh(r) {
+    if (r.mega) return megaMesh(this, r);
     // root = พิกัดสนาม, g = ตัวโครงที่นั่งต่ำลง DROP ส่วนล้อ ก้าม และที่ปัดบนอิงความสูงจริงใน root
     const root = new T.Group(), g = new T.Group(); g.position.y = -DROP; root.add(g); const { silver, dark, rub } = this.m, km = this.km, b = (p, m, ...a) => this.bx(p, m, ...a), cad = (k, p = g) => { const m = this.cad(k); p.add(m); return m };
     const tw = !!r.twin; { const m = this.cad('base', tw); g.add(m) } this.plate(g, r); const mod = new T.Group(), mg = tw ? mod : g, C2 = tw ? K.CROSS2 : undefined; if (tw) { mod.position.set(MOD[0], -DROP, MOD[1]); mod.rotation.y = PI / 2; const top = this.fused('twTop', () => this.twinTop()); top.position.y = DROP; mod.add(top); root.add(mod, this.fused('twBase', () => this.twinBase())) } else g.add(this.fused('extras', () => this.extras()));   // mod = ชุดบนของแบบ 2
@@ -389,14 +392,14 @@ export class View {
       x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = `700 46px ${F}`; x.save(); x.translate(61, 116); x.rotate(-PI / 2); x.fillText('MAKEX', 0, 2); x.restore(); put(no, 70, 76); put(name, 160, 92); t.needsUpdate = true;
     };
     const me = r === this.sim.me || r.show, k = r.n + (r.s === this.sim.me.s ? 1 : 3); draw(me && this.sim.cfg.tag || ['CH00' + k, 'TEAM' + k]); if (me) this.rename = draw;
-    const [up, z, x0] = r.twin ? [.0500, -.0235, -.0010] : [0, 0, 0]; this.bx(g, this.m.dark, -.1640 + x0, -.1605 + x0, .2105 + up, .2935 + up, z - .099, z + .099); const m = new T.Mesh(new T.PlaneGeometry(.192, .192 * 232 / 560), new T.MeshStandardMaterial({ map: t, roughness: .5 })); m.position.set(-.1645 + x0, .252 + up, z); m.rotation.y = -PI / 2; m.userData.own = 1; g.add(m);
+    const [up, z, x0] = r.mega ? [.2330, 0, .0366] : r.twin ? [.0500, -.0235, -.0010] : [0, 0, 0]; this.bx(g, this.m.dark, -.1640 + x0, -.1605 + x0, .2105 + up, .2935 + up, z - .099, z + .099); const m = new T.Mesh(new T.PlaneGeometry(.192, .192 * 232 / 560), new T.MeshStandardMaterial({ map: t, roughness: .5 })); m.position.set(-.1645 + x0, .252 + up, z); m.rotation.y = -PI / 2; m.userData.own = 1; g.add(m);
   }
   size() { const w = innerWidth || 640, h = innerHeight || 360; if (this.w === w && this.h === h) return; this.w = w; this.h = h; this.r.setPixelRatio(Math.min(devicePixelRatio, w < 800 ? 1.5 : 2)); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix() }
   // ห้องแต่งสีหุ่น: ใช้หุ่นท่าจอดของผู้เล่นตัวเดียวบนแท่นหมุน
   dress(skin) { this.skin = skin; this.coat.set(skin) }
   room(on) {
     if (!on) { if (this.stage) { this.stage.shut(); this.stage.idle = 0; this.stage = null } return } const G = this.gar = this.gar || new Garage(this); this.stage = G; if (G.R) { G.turn.remove(G.R.g); G.R.g.traverse(o => { if (o.userData.own) { o.material.map.dispose(); o.material.dispose() } }) }
-    const z = { x: 0, y: 0, z: 0 }, r = Object.assign(Object.create(this.sim.me), { show: 1, h: 0, x: 0, z: 0, b: { position: z, velocity: z, angularVelocity: z }, conv: 0, held: null, top: null, slx: 0, slg: 0, sq: 0, cb: 0, hd: { y: TOP.park, u: 0, op: TOP.wide, cb: 0 }, rel: 0, close: 0, intake: false, drag: null, sweep: 0, feed: 0, load: [], belt: 0, ammo: 0, spin: 0, gate: 0, tw: [1, 1], tb: [[], []] }), keep = this.sc; this.sc = G.turn; G.R = this.robotMesh(r); this.sc = keep; G.shut();
+    const z = { x: 0, y: 0, z: 0 }, r = Object.assign(Object.create(this.sim.me), { show: 1, h: 0, x: 0, z: 0, b: { position: z, velocity: z, angularVelocity: z }, conv: 0, held: null, top: null, slx: 0, slg: 0, sq: 0, cb: 0, hd: { y: TOP.park, u: 0, op: TOP.wide, cb: 0 }, rel: 0, close: 0, intake: false, drag: null, sweep: 0, feed: 0, load: [], belt: 0, ammo: 0, spin: 0, gate: 0, tw: [1, 1], tb: [[], []], bay: this.sim.me.mega ? [] : this.sim.me.bay, mega: this.sim.me.mega && megaNew() }), keep = this.sc; this.sc = G.turn; G.R = this.robotMesh(r); this.sc = keep; G.shut();
   }
   drawRoom(dt, off) {
     const G = this.stage, s = G.shot(), [a, e, d] = this.orb, asp = Math.max(1, 1.1 / this.cam.aspect); if (!s && !G.idle) { G.turn.rotation.y += dt * .35; this.pose(G.R, dt) } G.step(dt); G.sc.fog.near = 1.9 * asp; G.sc.fog.far = 4.2 * asp;
@@ -415,6 +418,7 @@ export class View {
   }
   // ขยับชิ้นส่วนของหุ่นหนึ่งคันตามสถานะในเกม
   pose(R, dt) {
+    if (R.mega) return megaPose(this, R, dt);
     const r = R.r; R.g.position.set(r.b.position.x, 0, r.b.position.z); R.g.rotation.y = r.h; const v = r.b.velocity, c = Math.cos(r.h), q = Math.sin(r.h), vf = v.x * c - v.z * q, vl = v.x * q + v.z * c, w = r.b.angularVelocity.y;
     R.wheels.forEach((o, i) => { const d = i % 2 ? 1 : -1, e = i < 2 ? -1 : 1; o.rotation.z -= (vf + d * e * vl * .9 + d * w * .2) * dt / .040 }); const cy = r.lift; R.cy = cy; if (Math.abs(cy - R.cy) < .012) R.cy = cy; R.car.position.y = R.cy; R.low.rotation.z = r.la - PI / 2; R.up.position.y = r.ua;
     const gw = R.claw && r.held && r.held.kind === 'pin' ? this.waist(r.held.p.y - cy) : r.gw || .06, wide = r.rel ? gw + .006 : .077, sq = R.claw ? r.sq || 0 : 0, to = Math.max(sq, wide + (gw - wide) * r.close), op = R.op + Math.max(-dt * .16, Math.min(dt * (R.claw ? sq > R.op ? .9 : .34 : .16), to - R.op)), tw = (R.op - op) / K.LEAD * 2 * PI; R.op = op; R.scr.rotation.x += tw; R.mot.rotation.x += tw; R.fing.forEach((f, i) => { if (R.claw) { f.position.set(TWIN.gf + (r.slx || 0) + (i ? op + .003 : -op - .003), 0, TWIN.hinge) } else f.position.x = i ? GF + op - .229 : GF - op - .199 }); R.gate.rotation.z = -PI / 2 * r.gate;
@@ -434,7 +438,7 @@ export class View {
   waist(d) { const P = [[-.145, .034], [-.085, .05], [-.05, .049], [-.012, .042], [.035, .029], [.062, .0268], [.098, .0315], [.124, .0315], [.145, .02]], at = y => { for (let i = 1; i < P.length; i++) if (y <= P[i][0]) { const [a, u] = P[i - 1], [b, v] = P[i]; return u + (v - u) * Math.max(0, y - a) / (b - a) } return .02 }; let w = 0; for (let y = -.050; y <= .0501; y += .010) w = Math.max(w, at(y - d)); return w + .0012 }
   camera(dt, me, off) {
     const P = new T.Vector3(), L = new T.Vector3(), z = this.zoom, asp = Math.max(1, 1.25 / this.cam.aspect); let ease = 1 - Math.exp(-dt * 9);
-    if (this.mode === 'chase') { this.side = (this.side || 0) + ((this.aim && !me.twin ? -1.3 : 0) - (this.side || 0)) * (1 - Math.exp(-dt * 6)); const a = me.h + this.yaw + this.side, d = 1.55 * z * Math.min(asp, 1.5), h = Math.max(.35, 1.42 + this.pit) * z; P.set(me.x - Math.cos(a) * d, h, me.z + Math.sin(a) * d); L.set(me.x + Math.cos(a) * .55, .30, me.z - Math.sin(a) * .55) }
+    if (this.mode === 'chase') { this.side = (this.side || 0) + ((this.aim && !me.twin && !me.mega ? -1.3 : 0) - (this.side || 0)) * (1 - Math.exp(-dt * 6)); const a = me.h + this.yaw + this.side, d = 1.55 * z * Math.min(asp, 1.5), h = Math.max(.35, 1.42 + this.pit) * z; P.set(me.x - Math.cos(a) * d, h, me.z + Math.sin(a) * d); L.set(me.x + Math.cos(a) * .55, .30, me.z - Math.sin(a) * .55) }
     else if (this.mode === 'driver') { P.set(me.s * 3.7 * z * asp, 2.0 * z * asp + this.pit, this.yaw * 2); L.set(me.s * .35, .1, 0) }
     else if (this.mode === 'top') { P.set(0, 4.1 * z * Math.max(1, 1.75 / this.cam.aspect), .001 - me.s * 0); L.set(0, 0, 0) }
     else { const [a, e, d] = this.orb, r = d * z * asp, f = this.foc || [0, .2, 0]; P.set(f[0] + Math.sin(a) * Math.cos(e) * r, (this.foc ? f[1] : 0) + Math.sin(e) * r, f[2] + Math.cos(a) * Math.cos(e) * r); L.set(...f); ease = this.glide ? 1 - Math.exp(-dt * 3) : 1 }
