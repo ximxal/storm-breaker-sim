@@ -1,7 +1,7 @@
 // ฟิสิกส์ กติกา คะแนน และบอต — ไม่มีส่วนแสดงผล จึงเร่งเวลาเพื่อทดสอบได้
 import * as C from 'https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js';
 import { D, CARDS, CARD_Z } from './field.js';
-import { VF, VFA, MG, megaNew, megaBody, megaShell, megaShellB, megaCatch, megaSalvo, megaMuzzle, megaGive, megaPut, megaGuide, megaHold, megaFit, megaLoad, megaPins, PG, megaTick, megaProgram, megaOp, megaBrain } from './mega.js';
+import { VF, VFA, MG, megaNew, megaBody, megaShell, megaShellB, megaCatch, megaSalvo, megaMuzzle, megaGive, megaPut, megaGuide, megaHold, megaFit, megaLoad, megaPins, PG, megaTick, megaProgram, megaOp, megaBrain, megaCross } from './mega.js';
 export const DT = 1 / 120;
 const G = { FLOOR: 1, WALL: 2, STR: 4, PROP: 8, BALL: 16, ROB: 32, GRIP: 64, FORT: 128, XS: 256, CONE: 512, SEAT: 1024 };
 const PI = Math.PI, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), V = (x, y, z) => new C.Vec3(x, y, z);
@@ -637,7 +637,7 @@ export class Sim {
   poke(p, it, { A }, f) { const a = MOUTH.a, d = [p[0] - it.X[0], p[1] - it.X[1], p[2] - it.X[2]], q = A.map(x => x[0] * d[0] + x[1] * d[1] + x[2] * d[2]), e = q.map(x => a - Math.abs(x)), i = e.indexOf(Math.min(...e)); if (e[i] <= 0 || e[i] > .05) return; const s = -Math.sign(q[i] || 1); f(e[i], A[i].map(x => x * s), p) }
   // ท่าของบล็อกในช่อง → พิกัดสนาม พร้อมค่าที่ส่วนอื่นใช้: bf, bl = หน้า/ขวา, vl = ความเร็ว, sk = เบี้ยวจากแนวหุ่น
   bayPose(r, it) {
-    const Q = new C.Quaternion(); Q.setFromEuler(0, r.h, 0); if (it.tl) { const t = new C.Quaternion(); t.setFromAxisAngle(ZAX, it.tl); it.q = Q.mult(t).mult(it.R) } else it.q = Q.mult(it.R); [it.bf, it.py, it.bl] = it.X; it.vf = it.V[0]; it.vl = it.V[2]; const [x, z] = this.pt(r, it.bf, it.bl); it.p.set(x, it.py, z);
+    const Q = new C.Quaternion(); Q.setFromEuler(0, r.h, 0); if (it.tl) { const t = new C.Quaternion(); t.setFromAxisAngle(ZAX, it.tl); it.q = Q.mult(t).mult(it.R) } else it.q = Q.mult(it.R); [it.bf, it.py, it.bl] = it.X; it.vf = it.V[0]; it.vl = it.V[2]; const [x, z] = this.pt(r, it.bf, it.bl); if (r.y) it.py += r.y; it.p.set(x, it.py, z);
     let a = it.R.vmult(XAX); if (Math.abs(a.y) > .6) a = it.R.vmult(ZAX); it.sk = wrap(Math.atan2(-a.z, a.x) * 4) / 4; it.yaw = r.h + it.sk;
   }
   // มีบล็อกคาบแนวปิดของที่กัน (ระนาบ l = gate) อยู่หรือไม่ ทั้งก้อนในช่องและก้อนที่เพิ่งพ่นออกไป
@@ -869,7 +869,7 @@ export class Sim {
     }
   }
   // หลังขยับหุ่นแล้ว: ตำแหน่งลูกบอลในตัวหุ่นตามพิกัดหุ่นจริง
-  carry(r) { if (r.mega && r.mega.pin) { const q = r.b.quaternion; r.x = r.b.position.x; r.z = r.b.position.z; r.h = 2 * Math.atan2(q.y, q.w); megaPins(this, r) } const { x, z, h } = this.mod(r, r.b.position.x, r.b.position.z), c = Math.cos(h), n = Math.sin(h); for (const o of r.load) o.p.set(x + o.L[0] * c + o.L[2] * n, o.L[1], z - o.L[0] * n + o.L[2] * c) }
+  carry(r) { if (r.mega && r.mega.pin) { const q = r.b.quaternion; r.x = r.b.position.x; r.z = r.b.position.z; r.h = 2 * Math.atan2(q.y, q.w); megaPins(this, r) } const { x, z, h } = this.mod(r, r.b.position.x, r.b.position.z), c = Math.cos(h), n = Math.sin(h); for (const o of r.load) o.p.set(x + o.L[0] * c + o.L[2] * n, o.L[1] + (r.y || 0), z - o.L[0] * n + o.L[2] * c) }
   // ใส่ลูกบอลลงตะกร้าโดยตรง (ใช้ทดสอบ)
   give(r, k) { if (r.mega) return megaGive(this, r, k); for (let i = 0; i < k; i++) { const o = this.ball('rob', r.x, .5, r.z); o.rob = r; o.at = 'hop'; o.L = [.05 + (i % 2) * .06, .47 + i * .05, r.twin ? -.09 + (i * .067) % .15 : -.13 + (i * .067) % .2]; o.V = [0, 0, 0]; r.load.push(o) } r.ammo = r.load.length }
   // ลูกกลิ้งใบพัดบนหมุนปัดของเข้าหาหุ่นจนตกลงพื้น
@@ -1327,7 +1327,7 @@ export class Sim {
   muzzle(r, o) { if (r.mega) return megaMuzzle(this, r, o); const M = this.mod(r), [x, z] = this.pt(M, laneF(r, o), (r.twin ? FIRE2 : FIRE).at(-1)[0]); return { x, y: TURRET_Y, z, a: M.h - PI / 2 } }
   // กดได้ตลอด: ล้อเหวี่ยงหมุนรอ ลูกแรกที่สายพานส่งมาถึงถูกยิงทันที (จำคำสั่งไว้ .4 วิ)
   shoot(r, odds = 0) {   // odds = โอกาสเข้าขั้นต่ำที่ยอมยิง (บอต)
-    if (!this.running || this.phase === 'auto') return false; r.spin = .5; const own = this.own(r); if (r.human) r.trig = own ? 1.8 : 1; if (!r.ammo) return false; if (r.lock) { if (own && (r.sol.none || (r.aim === 'x' && this.xWon(r.s)))) { r.trig = 0; return false } if (own && r.aim === 'cube') { if (!(r.gt0 > this.t)) r.goal = r.tgt; r.gt0 = this.t + .7; if (r.tgt !== r.goal) { r.trig = 0; return false } } r.aiming = .12; if (Math.abs(r.sol.yaw) > (own ? r.aim === 'fort' ? .02 : .008 : .03) || (own && !r.sol.ok)) return false } if (r.cool > 0) return false;
+    if (!this.running || this.phase === 'auto' || (r.mega && r.mega.X)) return false; r.spin = .5; const own = this.own(r); if (r.human) r.trig = own ? 1.8 : 1; if (!r.ammo) return false; if (r.lock) { if (own && (r.sol.none || (r.aim === 'x' && this.xWon(r.s)))) { r.trig = 0; return false } if (own && r.aim === 'cube') { if (!(r.gt0 > this.t)) r.goal = r.tgt; r.gt0 = this.t + .7; if (r.tgt !== r.goal) { r.trig = 0; return false } } r.aiming = .12; if (Math.abs(r.sol.yaw) > (own ? r.aim === 'fort' ? .02 : .008 : .03) || (own && !r.sol.ok)) return false } if (r.cool > 0) return false;
     if (r.mega) return odds && this.sure(r) < odds ? false : this.salvo(r); if (r.human && (!own || r.aim !== 'x')) return this.salvo(r); if (r.twin) return this.shootTwo(r, odds); const b = r.ready; if (!b || (odds && this.sure(r) < odds)) return false; b.pq = !r.human && r.aim === 'fort' ? this.chance(r) : null; r.ready = null; r.cool = .16; r.trig = 0; b.at = 'fire'; b.vf = .8; b.i = 0; this.more1(r); return true;
   }
   // เทหมดตัว: ลูกใกล้ปากลำออกก่อน เว้นระยะในอากาศอย่างน้อยหนึ่งลูกกับอีกหนึ่งเซนติเมตร ถ้าลูกเยอะจนไม่ทันครึ่งวิ ออกทีละหลายลูกเรียงกัน
@@ -1635,7 +1635,7 @@ export class Sim {
   }
   penalty(s, txt) { const p = this.pen[s], v = p.length ? 120 : 20; p.push({ v, txt }); this.say('pen', { s, txt: `${txt} −${v}` }) }
   robotTick(r) {
-    const b = r.b, q = b.quaternion; r.h = 2 * Math.atan2(q.y, q.w); r.x = b.position.x; r.z = b.position.z; r.cool -= DT; const live = this.running && !r.off;
+    const b = r.b, q = b.quaternion; r.h = 2 * Math.atan2(q.y, q.w); r.x = b.position.x; r.z = b.position.z; r.cool -= DT; const live = this.running && !r.off; if (r.mega && megaCross(this, r, live)) return;
     if (!live) { this.drive(r, 0, 0, 0) } else if (!r.human || this.phase === 'auto') this.think(r);
     if (live && !r.human && this.phase !== 'auto') this.yieldTo(r); if (live && !r.human && this.phase !== 'auto') this.part(r); if (live && (!r.human || this.phase === 'auto')) this.unjam(r);
     if (live && r.aiming > 0) { r.aiming -= DT; if (r.sol && r.lock) r.cmd.w = clamp(wrap(r.sol.hd - r.h) * 9 + (r.lead || 0), -3.2, 3.2) }   // ล็อกเป้า: หมุนทั้งตัวให้ข้างขวาตรงเป้า

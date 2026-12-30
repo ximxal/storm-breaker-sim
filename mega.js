@@ -23,8 +23,20 @@ export const MG = {
   foot: [[.045, -.230], [.045, .230], [-.205, -.2325], [-.205, .2325]], wr: .026,
   max: { tower: [.150, .350], fort: [.080, .318], travel: [.400, .4985], table: .468, block: .153, ball: .100 }
 };
+/* ขายกหุ่นข้ามโต๊ะกลาง (ติดตอนปรับแต่งหุ่น): ขาหลังเป็นเสาอะลูมิเนียม 19×20 มม. สองข้าง มอเตอร์ตัวเดียวขับเฟืองสะพาน, ขาหน้า = ลิฟต์ลูกกลิ้งชั้นล่างที่มีอยู่แล้ว ต่อรางเหล็กให้ยืดเลยพื้นตัวหุ่นลงไปได้
+   ลำดับ: ลูกกลิ้งกดหลังโต๊ะ + ขาหลังยันพื้น ยกทั้งคัน → กลิ้งเข้าโต๊ะจนล้อหน้าเหยียบโต๊ะ → ลูกกลิ้งข้ามไปลงพื้นอีกฝั่ง → พับขาหลัง กลิ้งต่อบนล้อ → ขาหลังลงพื้นฝั่งโน้น → ลดตัวลง   ทุกจังหวะมีที่รับน้ำหนักคร่อมจุดศูนย์ถ่วง */
+export const LG = {
+  f: -.166, t: .0095, l: .2322, w: .0100, top: .40, idle: [-.100, .190, .018],   // ขาหลัง: แนวหน้า-หลัง ครึ่งหนา แนวข้าง ครึ่งกว้าง ปลายบน; ล้ออิสระใต้ท้อง [หน้า-หลัง, ข้าง, รัศมี]
+  bar: [.0725, .0790, .2355, .2403, .031, .470], H: .260, x0: -.1915, ht: .3025, hg: .0435, b: .4985,     // รางเหล็กของลิฟต์ลูกกลิ้ง; H = ยกสูง (หลังโต๊ะ 259 มม.), ht/hg = แกนลูกกลิ้งตอนกดโต๊ะ/กดพื้น
+  z: [.580, .900], com: -.030,
+  path: [[1.8, 'y', .260], [.7, 'x', -.120], [.12, 'a', .315], [1.0, 'x', .0455], [1.2, 'a', .0435], [.9, 'e', 0], [1.2, 'x', .292], [.9, 'e', .260], [.5, 'x', .368], [1.8, 'y', 0]]
+};
+export const crossEnd = LG.path.reduce((a, p) => a + p[0], 0);
+export function crossAt(T) {   // ท่าของหุ่นที่เวลา T: x = ระยะเลยกลางโต๊ะตามทิศที่ข้าม, y = ตัวหุ่นสูงขึ้น, a = แกนลูกกลิ้งล่างเหนือพื้นสนาม, e = ขาหลังยืด
+  const q = { x: LG.x0, y: 0, a: LG.ht, e: 0, i: 0 }; for (const [i, [d, k, v]] of LG.path.entries()) { const u = Math.min(1, T / d), s = u * u * (3 - 2 * u); q.i = i; q[k] += (v - q[k]) * s; if (k === 'y') q.e = q.y; if (T <= d) break; T -= d } return q;
+}
 const { F, ax, R } = MG, isB = i => i.kind === 'letter' || i.kind === 'bonus', RB = D.ball;
-export const megaNew = () => ({ a: [.4, .4, .4], b: .4985, spin: 0, door: 0, st: [[], [], [], []], rel: null, c: 0, df: 0, cup: [0, 1].map(k => ({ k, y: MG.carry + MG.tip, it: null, s: 'idle', j: null })), ins: null, pin: null, man: 0, mh: null, flow: 0, fire: 0, back: 0, mode: '' });
+export const megaNew = () => ({ a: [.4, .4, .4], b: .4985, spin: 0, door: 0, st: [[], [], [], []], rel: null, c: 0, df: 0, cup: [0, 1].map(k => ({ k, y: MG.carry + MG.tip, it: null, s: 'idle', j: null })), ins: null, pin: null, man: 0, mh: null, flow: 0, fire: 0, back: 0, mode: '', X: null, leg: 0 });
 const yawQ = a => { const q = new C.Quaternion(); q.setFromAxisAngle(YAX, a); return q };
 // ท่าเหลี่ยมตรงที่ใกล้ที่สุดของลูกบาศก์
 function snapQ(q) {
@@ -41,14 +53,14 @@ export function megaBody(S, b, G) {
   add(MG.rear, F, .046, MG.roof, -W, W, all); add(MG.rear, -.090, MG.roof, .690, -.168, .168, all); for (const e of [-1, 1]) add(MG.back, MG.rear, .004, .075, e < 0 ? -W : .2165, e < 0 ? -.2165 : W, all);
   for (const e of [-1, 1]) add(.017, .073, .001, .053, e < 0 ? -W : .214, e < 0 ? -.214 : W, hard); add(F, W, .10, .30, -W, W, G.WALL | G.ROB); add(MG.back, MG.rear, .08, .30, -W, W, G.WALL | G.ROB);   // ช่องหน้ากับช่องหลังโล่ง แต่หุ่นคันอื่นกับกำแพงเข้ามาไม่ได้
   const mi = { a: MG.seg.map(([p, q]) => add(F, W, .384, .416, p < -.2 ? -W : p, q > .2 ? W : q, hard | G.PROP)), b: add(F, W, .4825, .5145, -W, W, hard | G.PROP), g: add(MG.back + .02, MG.rear, .60, .688, -.105, .105, hard), c: [-1, 1].map(e => add(MG.cf - .058, MG.cf + .058, .42, .588, e * MG.cd - .058, e * MG.cd + .058, 0)) };
-  mi.m = add(PG.mast[0], PG.mast[1], .690, PG.mast[3], -PG.mast[2], PG.mast[2], 0); mi.p = [0, 1].map(d => add(PG.back, W, PG.up - PG.low, PG.up + .09, d ? .002 : -PG.w, d ? PG.w : -.002, 0)); mi.hard = hard;   // เสาและรางช้อนหมุดซ้าย/ขวา: ยังไม่ชนอะไรจนกว่าจะติดตั้ง
+  mi.m = add(PG.mast[0], PG.mast[1], .690, PG.mast[3], -PG.mast[2], PG.mast[2], 0); mi.p = [0, 1].map(d => add(PG.back, W, PG.up - PG.low, PG.up + .09, d ? .002 : -PG.w, d ? PG.w : -.002, 0)); mi.e = [-1, 1].map(e => add(LG.f - LG.t, LG.f + LG.t, .003, LG.top, e * LG.l - LG.w, e * LG.l + LG.w, 0)); mi.hard = hard;   // เสาและรางช้อนหมุดซ้าย/ขวา: ยังไม่ชนอะไรจนกว่าจะติดตั้ง
   mi.on = hard | G.PROP | G.BALL; return mi;
 }
 const mk = (g, f0, f1, h0, h1, l0, l1) => ({ g, c: [(f0 + f1) / 2, (h0 + h1) / 2, (l0 + l1) / 2], h: [(f1 - f0) / 2, (h1 - h0) / 2, (l1 - l0) / 2], A: I3 });
 export function megaShell(r) {
   const M = r.mega, W = MG.W, o = [mk(0, MG.rear, F, .046, MG.roof, -W, W), mk(0, MG.rear, -.090, MG.roof, .690, -.168, .168)]; for (const e of [-1, 1]) { o.push(mk(0, MG.back, MG.rear, .004, .075, e < 0 ? -W : .2165, e < 0 ? -.2165 : W), mk(0, .017, .073, .001, .053, e < 0 ? -W : .214, e < 0 ? -.214 : W)) }
   MG.seg.forEach(([p, q], i) => o.push(mk(0, ax - .018, ax + .018, M.a[i] - .018, M.a[i] + .018, p, q))); o.push(mk(0, ax - .018, ax + .018, M.b - .018, M.b + .018, -W, W)); for (const [y] of [[M.a[0]], [M.b]]) for (const e of [-1, 1]) o.push(mk(0, F, ax + .02, y - .014, y + .014, e < 0 ? -W : MG.arm[0], e < 0 ? -MG.arm[0] : W));
-  for (const u of M.cup) if (u.s !== 'grab' && !(M.ins && M.ins.u === u)) o.push(mk(0, MG.cf - .03, MG.rear, u.y + .004, u.y + .03, cupL(M, u) - .03, cupL(M, u) + .03)); if (M.pin) { const P = M.pin; o.push(mk(0, PG.mast[0], PG.mast[1], .690, PG.mast[3], -PG.mast[2], PG.mast[2]), ...[0, 1].map(d => mk(0, PG.back + P.e, MG.W + P.e, P.Y[d] - PG.low, P.Y[d] + .09, d ? .002 : -PG.w, d ? PG.w : -.002))) } return o;
+  for (const u of M.cup) if (u.s !== 'grab' && !(M.ins && M.ins.u === u)) o.push(mk(0, MG.cf - .03, MG.rear, u.y + .004, u.y + .03, cupL(M, u) - .03, cupL(M, u) + .03)); if (M.pin) { const P = M.pin; o.push(mk(0, PG.mast[0], PG.mast[1], .690, PG.mast[3], -PG.mast[2], PG.mast[2]), ...[0, 1].map(d => mk(0, PG.back + P.e, MG.W + P.e, P.Y[d] - PG.low, P.Y[d] + .09, d ? .002 : -PG.w, d ? PG.w : -.002))); for (const e of [-1, 1]) o.push(mk(0, LG.f - LG.t, LG.f + LG.t, .003 - M.leg, LG.top - M.leg, e * LG.l - LG.w, e * LG.l + LG.w)) } if (r.y) for (const q of o) q.c[1] += r.y; return o;
 }
 export const megaShellB = r => megaShell(r).map((s, i) => i > 5 ? { ...s, g: 2 } : s);
 export const cupL = (M, u) => M.c + (u.k ? 1 : -1) * MG.cd;
@@ -299,7 +311,7 @@ export const PG = {
 };
 export function megaFit(r) {
   const M = r.mega; if (!M || M.pin) return false; M.pin = { Y: [PG.up, PG.up], y: PG.up, vy: [0, 0], e: PG.e[0], g: 0, gate: 0, h: [0, 1, 2, 3, 4, 5, 6, 7].map(k => ({ k, r: k >> 2, c: k & 3, d: (k & 3) >> 1, it: null, o: [0, 0], y: PG.up })), job: null, aim: null, spot: null, full: false, wait: 0, scan: 0, jolt: 0, v: [0, 0], ok: new Map(), n: 0 };
-  for (const k of [r.mi.m, ...r.mi.p]) r.b.shapes[k].collisionFilterMask = r.mi.hard; return true;
+  for (const k of [r.mi.m, ...r.mi.p, ...r.mi.e]) r.b.shapes[k].collisionFilterMask = r.mi.hard; return true;
 }
 const pf = (P, h) => PG.row[h.r] + P.e, pl = h => PG.col[h.c], held = P => P.h.filter(h => h.it);
 export const megaLoad = r => !!(r.mega && r.mega.pin && r.mega.pin.h.some(h => h.it));
@@ -470,13 +482,14 @@ function sideways(S, r, M) {
   if (M.brush && M.bt > .8) M.brush += .05; if (M.bt > 1.3) { M.bt = 1e-3; for (const o of L) if (o.sd) o.sd = -o.sd }   // ของเกยกันจนไม่ขยับ: ถอยเปิดที่ให้อีกนิด ยังไม่ไปอีกก็ปัดออกอีกข้าง
 }
 /* ---------- หนึ่งจังหวะของหุ่นแบบ 3 ---------- */
+const place = (r, M) => { const b = r.b, I = r.mi; I.a.forEach((k, i) => b.shapeOffsets[k].y = M.a[i]); b.shapeOffsets[I.b].y = M.b; b.shapeOffsets[I.g].z = M.c; I.c.forEach((k, i) => { const u = M.cup[i]; b.shapeOffsets[k].set(MG.cf, u.y - MG.tip, cupL(M, u)); b.shapes[k].collisionFilterMask = u.it && !(M.ins && M.ins.u === u) ? I.on : 0 }); for (const k of I.e) b.shapeOffsets[k].y = (LG.top + .003) / 2 - M.leg; b.position.y = r.y || 0; b.aabbNeedsUpdate = true };
 export function megaTick(S, r, live) {
-  const M = r.mega, b = r.b, I = r.mi; r.sweep = live ? Math.max(0, r.sweep - DT) : 0; M.fire = Math.max(0, M.fire - DT); if (!r.human || S.phase === 'auto') r.suck = r.suck3 !== false;
+  const M = r.mega; r.sweep = live ? Math.max(0, r.sweep - DT) : 0; M.fire = Math.max(0, M.fire - DT); if (!r.human || S.phase === 'auto') r.suck = r.suck3 !== false;
   if (r.bay.some(i => i.st !== 'bay')) r.bay = r.bay.filter(i => i.st === 'bay'); for (const s of M.st) for (let k = s.length; k--;) if (!r.bay.includes(s[k])) s.splice(k, 1);
   rollers(S, r, M, live); grabFront(S, r, M, live); release(S, r, M, live); if (live) sideways(S, r, M); blocks(S, r, M, live); cups(S, r, M, live); pins(S, r, M, live); const d = M.want ? 1 : 0; M.door += clamp(d - M.door, -DT / .09, DT / .09); if (M.rel && M.rel.s !== 'undo' && M.rel.L.every(q => q.it.mk === 'port')) M.want = true;
   if (live) { pullM(S, r, M); megaCatch(S, r); lanes(S, r, M); burst(S, r) } hopper(S, r); r.ammo = r.load.length; r.ready = null;
   for (const i of r.bay) S.bayPose(r, i); M.spin = live && (r.sweep > 0 || r.suck || M.mode === 'tower') ? 1 : 0;
-  I.a.forEach((k, i) => b.shapeOffsets[k].y = M.a[i]); b.shapeOffsets[I.b].y = M.b; b.shapeOffsets[I.g].z = M.c; I.c.forEach((k, i) => { const u = M.cup[i]; b.shapeOffsets[k].set(MG.cf, u.y - MG.tip, cupL(M, u)); b.shapes[k].collisionFilterMask = u.it && !(M.ins && M.ins.u === u) ? I.on : 0 }); b.aabbNeedsUpdate = true;
+  place(r, M);
   // แปลงค่าที่ส่วนอื่นของเกมใช้: กล้อง ลูกศร และลำดับความสำคัญของบอต
   r.lift = .1; r.want = .1; r.conv = 0; r.push = 0;
 }
@@ -547,3 +560,40 @@ export function* megaBrain(S, r) {
   }
 }
 export const megaInfo = r => ({ st: r.mega.st.map(s => s.map(i => i.kind === 'letter' ? i.ch : '×' + i.val)), n: r.mega.st.reduce((a, s) => a + s.length, 0), cones: r.mega.cup.filter(u => u.it).length });
+/* ---------- ยกหุ่นข้ามโต๊ะกลาง ---------- */
+const onTable = (S, z) => S.items.some(i => i.st === 'free' && i.p.y > .24 && i.p.y < .9 && Math.abs(i.p.x) < .20 && Math.abs(i.p.z - z) < MG.W + .066) || S.balls.some(o => o.st === 'live' && o.p.y > .24 && o.p.y < .5 && Math.abs(o.p.x) < .20 && Math.abs(o.p.z - z) < MG.W + .040);
+export function crossLane(S, r) { const e = Math.sign(r.z) || 1, a = clamp(Math.abs(r.z), ...LG.z); for (let d = 0; d < .33; d += .005) for (const k of d ? [-1, 1] : [1]) { const z = a + k * d; if (z >= LG.z[0] - 1e-6 && z <= LG.z[1] + 1e-6 && !onTable(S, e * z)) return e * z } return null }
+export const crossReady = r => { const d = Math.cos(r.h) > 0 ? 1 : -1, e = wrap((d > 0 ? 0 : PI) - r.h); return !!(r.mega && r.mega.pin) && !r.tow && Math.abs(e) < .7 && d * r.x < -.12 && Math.abs(r.x) < 1.05 && Math.abs(r.z) > .36 && Math.abs(r.z) < 1.2 };
+export const crossInfo = r => { const X = r.mega && r.mega.X; return X ? { k: X.T / crossEnd, i: crossAt(X.T).i, bl: X.bl } : null };
+// ค้างปุ่มยกหุ่น: จัดแนวชิดโต๊ะให้ก่อน (ใช้การขับปกติ) พอเข้าที่แล้วค่อยเริ่มยก
+function dock(S, r, M) {
+  const say = t => { if (M.xs !== t) { M.xs = t; S.say('info', { txt: t }) } }; if (!M.pin) return say('ขายกหุ่นติดได้หลังช่วงปรับแต่งหุ่น'); if (r.tow) return say('ปล่อยป้อมก่อน แล้วค่อยยกหุ่นข้าม'); if (!crossReady(r)) return say('หันหน้าเข้าโต๊ะกลางตรงช่อง MAKE ก่อน แล้วค้างปุ่มยกหุ่น');
+  const d = Math.cos(r.h) > 0 ? 1 : -1, e = wrap((d > 0 ? 0 : PI) - r.h), z = crossLane(S, r); if (z == null) return say('ยังมีของบนโต๊ะช่องนี้ — ปัดลงมาก่อน แล้วค่อยยกหุ่นข้าม');
+  const dz = z - r.z, ok = Math.abs(dz) < .015 && Math.abs(e) < .05, x = -d * (ok || Math.abs(r.x) < .375 ? -LG.x0 : .42), dx = x - r.x, u = r.b.velocity; M.wait = Math.max(M.wait || 0, S.t + .1); r.sweep = 0; r.aiming = 0; r.trig = 0; r.hold = null;
+  S.drive(r, clamp(dx * 6, -.7, .7), clamp(dz * 6, -.6, .6), clamp(e * 7, -2.4, 2.4)); if ((M.xt = (M.xt || 0) + DT) > 6) say('ชิดโต๊ะไม่ได้ — มีของขวางหน้าโต๊ะ ลองเลื่อนไปช่องข้าง ๆ');
+  if (!ok || Math.abs(x + d * LG.x0 * -1) > 1e-6 || Math.abs(dx) > .006 || Math.abs(dz) > .006 || Math.abs(e) > .02 || hyp(u.x, u.z) > .08 || M.rel || M.ins || M.pin.job || M.fire > 0 || r.bay.some(i => i.kind !== 'pin' && i.mk !== 'stack' && i.mk !== 'cup') || M.cup.some(q => q.s !== 'idle' && q.s !== 'hold') || Math.min(...M.a) < .30) return;
+  M.X = { T: 0, k: 0, d, z, a0: [...M.a], b0: M.b, bl: 0 }; M.xs = ''; if (!S.r02) { S.r02 = 1; S.say('info', { txt: 'ยกหุ่นข้ามฝั่ง — แข่งจริงผิดกฎ R02 โดนตัดสิทธิ์แมตช์นั้น (ในเกมไม่ตัด)' }) }
+}
+// มีอะไรอยู่ใต้ชิ้นที่กำลังลดลงไหม: ของเล็กเขี่ยออก หุ่น ป้อม หรือโครงสนาม = หยุดรอ
+function under(S, r, X, a, b) {
+  const W = MG.W, L = []; if (b.a < a.a - 1e-7 && b.a < LG.ht - .003) L.push([ax - R, W, b.a - R, -W, W, 1]); if (b.y - b.e < a.y - a.e - 1e-7) for (const e of [-1, 1]) L.push([LG.f - LG.t, LG.f + LG.t, b.y - b.e + .003, e * LG.l - LG.w, e * LG.l + LG.w, 0]);
+  if (b.y < a.y - 1e-7) { L.push([MG.rear, F, b.y + .046, -W, W, 0]); for (const e of [-1, 1]) L.push([MG.back, MG.rear, b.y + .004, ...(e < 0 ? [-W, -.2165] : [.2165, W]), 0], [.017, .073, b.y + .001, ...(e < 0 ? [-W, -.214] : [.214, W]), 0]) } if (!L.length) return 0;
+  let bad = 0; const c = Math.cos(r.h), n = Math.sin(r.h), out = r.x * X.d > 0 ? 1 : -1, push = (o, f, l, v) => { const u = o.b.velocity, side = !v && Math.abs(l) > .13, df = side ? 0 : out, dl = side ? Math.sign(l) : 0, g = v ? .9 : .45; o.b.wakeUp(); u.x = (df * c + dl * n) * g; u.z = (-df * n + dl * c) * g };
+  for (const [f0, f1, y, l0, l1, v] of L) {
+    if (S.solid(r, [f0, f1, y, y + .03, l0, l1]) > .0005) bad = 2;
+    for (const o of S.robots) if (o !== r && !o.off && hyp(o.x - r.x, o.z - r.z) < .9) { const [f, l] = S.loc(r, o.x, o.z); if (f > f0 - .27 && f < f1 + .27 && l > l0 - .27 && l < l1 + .27) bad = 2 }
+    for (const [K, h, w] of [[S.items, 0, .063], [S.balls, .036, .036]]) for (const o of K) { if ((h ? o.st !== 'live' : o.st !== 'free') || Math.abs(o.p.x) < EDGE || Math.abs(o.p.x - r.x) > .5 || Math.abs(o.p.z - r.z) > .5) continue; const [f, l] = S.loc(r, o.p.x, o.p.z); if (f < f0 - w || f > f1 + w || l < l0 - w || l > l1 + w || o.p.y + (h || (o.kind === 'cone' ? .087 : .062)) < y || o.p.y > .6) continue; bad = bad || 1; push(o, f, l, v) }
+  } return bad;
+}
+export function megaCross(S, r, live) {
+  const M = r.mega, X = M.X, key = live && r.human && S.phase !== 'auto' && r.xk; if (!X) { r.y = 0; if (!key) { M.xw = 0; M.xs = ''; M.xt = 0 } else if (!M.xw) dock(S, r, M); if (!M.X) return false; return megaCross(S, r, live) }
+  const b = r.b, c = Math.cos(r.h), n = Math.sin(r.h), f = r.xf ?? r.cmd.vx * c - r.cmd.vz * n, go = !live ? 0 : f < -.15 ? -1 : key || f > .15 ? 1 : 0, H = X.d > 0 ? 0 : PI, e = wrap(H - r.h); let T = X.T, q = crossAt(T);
+  if (T <= 0 && (X.k < 1 || go < 0)) { X.k = clamp(X.k + go * DT / .30, 0, 1); if (X.k <= 0 && go < 0) { M.X = null; r.hold = r.h; return false } }
+  else if (go) {   // ปุ่มค้าง = ไปต่อ ปล่อย = ค้างท่าเดิมนิ่ง ๆ (เฟืองหนอนล็อกตัวเอง) ถอย = ย้อนกลับทางเดิม
+    const t = clamp(T + go * DT, 0, crossEnd), w = crossAt(t), lag = Math.abs(X.d * q.x - r.x) > .012; X.bl = lag ? 2 : under(S, r, X, q, w); if (!X.bl) { T = X.T = t; q = w }
+  } else X.bl = 0;
+  const s = X.k * X.k * (3 - 2 * X.k), P = M.pin; r.y = q.y; M.leg = q.e; M.a = X.a0.map(a => a + (q.a - a) * s - (T > 0 ? q.y : 0)); M.b = X.b0 + (LG.b - X.b0) * s; M.mode = 'cross';
+  const go2 = (d, v) => clamp(d / DT, -v, v); b.velocity.set(go2(X.d * q.x - r.x, .6), 0, go2(X.z - r.z, .3)); b.angularVelocity.y = go2(e, .8) * .5; r.tv = [b.velocity.x, b.velocity.z]; r.al = 0; r.hold = null; r.near = null; r.sweep = 0; r.trig = 0; r.aiming = 0; r.spin -= DT; r.b.pair = null; M.rel = null; M.spin = go && q.a > .05 && q.i > 3 && q.i < 6 ? 1 : 0; M.fire = Math.max(0, M.fire - DT);
+  cups(S, r, M, false); lanes(S, r, M); hopper(S, r); r.ammo = r.load.length; r.ready = null; P.v = [b.velocity.x, b.velocity.z]; P.jolt = 0; for (const i of r.bay) S.bayPose(r, i); megaPins(S, r); place(r, M); r.lift = r.want = .1; r.conv = r.push = 0;
+  if (T >= crossEnd) { M.X = null; M.leg = 0; r.y = 0; place(r, M); M.xw = 1; r.hold = r.h; S.say('info', { txt: r.x * r.s > 0 ? 'กลับมาฝั่งเราแล้ว' : 'ข้ามมาฝั่งตรงข้ามแล้ว — จะกลับ หันหน้าเข้าโต๊ะแล้วค้างปุ่มเดิม' }) } return true;
+}
