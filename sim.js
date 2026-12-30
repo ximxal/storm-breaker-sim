@@ -1378,6 +1378,12 @@ export class Sim {
     if (low && come > .1 && g < .3) this.yieldTo(r, o, { x: o.wx, z: o.wz });
     if (g < .05 && !r.tow) { const q = Object.create(r); q.h = r.h + Math.sign(c.w) * .08; if (this.gapTo(q, o)[0] < g - .002) c.w *= clamp(g / .05, 0, 1) }   // หมุนแล้วมุมจะไปเกี่ยวเพื่อน: รอให้ห่างก่อน
   }
+  // ผู้เล่นยกหุ่นข้ามมาอยู่ฝั่งนี้: เบรกก่อนถึงตัวแล้วอ้อมข้าง ไม่พุ่งอัดหุ่นเขาเข้าโต๊ะ
+  guest(r) {
+    const o = this.robots.find(o => o.human && o.mega && o.s !== r.s && (o.y || o.x * r.s > -.12)); if (!o) return; const [g, nx, nz] = this.gapTo(r, o), c = r.cmd; if (g > .6) return;
+    const i = c.vx * nx + c.vz * nz, m = Math.max(0, g - .05) * 3; if (-i > m) { const cut = -i - m, k = Math.sign(c.vx * -nz + c.vz * nx) || 1; c.vx += cut * nx - nz * k * cut * .6; c.vz += cut * nz + nx * k * cut * .6 } if (g < .04) { c.vx += nx * .15; c.vz += nz * .15 }
+    if (g < .06 && !r.tow) { const q = Object.create(r); q.h = r.h + Math.sign(c.w) * .08; if (this.gapTo(q, o)[0] < g - .002) c.w = 0 }
+  }
   yieldTo(r, o = this.robots.find(o => o !== r && o.s === r.s && o.human), u = o && o.b.velocity) {
     if (!o) return;
     const dx = r.x - o.x, dz = r.z - o.z, d = hyp(dx, dz) || .01, nx = dx / d, nz = dz / d, come = u.x * nx + u.z * nz, N = r.held || o.held ? .72 : .66, R = come > .15 ? 1.0 : N; if (d > R) return;   // ก้ามยื่นข้างซ้าย จึงเผื่อระยะมากขึ้นเมื่อถือของ
@@ -1637,7 +1643,7 @@ export class Sim {
   robotTick(r) {
     const b = r.b, q = b.quaternion; r.h = 2 * Math.atan2(q.y, q.w); r.x = b.position.x; r.z = b.position.z; r.cool -= DT; const live = this.running && !r.off; if (r.mega && megaCross(this, r, live)) return;
     if (!live) { this.drive(r, 0, 0, 0) } else if (!r.human || this.phase === 'auto') this.think(r);
-    if (live && !r.human && this.phase !== 'auto') this.yieldTo(r); if (live && !r.human && this.phase !== 'auto') this.part(r); if (live && (!r.human || this.phase === 'auto')) this.unjam(r);
+    if (live && !r.human && this.phase !== 'auto') this.yieldTo(r); if (live && !r.human && this.phase !== 'auto') { this.part(r); this.guest(r) } if (live && (!r.human || this.phase === 'auto')) this.unjam(r);
     if (live && r.aiming > 0) { r.aiming -= DT; if (r.sol && r.lock) r.cmd.w = clamp(wrap(r.sol.hd - r.h) * 9 + (r.lead || 0), -3.2, 3.2) }   // ล็อกเป้า: หมุนทั้งตัวให้ข้างขวาตรงเป้า
     if (r.rel || (r.held && r.held.from[3] < .28)) { r.cmd.vx *= .25; r.cmd.vz *= .25; r.cmd.w *= .25 } else if (live && r.pend > 0 && r.near && r.near.eu != null) { const a = clamp(r.near.ev * 7, -.35, .35), e = clamp(-r.near.eu * 7, -.35, .35), c = Math.cos(r.h), n = Math.sin(r.h); r.cmd.vx = a * c + e * n; r.cmd.vz = -a * n + e * c; r.cmd.w *= .2 }
     if (r.rel && r.rel.a.by === r) { const k = r.rel.a.k, [x, z] = this.gp(r, armR(r)), dx = k.x - x, dz = k.z - z, d = hyp(dx, dz) || 1, v = Math.min(.4, d * 8) / d; r.cmd.vx = dx * v; r.cmd.vz = dz * v; r.cmd.w = 0 }   // กรวยสวมเสาอยู่ในก้าม: หุ่นยืนตรงเสาจนกว่าจะปล่อย

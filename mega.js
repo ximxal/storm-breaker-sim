@@ -573,7 +573,7 @@ function sweepAside(S, r, M) {
 }
 // ค้างปุ่มยกหุ่น: จัดแนวชิดโต๊ะให้ก่อน (ใช้การขับปกติ) พอเข้าที่แล้วค่อยเริ่มยก
 function dock(S, r, M) {
-  const say = t => { if (M.xs !== t) { M.xs = t; S.say('info', { txt: t }) } }; if (!M.pin) return say('ขายกหุ่นติดได้หลังช่วงปรับแต่งหุ่น'); if (r.tow) return say('ปล่อยป้อมก่อน แล้วค่อยยกหุ่นข้าม'); if (!crossReady(r)) return say('หันหน้าเข้าโต๊ะกลางตรงช่อง MAKE ก่อน แล้วค้างปุ่มยกหุ่น');
+  const say = t => { if (M.xs !== t) { M.xs = t; S.say('info', { txt: t }) } }; if (!M.pin) return say(S.phase === 'final' ? 'รอบนี้ไม่ได้ติดขายก — ต้องจอดในเขตเริ่มให้ทันก่อนช่วงปรับแต่งหุ่น' : 'ขายกติดให้ตอนช่วงปรับแต่งหุ่น — จอดในเขตเริ่มให้ทันก่อนหมดรอบนี้'); if (r.tow) return say('ปล่อยป้อมก่อน แล้วค่อยยกหุ่นข้าม'); if (!crossReady(r)) return say('หันหน้าเข้าโต๊ะกลางตรงช่อง MAKE ก่อน แล้วค้างปุ่มยกหุ่น');
   const d = Math.cos(r.h) > 0 ? 1 : -1, e = wrap((d > 0 ? 0 : PI) - r.h), z = crossLane(S, r); if (z == null) return say('ยังมีของบนโต๊ะช่องนี้ — ปัดลงมาก่อน แล้วค่อยยกหุ่นข้าม');
   const dz = z - r.z, ok = Math.abs(dz) < .015 && Math.abs(e) < .05, jam = ok ? sweepAside(S, r, M) : 0, x = -d * (jam ? Math.max(EDGE + F + jam, Math.min(.42, Math.abs(r.x))) : ok || Math.abs(r.x) < .375 ? -LG.x0 : .42), dx = x - r.x, u = r.b.velocity; M.wait = Math.max(M.wait || 0, S.t + .1); r.sweep = 0; r.aiming = 0; r.trig = 0; r.hold = null;
   S.drive(r, clamp(dx * 6, -.7, .7), clamp(dz * 6, -.6, .6), clamp(e * 7, -2.4, 2.4)); if ((M.xt = (M.xt || 0) + DT) > 6) say('ชิดโต๊ะไม่ได้ — มีของขวางหน้าโต๊ะ ลองเลื่อนไปช่องข้าง ๆ');
