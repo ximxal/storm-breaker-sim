@@ -565,13 +565,19 @@ const onTable = (S, z) => S.items.some(i => i.st === 'free' && i.p.y > .24 && i.
 export function crossLane(S, r) { const e = Math.sign(r.z) || 1, a = clamp(Math.abs(r.z), ...LG.z); for (let d = 0; d < .33; d += .005) for (const k of d ? [-1, 1] : [1]) { const z = a + k * d; if (z >= LG.z[0] - 1e-6 && z <= LG.z[1] + 1e-6 && !onTable(S, e * z)) return e * z } return null }
 export const crossReady = r => { const d = Math.cos(r.h) > 0 ? 1 : -1, e = wrap((d > 0 ? 0 : PI) - r.h); return !!(r.mega && r.mega.pin) && !r.tow && Math.abs(e) < .7 && d * r.x < -.12 && Math.abs(r.x) < 1.05 && Math.abs(r.z) > .36 && Math.abs(r.z) < 1.2 };
 export const crossInfo = r => { const X = r.mega && r.mega.X; return X ? { k: X.T / crossEnd, i: crossAt(X.T).i, bl: X.bl } : null };
+// ของบนพื้นคาอยู่ระหว่างแผงหน้ากับโต๊ะ: ถอยเปิดที่ให้พอดีของ ใบกวาดล่างปัดออกข้าง แล้วค่อยเข้าชิด (คืนช่องว่างที่ต้องเปิด 0 = โล่งแล้ว)
+function sweepAside(S, r, M) {
+  const c = Math.cos(r.h), n = Math.sin(r.h); let need = 0; if (Math.abs(r.x) > .52) return 0;
+  const go = (o, w) => { if (Math.abs(o.p.x) < EDGE + .01 || Math.abs(o.p.x - r.x) > .5 || Math.abs(o.p.z - r.z) > .6 || o.p.y > .2) return; const [f, l] = S.loc(r, o.p.x, o.p.z); if (f < .06 || f > .38 || Math.abs(l) > MG.W + w / 2 + .006) { o.sq = 0; return } if (!o.sq) { o.sq = Math.sign(l) || 1; o.st0 = S.t } else if (S.t - o.st0 > 1.6) { o.sq = -o.sq; o.st0 = S.t } need = Math.max(need, w + .012); const v = o.b.velocity, k = 40 * DT, g = clamp(o.sq * .9 - (v.x * n + v.z * c), -k, k); o.b.wakeUp(); v.x += n * g; v.z += c * g };
+  for (const i of S.items) if (i.st === 'free') go(i, i.kind === 'cone' ? .172 : .150); for (const o of S.balls) if (o.st === 'live') go(o, .072); return need;
+}
 // ค้างปุ่มยกหุ่น: จัดแนวชิดโต๊ะให้ก่อน (ใช้การขับปกติ) พอเข้าที่แล้วค่อยเริ่มยก
 function dock(S, r, M) {
   const say = t => { if (M.xs !== t) { M.xs = t; S.say('info', { txt: t }) } }; if (!M.pin) return say('ขายกหุ่นติดได้หลังช่วงปรับแต่งหุ่น'); if (r.tow) return say('ปล่อยป้อมก่อน แล้วค่อยยกหุ่นข้าม'); if (!crossReady(r)) return say('หันหน้าเข้าโต๊ะกลางตรงช่อง MAKE ก่อน แล้วค้างปุ่มยกหุ่น');
   const d = Math.cos(r.h) > 0 ? 1 : -1, e = wrap((d > 0 ? 0 : PI) - r.h), z = crossLane(S, r); if (z == null) return say('ยังมีของบนโต๊ะช่องนี้ — ปัดลงมาก่อน แล้วค่อยยกหุ่นข้าม');
-  const dz = z - r.z, ok = Math.abs(dz) < .015 && Math.abs(e) < .05, x = -d * (ok || Math.abs(r.x) < .375 ? -LG.x0 : .42), dx = x - r.x, u = r.b.velocity; M.wait = Math.max(M.wait || 0, S.t + .1); r.sweep = 0; r.aiming = 0; r.trig = 0; r.hold = null;
+  const dz = z - r.z, ok = Math.abs(dz) < .015 && Math.abs(e) < .05, jam = ok ? sweepAside(S, r, M) : 0, x = -d * (jam ? Math.max(EDGE + F + jam, Math.min(.42, Math.abs(r.x))) : ok || Math.abs(r.x) < .375 ? -LG.x0 : .42), dx = x - r.x, u = r.b.velocity; M.wait = Math.max(M.wait || 0, S.t + .1); r.sweep = 0; r.aiming = 0; r.trig = 0; r.hold = null;
   S.drive(r, clamp(dx * 6, -.7, .7), clamp(dz * 6, -.6, .6), clamp(e * 7, -2.4, 2.4)); if ((M.xt = (M.xt || 0) + DT) > 6) say('ชิดโต๊ะไม่ได้ — มีของขวางหน้าโต๊ะ ลองเลื่อนไปช่องข้าง ๆ');
-  if (!ok || Math.abs(x + d * LG.x0 * -1) > 1e-6 || Math.abs(dx) > .006 || Math.abs(dz) > .006 || Math.abs(e) > .02 || hyp(u.x, u.z) > .08 || M.rel || M.ins || M.pin.job || M.fire > 0 || r.bay.some(i => i.kind !== 'pin' && i.mk !== 'stack' && i.mk !== 'cup') || M.cup.some(q => q.s !== 'idle' && q.s !== 'hold') || Math.min(...M.a) < .30) return;
+  if (!ok || jam || Math.abs(Math.abs(x) + LG.x0) > 1e-6 || Math.abs(dx) > .006 || Math.abs(dz) > .006 || Math.abs(e) > .02 || hyp(u.x, u.z) > .08 || M.rel || M.ins || M.pin.job || M.fire > 0 || r.bay.some(i => i.kind !== 'pin' && i.mk !== 'stack' && i.mk !== 'cup') || M.cup.some(q => q.s !== 'idle' && q.s !== 'hold') || Math.min(...M.a) < .30) return;
   M.X = { T: 0, k: 0, d, z, a0: [...M.a], b0: M.b, bl: 0 }; M.xs = ''; if (!S.r02) { S.r02 = 1; S.say('info', { txt: 'ยกหุ่นข้ามฝั่ง — แข่งจริงผิดกฎ R02 โดนตัดสิทธิ์แมตช์นั้น (ในเกมไม่ตัด)' }) }
 }
 // มีอะไรอยู่ใต้ชิ้นที่กำลังลดลงไหม: ของเล็กเขี่ยออก หุ่น ป้อม หรือโครงสนาม = หยุดรอ
