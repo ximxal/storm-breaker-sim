@@ -267,7 +267,8 @@ function cups(S, r, M, live) {
       for (const u of M.cup) if (u.s === 'grab') {
         const i = u.j, [f, l] = i.st === 'free' ? S.loc(r, i.p.x, i.p.z) : [9, 9]; if (!can || f > -.110 || f < -.30 || Math.abs(l) > .18 || i.st !== 'free') { u.j = null; u.s = 'up'; continue } if (want == null) want = clamp(l, -.155, .155) - (u.k ? 1 : -1) * MG.cd; const lie = S.lying(i), y = lie ? .11 : i.p.y + MG.tip; if (Math.abs(cupL(M, u) - l) < .03 || Math.abs(M.c) > MG.cx - .002) if (lift(u, y, vy)) { hold(S, r, i); i.cup = 1; i.mk = 'cup'; u.it = i; u.j = null; u.s = 'lift' }
       }
-      if (want != null) side(want); else if (!has.length || !P) side(has.length === 1 ? 0 : 0); else if (P) side(clamp(P.l, -.02, .02) - (has[0].k ? 1 : -1) * MG.cd * (has.length > 1 ? 0 : 1));
+      const post = M.cup.some(u => u.it && u.y < Y0 - .03) && [-1, 1].some(s => [-1, 1].some(t => { const [f, l] = S.loc(r, s * D.postX, t * D.postZ); return Math.abs(f - MG.cf) < .13 && Math.abs(l) < .26 }));   // กรวยยังยกไม่พ้นปลายเสา: ห้ามเลื่อนข้าง ไม่งั้นกรวยงัดเสาแล้วดันหุ่นไปเอง
+      if (post) { } else if (want != null) side(want); else if (!has.length || !P) side(has.length === 1 ? 0 : 0); else if (P) side(clamp(P.l, -.02, .02) - (has[0].k ? 1 : -1) * MG.cd * (has.length > 1 ? 0 : 1));
     }
   }
   for (const u of M.cup) { if (u.s === 'up' && !(M.ins && M.ins.u === u)) { if (lift(u, Y0)) u.s = 'idle' } if (u.s === 'lift' && lift(u, Y0, 2.2 * DT)) u.s = 'hold'; if (!u.it) continue; const i = u.it, q = 1 - Math.exp(-DT * 20), g = M.ins && M.ins.u === u ? 1 : q, T = [MG.cf + M.df, u.y - MG.tip, cupL(M, u)]; i.X[0] += (T[0] - i.X[0]) * q; i.X[2] += (T[2] - i.X[2]) * (g === 1 ? 1 : q); i.X[1] += (T[1] - i.X[1]) * (u.s === 'lift' ? 1 - Math.exp(-DT * 26) : 1); if (i.X[1] < .0862) i.X[1] = .0862; i.V = [0, 0, 0]; turnTo(i, upright(i), 14) }
@@ -281,6 +282,13 @@ export function megaGuide(S, r, tx, tz, live) {
   // มุมไหนของตัวหุ่นใกล้ขอบโต๊ะ ไม่ว่าหันทางไหน เบรกก่อนชนให้แตะพอดี
   const s = Math.sign(r.x) || r.s, c = Math.cos(r.h), n = Math.sin(r.h); if (v[0] * s < 0 && Math.abs(r.x) < .75) { let g = 9; for (const [f, w] of [[F, MG.W], [MG.back, MG.W]]) for (const e of [-1, 1]) { const x = (r.x + f * c + e * w * n) * s, z = r.z - f * n + e * w * c; if (Math.abs(z) < 1.32) g = Math.min(g, x - EDGE) } if (g < .14) v[0] = -s * Math.min(Math.abs(v[0]), Math.max(.07, g * 8)) }
   return v;
+}
+// ชิ้นไหนของหุ่นเริ่มเบียดเข้าของแข็งเกินไม่กี่มม. (เช่น หมุนตอนลูกกลิ้งยังอยู่ในตะกร้า): ตัดเฉพาะแรงที่ทำให้เบียดลึกขึ้น ถอยหรือหมุนกลับได้ปกติ
+export function megaHold(S, r, tx, tz, tw) {
+  const T = r.tow; if (T || (Math.abs(tw) < .05 && hyp(tx, tz) < .05)) return [tx, tz, tw]; const deep = () => { let m = 0; for (const { c, h } of megaShell(r)) { const e = S.solid(r, [c[0] - h[0], c[0] + h[0], c[1] - h[1], c[1] + h[1], c[2] - h[2], c[2] + h[2]]); if (e > .003) m += e } return m };
+  const a = deep(); if (a < .005) return [tx, tz, tw]; const { h, x, z } = r;
+  const at = (dx, dz, dh) => { const p = r.b.position, X = p.x, Z = p.z, H = r.h; r.x = x + dx; r.z = z + dz; r.h = h + dh; const v = deep(); r.x = x; r.z = z; r.h = H; return v };
+  if (Math.abs(tw) > .05 && at(0, 0, Math.sign(tw) * .012) > a + 1e-4) { tw = 0; r.b.angularVelocity.y *= .3 } const v = hyp(tx, tz); if (v > .05 && at(tx / v * .004, tz / v * .004, 0) > a + 1e-4) tx = tz = 0; return [tx, tz, tw];
 }
 function guide(S, r, tx, tz, live) {
   const M = r.mega, c = Math.cos(r.h), n = Math.sin(r.h); let f = tx * c - tz * n, l = tx * n + tz * c; if (!live) return [tx, tz]; const ret = () => [f * c + l * n, -f * n + l * c];

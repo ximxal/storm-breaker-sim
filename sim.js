@@ -1,7 +1,7 @@
 // ฟิสิกส์ กติกา คะแนน และบอต — ไม่มีส่วนแสดงผล จึงเร่งเวลาเพื่อทดสอบได้
 import * as C from 'https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js';
 import { D, CARDS, CARD_Z } from './field.js';
-import { MG, megaNew, megaBody, megaShell, megaShellB, megaCatch, megaSalvo, megaMuzzle, megaGive, megaPut, megaGuide, megaTick, megaProgram, megaOp, megaBrain } from './mega.js';
+import { MG, megaNew, megaBody, megaShell, megaShellB, megaCatch, megaSalvo, megaMuzzle, megaGive, megaPut, megaGuide, megaHold, megaTick, megaProgram, megaOp, megaBrain } from './mega.js';
 export const DT = 1 / 120;
 const G = { FLOOR: 1, WALL: 2, STR: 4, PROP: 8, BALL: 16, ROB: 32, GRIP: 64, FORT: 128, XS: 256, CONE: 512, SEAT: 1024 };
 const PI = Math.PI, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), V = (x, y, z) => new C.Vec3(x, y, z);
@@ -1637,12 +1637,12 @@ export class Sim {
     if (r.push > 0) { r.cmd.vx *= .15; r.cmd.vz *= .15; r.cmd.w *= .15 }   // กำลังหนีบ/วาง: เคลื่อนช้า และถอยเองถ้าชิดเกิน
     r.auto = !r.human || this.phase === 'auto'; r.lock = !r.human || this.cfg.lock;   // auto: เสายก, lock: ล็อกเป้ายิง
     const cap = r.tow ? SPEED.tow : SPEED.run, L = hyp(r.cmd.vx, r.cmd.vz) || 1, k = Math.min(1, cap / L); let tx = r.cmd.vx * k, tz = r.cmd.vz * k, tw = clamp(this.steer(r, live), -SPEED.turn, SPEED.turn);
-    if (r.tow) { const f = this.fort[r.s], [x, z] = this.pt(r, ...r.tow.l), dx = x - f.x, dz = z - f.z, ox = x - r.x, oz = z - r.z, d = hyp(ox, oz) || 1, q = (dx * ox + dz * oz) / d, p = (tx * ox + tz * oz) / d; if (q > .002 && p > 0) { const k = p * Math.min(1, (q - .002) / .003) / d; tx -= ox * k; tz -= oz * k }
-      if (q > .002) { const v = b.velocity, w = f.b.velocity, m = (v.x * ox + v.z * oz) / d, k = Math.min(m, m - (w.x * ox + w.z * oz) / d) / d; if (k > 0) { v.x -= ox * k; v.z -= oz * k } }   // ป้อมชนแล้วหยุดกะทันหัน: หุ่นหยุดตามในจังหวะเดียวกัน
+    if (r.tow) { const f = this.fort[r.s], [x, z] = this.pt(r, ...r.tow.l), dx = x - f.x, dz = z - f.z, ox = x - r.x, oz = z - r.z, d = hyp(ox, oz) || 1, g = Math.min(0, (dx * ox + dz * oz) / d) / d, ex = dx - g * ox, ez = dz - g * oz, q = hyp(ex, ez), p = q ? (tx * ex + tz * ez) / q : 0; if (q > .002 && p > 0) { const k = p * Math.min(1, (q - .002) / .003) / q; tx -= ex * k; tz -= ez * k }
+      if (q > .002) { const v = b.velocity, w = f.b.velocity, m = (v.x * ex + v.z * ez) / q, k = Math.min(m, m - (w.x * ex + w.z * ez) / q) / q; if (k > 0) { v.x -= ex * k; v.z -= ez * k } }   // ป้อมชนแล้วหยุดกะทันหัน: หุ่นหยุดตามในจังหวะเดียวกัน
       const e = wrap(r.h + r.tow.dh - f.yaw); if (tw * e > 0) tw *= clamp(1 - (Math.abs(e) - .006) / .012, 0, 1);   // ป้อมติดกำแพงแล้วยังดันหรือหมุนต่อ: หยุดแรงทันที ไม่จมเข้าป้อม
       tx -= dx * 16; tz -= dz * 16; tw = clamp(tw * .5, -SPEED.spin, SPEED.spin) - (oz * dx - ox * dz) / (ox * ox + oz * oz) * 8 - wrap(r.h + r.tow.dh - f.yaw) * 8 }   // จับป้อมอยู่ = ก้อนเดียวกัน: ป้อมติดอะไร หุ่นก็ติดด้วย ไม่ไถลจมเข้าหาป้อม
     const rw = r.mega ? megaGuide(this, r, tx, tz, live) : live ? this.rowRun(r) : null; if (rw) [tx, tz] = rw; else { const q = live ? this.cornerIn(r) : 0; if (q) { tx += q * Math.cos(r.h); tz -= q * Math.sin(r.h) } } if (!rw) { const k = live ? this.slideIn(r) || this.slipBy(r) : 0; if (k) { tx += k * Math.sin(r.h); tz += k * Math.cos(r.h) } }
-    r.tv = [tx, tz]; if (r.al) { tw += r.al; if (Math.abs(r.al) > .02) r.hold = r.h }
+    r.tv = [tx, tz]; if (r.al) { tw += r.al; if (Math.abs(r.al) > .02) r.hold = r.h } if (r.mega && live) [tx, tz, tw] = megaHold(this, r, tx, tz, tw);
     const dvx = tx - b.velocity.x, dvz = tz - b.velocity.z, dl = hyp(dvx, dvz) || 1, m = Math.min(1, SPEED.acc * DT / dl);
     b.velocity.x += dvx * m; b.velocity.z += dvz * m; b.angularVelocity.y += clamp(tw - b.angularVelocity.y, -.3, .3);
     // เพิ่งปล่อยตะกร้าแล้วกำลังถอยออก: หัวก้ามที่แนบอยู่ข้างเสาตะกร้าต้องไม่เกี่ยวตะกร้าติดมาด้วย
