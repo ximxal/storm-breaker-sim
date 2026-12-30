@@ -4,7 +4,7 @@ import * as T from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.modul
 import { rodX, rodY, rodZ, timingBelt } from './parts.js';
 import { MG, PG, cupL } from './mega.js';
 const PI = Math.PI, { F, W, ax } = MG, S0 = .2405, S1 = .2445, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-let mats = null; const M3 = () => mats = mats || (() => { const M = (c, o = {}) => new T.MeshStandardMaterial({ color: c, roughness: .5, ...o }); return { shell: M('#eceef1'), core: M('#2a2e36'), deep: M('#15171b'), acc: M('#ff6a13'), lime: M('#c4ee2b'), alu: M('#a4abb5'), sil: M('#dfe2e6'), belt: M('#1b1d20'), green: M('#2fb344'), lipo: M('#b9c0c8'), scr: M('#2d8fd6'), tube2: M('#5fc6ff'), tube: M('#bfe3ff', { transparent: true, opacity: .30, roughness: .08, depthWrite: false }), lamp: [['#4a4f59', 0], ['#3dff7a', 1.1], ['#ffb020', 1.0]].map(([c, e]) => M(c, { emissive: c, emissiveIntensity: e })) } })();
+let mats = null; const M3 = () => mats = mats || (() => { const M = (c, o = {}) => new T.MeshStandardMaterial({ color: c, roughness: .5, ...o }); return { shell: M('#eceef1'), core: M('#2a2e36'), deep: M('#15171b'), acc: M('#ff6a13'), lime: M('#c4ee2b'), alu: M('#a4abb5'), sil: M('#dfe2e6'), belt: M('#1b1d20'), green: M('#2fb344'), lipo: M('#b9c0c8'), scr: M('#2d8fd6'), tube: M('#bfe3ff', { transparent: true, opacity: .30, roughness: .08, depthWrite: false }), lamp: [['#4a4f59', 0], ['#3dff7a', 1.1], ['#ffb020', 1.0]].map(([c, e]) => M(c, { emissive: c, emissiveIntensity: e })) } })();
 const put = (g, q, m) => { const o = new T.Mesh(q, m); o.castShadow = o.receiveShadow = true; g.add(o); return o };
 const box = (g, m, x0, x1, y0, y1, z0, z1) => put(g, new T.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), m);
 const poly = P => new T.Shape(P.map(p => new T.Vector2(...p))), cut = (s, P) => s.holes.push(new T.Path(P.map(p => new T.Vector2(...p)))), rect = (x0, x1, y0, y1, c = .007) => [[x0 + c, y0], [x0, y0 + c], [x0, y1 - c], [x0 + c, y1], [x1 - c, y1], [x1, y1 - c], [x1, y0 + c], [x1 - c, y0]];
@@ -67,36 +67,38 @@ const rimG = m => { const g = new T.Group(); for (const [a, b] of [[-.0900, -.08
 /* ---------- หัวดูดกรวยคู่ ---------- */
 const carG = m => { const g = new T.Group(); box(g, m.core, -.1500, -.1278, .6060, .6860, -.0950, .0950); box(g, m.acc, -.1512, -.1498, .6420, .6500, -.0940, .0940); for (const e of [-1, 1]) { put(g, rodZ(.0150, e * MG.cd - .0130, e * MG.cd + .0130, -.1420, .6700, 20), m.alu); box(g, m.shell, -.1530, -.1280, .6060, .6180, e * MG.cd - .0170, e * MG.cd + .0170) } return g };
 const cupG = m => { const g = new T.Group(), L = (P, c, n = 28) => put(g, new T.LatheGeometry(P.map(p => new T.Vector2(...p)), n), c); L([[.0315, -.0120], [.0345, -.0110], [.0350, -.0010], [.0300, .0080], [.0232, .0125], [.0232, .0060], [.0290, .0020], [.0315, -.0120]], m.lime); L([[.0228, .0125], [.0262, .0125], [.0262, .0230], [.0228, .0230], [.0228, .0125]], m.acc); L([[.0228, .0870], [.0250, .0870], [.0250, .0960], [.0228, .0960], [.0228, .0870]], m.acc); box(g, m.core, .0245, .0340, .0060, .0260, -.0130, .0130); return g };
-/* ---------- ชุดเสริม: หัวดูดหมุด 8 หัว (y ของแคร่ แผง และก้าน นับจากปลายถ้วย) ---------- */
-const TOP = PG.mast[3], HEADS = PG.row.flatMap((f, i) => PG.col[i].map(l => [f, l]));
+/* ---------- ชุดเสริม: รางช้อนหมุด 8 ช่อง แบบงารถโฟล์คลิฟต์ (ความสูงของชิ้นที่ยกได้ นับจากหัวหมุดที่นั่งอยู่ในราง) ---------- */
+const TOP = PG.mast[3], LOW = -PG.low, PX = [.002, .118, .236];
 const pinMast = m => {
   const g = new T.Group(); for (const e of [-1, 1]) {
-    const Z = (a, b) => e > 0 ? [a, b] : [-b, -a]; box(g, m.shell, -.1272, -.1112, .6890, TOP - .004, ...Z(.1160, .1320)); box(g, m.acc, -.1275, -.1271, .7100, TOP - .030, ...Z(.1205, .1275)); box(g, m.sil, -.1112, -.1068, .7000, TOP - .012, ...Z(.1195, .1285));   // เสาอะลูมิเนียมและรางสไลด์
+    const Z = (a, b) => e > 0 ? [a, b] : [-b, -a]; box(g, m.shell, -.1272, -.1112, .6890, TOP - .004, ...Z(.1160, .1320)); box(g, m.acc, -.1275, -.1271, .7100, TOP - .030, ...Z(.1205, .1275)); box(g, m.sil, -.1112, -.1068, .7000, TOP - .012, ...Z(.1195, .1285)); box(g, m.sil, -.1112, -.1068, .7060, TOP - .004, ...Z(.0080, .0150));   // เสาอะลูมิเนียมและรางสไลด์ของลิฟต์แต่ละข้าง
     box(g, m.core, -.1274, -.1060, .6895, .7060, ...Z(.1080, .1335)); for (const y of [.6935, .7015]) put(g, rodZ(.0022, ...Z(.1320, .1338), -.1190, y, 8), m.sil);
+    // ลิฟต์แยกซ้าย/ขวา: สายพานกับมอเตอร์ข้างละตัว
+    for (const x of [-.1262, -.1150]) box(g, m.belt, x, x + .0014, .7420, TOP - .034, ...Z(.0835, .0925)); put(g, rodZ(.0068, ...Z(.0820, .0940), -.1199, .7420, 16), m.sil); put(g, rodZ(.0068, ...Z(.0820, .0940), -.1199, TOP - .034, 16), m.sil); put(g, rodZ(.0125, ...Z(.0300, .0800), -.1140, .7420, 24), m.core); put(g, rodZ(.0100, ...Z(.0100, .0300), -.1140, .7420, 24), m.alu); box(g, m.acc, -.1272, -.1015, .7280, .7560, ...Z(.0800, .0818));
   }
-  for (const [y0, y1] of [[.7060, .7200], [1.0600, 1.0740], [TOP - .022, TOP - .004]]) box(g, m.shell, -.1270, -.1120, y0, y1, -.1160, .1160);
-  // สายพานยกกลางเสา มอเตอร์ยกตัวเดียว
-  for (const x of [-.1262, -.1150]) box(g, m.belt, x, x + .0014, .7420, TOP - .034, -.0045, .0045); put(g, rodZ(.0068, -.0060, .0060, -.1199, .7420, 16), m.sil); put(g, rodZ(.0068, -.0060, .0060, -.1199, TOP - .034, 16), m.sil); put(g, rodZ(.0125, .0080, .0620, -.1140, .7420, 24), m.core); put(g, rodZ(.0100, .0620, .0860, -.1140, .7420, 24), m.alu); box(g, m.acc, -.1272, -.1015, .7280, .7560, .0060, .0080);
-  // ปั๊มสุญญากาศ ถังพักลม และวาล์ว
-  put(g, rodZ(.0118, -.1120, -.0620, -.1150, .7440, 24), m.core); put(g, rodZ(.0128, -.0620, -.0340, -.1150, .7440, 24), m.lipo); put(g, rodZ(.0045, -.0340, -.0260, -.1150, .7490, 12), m.acc); put(g, rodZ(.0115, -.1110, .1110, -.1155, .7800, 24), m.lipo); for (const z of [-.1110, .1080]) put(g, ring(.0002, .0121, z, z + .003, -.1155, .7800, 20), m.acc); box(g, m.deep, -.1260, -.1050, .7950, .8150, -.0300, .0300); for (const z of [-.020, 0, .020]) box(g, m.lime, -.1060, -.1045, .8020, .8080, z - .004, z + .004);
-  return g;
+  for (const [y0, y1] of [[.7060, .7200], [1.0600, 1.0740], [TOP - .022, TOP - .004]]) box(g, m.shell, -.1270, -.1120, y0, y1, -.1160, .1160); return g;
 };
-const pinCar = m => {   // แคร่ยก: แผ่นหลังและแขนรางยื่นหน้าสองข้าง
-  const g = new T.Group(); box(g, m.core, -.1066, -.0975, .0320, .1160, -.1320, .1320); box(g, m.acc, -.0977, -.0970, .0400, .0480, -.1260, .1260); for (const e of [-1, 1]) {
-    const Z = (a, b) => e > 0 ? [a, b] : [-b, -a]; for (const y of [.0400, .0940]) box(g, m.deep, -.1100, -.1040, y, y + .0160, ...Z(.1150, .1325)); put(g, slab(poly([[-.0975, .0360], [-.0975, .1120], [-.0600, .1000], [.2360, .0960], [.2450, .0900], [.2450, .0800], [-.0300, .0780]]), ...Z(.1160, .1200), .0006), m.shell); box(g, m.sil, -.0700, .2440, .0795, .0885, ...Z(.1080, .1160)); box(g, m.acc, -.0400, .2350, .0900, .0935, ...Z(.1199, .1206));
-  }
-  box(g, m.core, .2350, .2450, .0800, .0900, -.1160, .1160); box(g, m.belt, -.0700, .2350, .0850, .0862, -.0040, .0040); box(g, m.deep, -.0970, -.0560, .0640, .0980, -.0200, .0200); box(g, m.sil, -.0560, -.0535, .0720, .0900, -.0080, .0080); return g;
+const flat = (m, g, L, y, h, c) => { const p = new T.ExtrudeGeometry(poly(L), { depth: h, bevelEnabled: false, curveSegments: 8 }).rotateX(-PI / 2).applyMatrix4(new T.Matrix4().set(0, 0, -1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1)); p.translate(0, y, 0); put(g, p, c) };   // แผ่นราบจากรูป [ซ้าย-ขวา, หน้า-หลัง]
+const half = e => (a, b) => e > 0 ? [a, b] : [-b, -a];
+const pinCar = e => m => {   // แคร่ยกครึ่งราง: แผ่นหลัง แขนรางยื่นหน้า และคานแขวนคานกันล้ม
+  const g = new T.Group(), Z = half(e); box(g, m.core, -.1066, -.0975, .0320, .1160, ...Z(.0070, .1320)); box(g, m.acc, -.0977, -.0970, .0400, .0480, ...Z(.0120, .1260)); for (const y of [.0400, .0940]) { box(g, m.deep, -.1100, -.1040, y, y + .0160, ...Z(.1150, .1325)); box(g, m.deep, -.1100, -.1040, y, y + .0160, ...Z(.0060, .0170)) }
+  put(g, slab(poly([[-.0975, .0360], [-.0975, .1120], [-.0600, .1010], [.2360, .1000], [.2450, .0950], [.2450, .0850], [-.0300, .0820]]), ...Z(.1160, .1200), .0006), m.shell); box(g, m.sil, -.0700, .2440, .0840, .0920, ...Z(.1080, .1160)); box(g, m.acc, -.0400, .2350, .0935, .0965, ...Z(.1199, .1206)); box(g, m.core, .1890, .1990, .0840, .0940, ...Z(.0300, .2100)); box(g, m.belt, -.0700, .2350, .0870, .0882, ...Z(.1000, .1075)); put(g, rodZ(.0050, ...Z(.0990, .1085), .2350, .0876, 14), m.sil); put(g, rodZ(.0080, ...Z(.0550, .0980), -.0700, .0876, 18), m.core);
+  for (const l of [.060, .180]) put(g, ring(.0022, .0060, .0800, .0980, 0, 0, 14).rotateX(-PI / 2).translate(.1940, 0, e * l), m.acc); return g;
 };
-const pinPlate = m => {   // แผงหัวดูด: แผ่นสลับฟันปลา ปลอกนำก้าน ท่อรวมลม
-  const g = new T.Group(), a = PG.row[0] - .0140, b = PG.row[1] + .0140, L = [[a, -.2100], [a, .1540], [.1300, .1700], [.1600, .2100], [b, .2100], [b, -.1540], [.1600, -.1700], [.1300, -.2100]].map(([f, l]) => [l, f]), s = poly(L); for (const [f, l] of HEADS) { const h = new T.Path(); h.absarc(l, f, .0062, 0, 2 * PI, true); s.holes.push(h) } for (const l of [-.112, 0, .112]) cut(s, [[l - .030, .1370], [l - .030, .1530], [l + .030, .1530], [l + .030, .1370]]);
-  const p = new T.ExtrudeGeometry(s, { depth: .0050, bevelEnabled: false, curveSegments: 10 }).rotateX(-PI / 2).applyMatrix4(new T.Matrix4().set(0, 0, -1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1)); p.translate(0, .0500, 0); put(g, p, m.shell);
-  for (const [f, l] of HEADS) put(g, ring(.0044, .0092, .0360, .0700, 0, 0, 16).rotateX(-PI / 2).translate(f, 0, l), m.acc);
-  for (const e of [-1, 1]) { box(g, m.core, .1040, .1860, .0550, .0790, e * .1120 - .0070, e * .1120 + .0070) } box(g, m.lipo, .1400, .1500, .0550, .0650, -.1040, .1040); for (const z of [-.084, -.028, .028, .084]) for (const x of [.1370, .1500]) box(g, m.lime, x, x + .0030, .0580, .0620, z - .0030, z + .0030); return g;
+const pinGate = e => m => {   // คานกันล้มหน้า: ลดลงมากั้นหน้าหัวหมุดตอนเดินทาง ยกขึ้นตอนตักและตอนตั้ง
+  const g = new T.Group(); for (const l of [.060, .180]) { const [a, b] = half(e)(l - .036, l + .036); box(g, m.lime, .1905, .1975, 0, .0130, a, b); put(g, new T.CylinderGeometry(.0021, .0021, .128, 10).translate(.1940, .076, e * l), m.sil); put(g, new T.CylinderGeometry(.0042, .0042, .006, 12).translate(.1940, .142, e * l), m.acc) } return g;
 };
-const pinRod = m => {   // ก้านกลวงลอยตัว ปลายล่างเป็นถ้วยยางพับสองชั้น ปลายบนต่อท่อลม
-  const g = new T.Group(), L = (P, c, n = 20) => put(g, new T.LatheGeometry(P.map(p => new T.Vector2(...p)), n), c); L([[.0090, .0045], [.0140, .0002], [.0143, .0014], [.0108, .0062], [.0132, .0100], [.0100, .0142], [.0068, .0168]], m.lime); L([[.0068, .0160], [.0080, .0165], [.0080, .0250], [.0042, .0275]], m.sil); L([[.0042, .0250], [.0042, .3000]], m.alu, 12); L([[.0042, .0710], [.0085, .0710], [.0085, .0770], [.0042, .0770]], m.core, 16); L([[.0042, .2940], [.0066, .2950], [.0066, .3060], [.0001, .3080]], m.acc, 14);
-  const c = new T.CatmullRomCurve3([[.004, .300, 0], [.0125, .302, 0], [.0125, .270, .001], [.0105, .180, .002], [.0110, .105, .001], [.0090, .084, 0]].map(p => new T.Vector3(...p))); put(g, new T.TubeGeometry(c, 22, .0016, 6), m.tube2); return g;
+// ขอบงาข้างช่อง c: ตรงตามร่อง แล้วเว้าเป็นเบ้ากลมตรงที่หมุดนั่ง
+const lipE = (c, s, f0, f1, fc) => { const o = []; for (let k = 0; k <= 36; k++) { const f = f0 + (f1 - f0) * k / 36, d = PG.rs * PG.rs - (f - fc) ** 2; o.push([c + s * Math.max(PG.half, d > 0 ? Math.sqrt(d) : 0), f]) } return o };
+const forks = (m, g, e, f0, f1, fc) => {
+  const M = e > 0 ? L => L : L => L.map(([a, f]) => [-a, f]).reverse(), Z = half(e), y0 = LOW + PG.th; flat(m, g, M([[.0020, f0], ...lipE(.06, -1, f0, f1, fc), [.0020, f1]]), LOW, PG.th, m.sil); flat(m, g, M([...lipE(.06, 1, f0, f1, fc), ...lipE(.18, -1, f0, f1, fc).reverse()]), LOW, PG.th, m.sil); flat(m, g, M([...lipE(.18, 1, f0, f1, fc), [.2360, f1], [.2360, f0]]), LOW, PG.th, m.sil);
+  for (const [a, b] of [[.0020, .0060], [.1180, .1220], [.2320, .2360]]) { const s = poly([[f0, y0], [f1, y0], [f1, .0300], [f0, .0300]]), w = f1 - f0; for (const [u, v] of [[-.226, -.158], [-.146, -.078], [-.066, .002]]) cut(s, [[f0 + w * .16, u], [f0 + w * .16, v], [f1 - w * .16, v], [f1 - w * .16, u]]); put(g, slab(s, ...Z(a, b), .0005), m.shell); box(g, m.acc, f1 - .0016, f1 - .0002, y0 + .006, .020, ...Z(a + .0008, b - .0008)) }
+  for (const c of [.06, .18]) put(g, ring(.0300, .0345, .0250, .0300, 0, 0, 28).rotateX(-PI / 2).translate(fc, 0, e * c), m.lime);   // วงแหวนบอกตำแหน่งหัวหมุด
 };
+const pinFront = e => m => {   // รางแถวหน้า + ชุดเลื่อนเข้าออก + เซอร์โวยกแถวใน
+  const g = new T.Group(), Z = half(e); forks(m, g, e, .1840, MG.W - .0002, PG.row[1]); box(g, m.shell, .1840, .2483, .0300, .0330, ...Z(.0020, .2360)); box(g, m.core, .2020, .2400, .0330, .0830, ...Z(.1020, .1150)); box(g, m.sil, .0600, .2020, .0700, .0790, ...Z(.1020, .1070)); box(g, m.core, .0600, .0730, .0420, .1100, ...Z(.0300, .1070)); box(g, m.deep, .0420, .0600, .0600, .0900, ...Z(.0400, .0720)); put(g, rodZ(.0070, ...Z(.0720, .0780), .0510, .0750, 16), m.acc); return g;
+};
+const pinRear = e => m => { const g = new T.Group(), Z = half(e); forks(m, g, e, PG.back, .1810, PG.row[0]); box(g, m.shell, PG.back, .1810, .0300, .0330, ...Z(.0020, .2360)); box(g, m.alu, .0740, .0830, .0300, .0720, ...Z(.0350, .0950)); box(g, m.acc, .0732, .0740, .0360, .0660, ...Z(.0600, .0700)); return g };
 /* ---------- ประกอบ ---------- */
 export function megaMesh(v, r) {
   const m = M3(), root = new T.Group(), add = (k, f, p = root) => { const o = v.fused('mg' + k, () => f(m)); p.add(o); return o };
@@ -106,7 +108,7 @@ export function megaMesh(v, r) {
   const B = new T.Group(); B.s = add('b', () => { const g = rollG(m, -.2325, 0, 1.7), h = rollG(m, 0, .2325, -1.7); g.add(h); return g }, B); B.s.position.x = ax; add('r0', () => arm(m, -1), B); add('r2', () => arm(m, 1), B); root.add(B);
   const net = add('n', netG), rim = add('m', rimG), car = add('c', carG); net.position.y = .5445;
   const cup = [0, 1].map(() => { const g = new T.Group(), t = new T.Mesh(v.geo.mgT = v.geo.mgT || new T.CylinderGeometry(.0225, .0225, .074, 28, 1, true).translate(0, .050, 0), m.tube); add('u', cupG, g); g.add(t); root.add(g); const p = add('t', () => { const g = new T.Group(); for (const [x, w] of [[-.1546, .0100], [-.1572, .0080]]) box(g, m.sil, x - .0007, x + .0007, 0, 1, -w, w); return g }); return { g, p } });
-  const pin = { mast: add('p0', pinMast), car: add('p1', pinCar), plate: add('p2', pinPlate), rod: HEADS.map(() => add('p3', pinRod)) };
+  const pin = { mast: add('q0', pinMast), half: [-1, 1].map(e => ({ car: add('q1' + e, pinCar(e)), gate: add('q2' + e, pinGate(e)), front: add('q3' + e, pinFront(e)), rear: add('q4' + e, pinRear(e)) })) };
   const lamp = new T.Mesh(v.geo.mgL = v.geo.mgL || new T.BoxGeometry(.012, .0012, .200), m.lamp[0]); lamp.position.set(-.1040, .6894, 0); root.add(lamp);
   v.sc.add(root); if (r.show || (r === v.sim.me && v.skin && Object.values(v.skin).some(v => v && v !== 'org'))) v.coat.wear(root, [v.fm], v.cg && v.cg.wheel); return { r, g: root, mega: 1, wheels, door, fly, A, B, net, rim, car, cup, lamp, pin, k: 1 };
 }
@@ -116,6 +118,6 @@ export function megaPose(v, R, dt) {
   R.A.forEach((g, i) => { g.position.y = M.a[i] }); R.B.position.y = M.b; R.door.position.y = .1190 * M.door; const s = M.spin || M.flow > 0 || (M.rel && M.rel.s === 'go') ? 1 : 0; if (s) { for (const g of [...R.A, R.B]) g.s.rotation.z += dt * 21 * (M.rel && M.rel.s === 'go' ? -1 : 1) } if (r.ammo || M.fire > 0) R.fly.rotation.z -= dt * (M.fire > 0 ? 60 : 18);
   { const t = !r.show && Math.abs(r.x) < .62 && Math.abs(r.z) < .60 ? 0 : 1; R.k += clamp(t - R.k, -dt / .12, dt / .25); const h = Math.max(.0005, .1180 * R.k); R.net.scale.y = h; R.rim.position.y = .5450 + h }
   R.car.position.z = M.c; M.cup.forEach((q, i) => { const { g, p } = R.cup[i], z = cupL(M, q), y = q.y + .024; g.position.set(MG.cf + (q.it ? M.df : 0), q.y, z); p.position.set(0, y, z); p.scale.y = Math.max(.0005, .614 - y); p.visible = y < .612 });
-  { const P = M.pin, Q = R.pin, on = !!P; for (const o of [Q.mast, Q.car, Q.plate, ...Q.rod]) o.visible = on; if (on) { Q.car.position.y = P.y; Q.plate.position.set(P.e, P.y, 0); P.h.forEach((h, i) => { const [f, l] = HEADS[i]; Q.rod[i].position.set(f + P.e + h.o[0], h.y, l + h.o[1]) }) } }
+  { const P = M.pin, Q = R.pin, on = !!P; Q.mast.visible = on; Q.half.forEach((q, d) => { for (const k in q) q[k].visible = on; if (on) { const y = P.Y[d], t = P.gate * P.gate * (3 - 2 * P.gate); q.car.position.y = y; q.gate.position.y = y - .040 + .086 * t; q.front.position.set(P.e, y, 0); q.rear.position.set(P.e, y + P.g, 0) } }) }
   const full = M.st.reduce((a, s) => a + s.length, 0) >= 8, on = M.rel && M.rel.L.every(q => q.it.mk === 'port'); R.lamp.material = M3().lamp[on ? 1 : full ? 2 : 0];
 }
